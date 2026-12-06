@@ -1,14 +1,13 @@
 -- Create the combined plan without changing existing subscriptions or Stripe prices.
 INSERT INTO public.plans (
   id, name, description, monthly_price, annual_price, per_user_price,
-  max_users, max_jobs_per_month, features, is_active, is_legacy, is_popular, sort_order
+  max_users, is_active, is_legacy, is_popular, sort_order
 )
 VALUES (
   'f7f16b0d-4c5f-45d7-bb8b-b0515c289f33',
   'TradeWorkDesk Bundle',
   'Job management and website builder, with two users included.',
-  17.50, 0, 2, 2, 9999,
-  '{"job_management":true,"website_builder":true,"invoicing":true,"reports":true,"team_management":true,"scheduling":true}'::jsonb,
+  17.50, 0, 2, 2,
   true, false, true, 0
 )
 ON CONFLICT (id) DO NOTHING;

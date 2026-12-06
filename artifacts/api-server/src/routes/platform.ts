@@ -2314,7 +2314,7 @@ router.get("/me/tenant", requireAuth, async (req: AuthenticatedRequest, res): Pr
   const [tenantRes, subscriptionRes] = await Promise.all([
     supabaseAdmin
       .from("tenants")
-      .select("id, company_name, company_type, status, trial_ends_at, subscription_renewal_at, stripe_customer_id, notes, plan_id, stripe_subscription_id, plans(name, monthly_price, max_users, max_jobs_per_month, is_legacy)")
+      .select("id, company_name, company_type, status, trial_ends_at, subscription_renewal_at, stripe_customer_id, notes, plan_id, stripe_subscription_id, plans(name, monthly_price, max_users, is_legacy)")
       .eq("id", req.tenantId)
       .single(),
     supabaseAdmin
