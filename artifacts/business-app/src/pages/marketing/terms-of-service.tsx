@@ -42,9 +42,9 @@ export default function TermsOfServicePage() {
           <section>
             <h2 className="font-display text-xl font-bold text-slate-900">4. Subscriptions and Payment</h2>
             <p><strong>Free trial:</strong> New accounts receive a 30-day free trial with full access to the features of your chosen plan. No payment information is required during the trial.</p>
-            <p><strong>Billing:</strong> After the trial period, you may subscribe to a paid plan or continue on the free tier with limited features. Paid subscriptions are billed monthly or annually, depending on your chosen billing cycle.</p>
-            <p><strong>Price changes:</strong> We may change our prices with 30 days' notice. Price changes take effect at the start of your next billing cycle.</p>
-            <p><strong>Refunds:</strong> Monthly subscriptions are not refundable. Annual subscriptions may be refunded on a pro-rata basis within the first 30 days.</p>
+            <p><strong>Billing:</strong> The subscription combines job management and a business website and is billed monthly after the trial. It includes two users; additional users are charged monthly. Prices exclude VAT.</p>
+            <p><strong>Price changes:</strong> Your base subscription and additional-user prices are fixed for the first 12 months. After that, each may increase by up to £2 per month once a year, with at least 30 days' notice. You may cancel before an increase takes effect.</p>
+            <p><strong>Refunds:</strong> Monthly subscriptions are not refundable.</p>
           </section>
 
           <section>

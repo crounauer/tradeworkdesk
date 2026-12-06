@@ -1,26 +1,26 @@
 import { Router } from "express";
 import { requireAuth, requireTenant, requireRole, type AuthenticatedRequest } from "../middlewares/auth";
-import { requireStripe } from "../lib/stripe";
+import { getStripe, requireStripe } from "../lib/stripe";
 import { supabaseAdmin } from "../lib/supabase";
 import { getCurrentUserCount, topUpAddonCredits, getStorageUsed, getEffectiveStorageLimit } from "../lib/tenant-limits";
 import { bustInitCache } from "./platform";
+import { matchesMonthlyGbpPrice } from "../lib/plan-stripe-price";
 
 const router = Router();
 
 const APP_URL = process.env.APP_URL || "https://tradeworkdesk.co.uk";
 
-// Returns the single active non-legacy plan.
+// Returns the combined plan used for new subscriptions.
 async function getActivePlan() {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("plans")
-    .select("id, stripe_price_id, stripe_per_seat_price_id")
+    .select("id, stripe_price_id, stripe_per_seat_price_id, monthly_price, per_user_price")
+    .eq("id", "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33")
     .eq("is_active", true)
     .eq("is_legacy", false)
-    .gt("monthly_price", 0)
-    .order("monthly_price", { ascending: true })
-    .limit(1)
     .maybeSingle();
-  return data as { id: string; stripe_price_id: string | null; stripe_per_seat_price_id: string | null } | null;
+  if (error) throw new Error(`Failed to load the active plan: ${error.message}`);
+  return data as { id: string; stripe_price_id: string | null; stripe_per_seat_price_id: string | null; monthly_price: number; per_user_price: number | null } | null;
 }
 
 /**
@@ -29,52 +29,93 @@ async function getActivePlan() {
  * is on a trial or does not yet have a subscription.
  */
 export async function syncSeats(tenantId: string): Promise<void> {
-  const stripeClient = requireStripe(false);
-  if (!stripeClient) return; // Stripe not configured — skip
-
-  const { data: tenantRaw } = await supabaseAdmin
+  const { data: tenantRaw, error: tenantError } = await supabaseAdmin
     .from("tenants")
     .select("stripe_subscription_id, stripe_per_seat_item_id")
     .eq("id", tenantId)
     .single();
+  if (tenantError) throw new Error(`Failed to load subscription: ${tenantError.message}`);
   const tenant = tenantRaw as { stripe_subscription_id: string | null; stripe_per_seat_item_id: string | null } | null;
 
   if (!tenant?.stripe_subscription_id) return; // No active subscription yet
 
-  const plan = await getActivePlan();
-  if (!plan?.stripe_per_seat_price_id) return; // Per-seat pricing not configured
-
+  const stripeClient = await getStripe();
   const userCount = await getCurrentUserCount(tenantId);
   const extraSeats = Math.max(0, userCount - 2);
 
-  if (tenant.stripe_per_seat_item_id) {
+  if (tenant.stripe_per_seat_item_id && extraSeats === 0) {
+    await stripeClient.subscriptionItems.del(tenant.stripe_per_seat_item_id, {
+      proration_behavior: "always_invoice",
+    });
+    const { error } = await supabaseAdmin
+      .from("tenants")
+      .update({ stripe_per_seat_item_id: null } as Record<string, unknown>)
+      .eq("id", tenantId);
+    if (error) throw new Error(`Failed to clear additional-user subscription item: ${error.message}`);
+  } else if (tenant.stripe_per_seat_item_id) {
     await stripeClient.subscriptionItems.update(tenant.stripe_per_seat_item_id, {
       quantity: extraSeats,
       proration_behavior: "always_invoice",
     });
   } else if (extraSeats > 0) {
-    // First time going above 2 users — add the per-seat item to the subscription
-    const item = await stripeClient.subscriptionItems.create({
-      subscription: tenant.stripe_subscription_id,
-      price: plan.stripe_per_seat_price_id,
-      quantity: extraSeats,
-      proration_behavior: "always_invoice",
-    });
-    await supabaseAdmin
+    const subscription = await stripeClient.subscriptions.retrieve(tenant.stripe_subscription_id);
+    const storedPriceId = subscription.metadata.additional_user_price_id;
+    const storedPence = subscription.metadata.additional_user_amount_pence;
+    const plan = storedPriceId ? null : await getActivePlan();
+    const priceId = storedPriceId || plan?.stripe_per_seat_price_id;
+    const amount = storedPriceId ? Number(storedPence) / 100 : Number(plan?.per_user_price);
+    if (!priceId) throw new Error("Additional-user Stripe pricing is not configured");
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("Additional-user subscription price is invalid");
+    }
+    const existingItem = subscription.items.data.find((item) => item.price.id === priceId);
+    let itemId: string;
+    if (existingItem) {
+      if (existingItem.quantity !== extraSeats) {
+        await stripeClient.subscriptionItems.update(existingItem.id, {
+          quantity: extraSeats,
+          proration_behavior: "always_invoice",
+        });
+      }
+      itemId = existingItem.id;
+    } else {
+      const price = await stripeClient.prices.retrieve(priceId);
+      if (!matchesMonthlyGbpPrice(price, amount)) {
+        throw new Error("Additional-user Stripe price does not match the plan");
+      }
+      const item = await stripeClient.subscriptionItems.create({
+        subscription: tenant.stripe_subscription_id,
+        price: priceId,
+        quantity: extraSeats,
+        proration_behavior: "always_invoice",
+      });
+      itemId = item.id;
+    }
+    const { error } = await supabaseAdmin
       .from("tenants")
-      .update({ stripe_per_seat_item_id: item.id } as Record<string, unknown>)
+      .update({ stripe_per_seat_item_id: itemId } as Record<string, unknown>)
       .eq("id", tenantId);
+    if (error) throw new Error(`Failed to store additional-user subscription item: ${error.message}`);
   }
   // else: extraSeats === 0 and no per-seat item — nothing to do
 }
 
 router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const stripeClient = requireStripe();
+  const stripeClient = await getStripe();
 
   const plan = await getActivePlan();
   if (!plan) { res.status(404).json({ error: "No active plan found" }); return; }
-  if (!plan.stripe_price_id) {
-    res.status(400).json({ error: "Stripe price not yet configured for this plan. Please contact support." });
+  if (!plan.stripe_price_id || !plan.stripe_per_seat_price_id || plan.per_user_price == null) {
+    res.status(400).json({ error: "Stripe prices are not yet configured for this plan. Please contact support." });
+    return;
+  }
+
+  const [basePrice, seatPrice] = await Promise.all([
+    stripeClient.prices.retrieve(plan.stripe_price_id),
+    stripeClient.prices.retrieve(plan.stripe_per_seat_price_id),
+  ]);
+  if (!matchesMonthlyGbpPrice(basePrice, Number(plan.monthly_price)) || !matchesMonthlyGbpPrice(seatPrice, Number(plan.per_user_price))) {
+    res.status(400).json({ error: "Stripe prices do not match this plan. Please contact support." });
     return;
   }
 
@@ -91,7 +132,8 @@ router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"
       metadata: { tenant_id: req.tenantId! },
     });
     customerId = customer.id;
-    await supabaseAdmin.from("tenants").update({ stripe_customer_id: customerId } as Record<string, unknown>).eq("id", req.tenantId!);
+    const { error } = await supabaseAdmin.from("tenants").update({ stripe_customer_id: customerId } as Record<string, unknown>).eq("id", req.tenantId!);
+    if (error) throw new Error(`Failed to store Stripe customer: ${error.message}`);
   }
 
   const userCount = await getCurrentUserCount(req.tenantId!);
@@ -108,7 +150,16 @@ router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"
   const session = await stripeClient.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
+    customer_update: { address: "auto" },
+    billing_address_collection: "required",
     line_items: lineItems,
+    automatic_tax: { enabled: true },
+    subscription_data: {
+      metadata: {
+        additional_user_price_id: plan.stripe_per_seat_price_id,
+        additional_user_amount_pence: String(seatPrice.unit_amount),
+      },
+    },
     success_url: `${APP_URL}/billing?success=1`,
     cancel_url: `${APP_URL}/billing?cancelled=1`,
     metadata: {
@@ -128,7 +179,7 @@ router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"
 router.get("/billing/plans", requireAuth, requireTenant, async (_req: AuthenticatedRequest, res): Promise<void> => {
   const { data, error } = await supabaseAdmin
     .from("plans")
-    .select("id, name, description, monthly_price, annual_price, max_users, is_popular, sort_order")
+    .select("id, name, description, monthly_price, annual_price, per_user_price, max_users, is_popular, sort_order")
     .eq("is_active", true)
     .eq("is_legacy", false)
     .neq("id", "00000000-0000-0000-0000-000000000000")
@@ -137,6 +188,23 @@ router.get("/billing/plans", requireAuth, requireTenant, async (_req: Authentica
 
   if (error) { res.status(500).json({ error: error.message }); return; }
   res.json(data ?? []);
+});
+
+router.get("/billing/seat-price", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
+  const { data: tenant, error } = await supabaseAdmin
+    .from("tenants")
+    .select("stripe_subscription_id, stripe_per_seat_item_id")
+    .eq("id", req.tenantId!)
+    .single();
+  if (error || !tenant) { res.status(500).json({ error: "Could not load subscription pricing" }); return; }
+  if (!tenant.stripe_subscription_id) { res.json({ per_user_price: null }); return; }
+
+  const stripeClient = await getStripe();
+  const subscription = await stripeClient.subscriptions.retrieve(tenant.stripe_subscription_id);
+  const item = subscription.items.data.find((entry) => entry.id === tenant.stripe_per_seat_item_id);
+  const rawPence = item?.price.unit_amount ?? Number(subscription.metadata.additional_user_amount_pence);
+  const pence = Number.isFinite(rawPence) && rawPence > 0 ? rawPence : null;
+  res.json({ per_user_price: pence == null ? null : pence / 100 });
 });
 
 /**
@@ -224,7 +292,7 @@ router.post("/billing/sync-seats", requireAuth, requireTenant, requireRole("admi
 
 
 router.get("/billing/portal", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const stripeClient = requireStripe();
+  const stripeClient = await getStripe();
 
   const { data: tenantRaw } = await supabaseAdmin.from("tenants").select("stripe_customer_id").eq("id", req.tenantId!).single();
   const tenant = tenantRaw as { stripe_customer_id: string | null } | null;
@@ -242,7 +310,7 @@ router.get("/billing/portal", requireAuth, requireTenant, requireRole("admin"), 
 });
 
 router.get("/billing/payment-method", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const stripeClient = requireStripe();
+  const stripeClient = await getStripe();
 
   const { data: tenantRaw } = await supabaseAdmin.from("tenants").select("stripe_customer_id").eq("id", req.tenantId!).single();
   const tenant = tenantRaw as { stripe_customer_id: string | null } | null;

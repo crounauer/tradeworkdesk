@@ -36,18 +36,18 @@ export function webSiteSchema() {
   };
 }
 
-export function softwareApplicationSchema() {
+export function softwareApplicationSchema(monthlyPrice?: number) {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE_NAME,
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
-    offers: {
+    ...(monthlyPrice != null ? { offers: {
       "@type": "Offer",
       priceCurrency: "GBP",
-      price: "8.50",
-    },
+      price: monthlyPrice.toFixed(2),
+    } } : {}),
     description:
       "Job management software for gas engineers, oil engineers, heat pump engineers and plumbers. Manage jobs, customers, digital forms, compliance, and reports from one platform.",
   };

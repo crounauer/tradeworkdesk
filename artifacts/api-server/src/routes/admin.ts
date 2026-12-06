@@ -1062,6 +1062,23 @@ router.post("/admin/switch-to-company", requireAuth, requireTenant, requireRole(
 router.post("/auth/register", async (req, res): Promise<void> => {
   const { company_name, contact_name, contact_email, contact_phone, password, plan_id, product, addon_ids, addon_quantities = {}, beta_code, start_on_free } = req.body;
 
+  const { data: combinedPlan, error: planError } = await supabaseAdmin
+    .from("plans")
+    .select("id")
+    .eq("id", "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33")
+    .eq("is_active", true)
+    .eq("is_legacy", false)
+    .maybeSingle();
+  if (planError || !combinedPlan) {
+    console.error("[register] combined plan unavailable:", planError);
+    res.status(503).json({ error: "Registration is temporarily unavailable. Please try again later." });
+    return;
+  }
+  if (start_on_free || (plan_id && plan_id !== combinedPlan.id)) {
+    res.status(400).json({ error: "Only the combined monthly plan is available." });
+    return;
+  }
+
   // Skip beta code validation for now to enable dev testing
   let betaInvite: {
     expires_at: string | null;
@@ -1131,7 +1148,6 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
-  const FREE_PLAN_ID = "00000000-0000-0000-0000-000000000000";
   let trialDays = 30;
   try {
     const { data: setting } = await supabaseAdmin
@@ -1143,48 +1159,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
   } catch {}
   const trialEnds = new Date(Date.now() + trialDays * 86400000).toISOString();
 
-  // Map product key to one or more name fragments so renamed plan labels still resolve.
-  const PRODUCT_PLAN_CANDIDATES: Record<string, string[]> = {
-    tradeworkdesk: ["tradeworkdesk", "job", "job management"],
-    tradesite: ["tradesite", "website", "website builder"],
-    bundle: ["bundle", "both"],
-  };
-
-  let resolvedPlanId = plan_id;
-  if (start_on_free) {
-    resolvedPlanId = FREE_PLAN_ID;
-  } else if (!resolvedPlanId) {
-    const productKey = (typeof product === "string" ? product : "").toLowerCase();
-    const fragments = PRODUCT_PLAN_CANDIDATES[productKey] || [];
-    if (fragments.length > 0) {
-      const { data: productPlans } = await supabaseAdmin
-        .from("plans")
-        .select("id, name, monthly_price")
-        .eq("is_active", true)
-        .eq("is_legacy", false);
-
-      const matching = (productPlans || []).filter((plan) => {
-        const name = String(plan.name || "").toLowerCase();
-        return fragments.some((fragment) => name.includes(fragment));
-      });
-
-      matching.sort((a, b) => Number(a.monthly_price || 0) - Number(b.monthly_price || 0));
-      resolvedPlanId = matching[0]?.id;
-    }
-    if (!resolvedPlanId) {
-      // Fallback: cheapest active non-legacy plan
-      const { data: basePlan } = await supabaseAdmin
-        .from("plans")
-        .select("id")
-        .eq("is_active", true)
-        .eq("is_legacy", false)
-        .gt("monthly_price", 0)
-        .order("monthly_price", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      resolvedPlanId = basePlan?.id || "00000000-0000-0000-0000-000000000001";
-    }
-  }
+  const resolvedPlanId = combinedPlan.id;
 
   const { data: tenant, error: tenantError } = await supabaseAdmin
     .from("tenants")

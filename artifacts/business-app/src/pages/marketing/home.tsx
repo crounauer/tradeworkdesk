@@ -105,19 +105,7 @@ export default function HomePage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const featuredPlan = plans.find((p) => p.is_popular) ?? plans.find((p) => p.monthly_price > 0);
-  const jobPlan    = plans.find((p) => /job.?management/i.test(p.name));
-  const webPlan    = plans.find((p) => /website/i.test(p.name));
-  const bundlePlan = plans.find((p) => /bundle/i.test(p.name)) ?? featuredPlan;
-
-  const jobPlanPrice    = jobPlan    ? fmtPounds(jobPlan.monthly_price)    : "£25";
-  const webPlanPrice    = webPlan    ? fmtPounds(webPlan.monthly_price)    : "£20";
-  const bundlePlanPrice = bundlePlan ? fmtPounds(bundlePlan.monthly_price) : "£40";
-  const bundlePerUser   = bundlePlan?.per_user_price ? fmtPounds(bundlePlan.per_user_price) : "£10";
-
-  const basePrice = bundlePlan ? fmtPounds(bundlePlan.monthly_price) : "£40";
-  const perUserPrice = bundlePlan?.per_user_price ? fmtPounds(bundlePlan.per_user_price) : "£10";
-  const maxUsers = bundlePlan?.max_users ?? 2;
+  const bundlePlan = plans.find((p) => p.id === "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33");
 
   return (
     <MarketingLayout>
@@ -125,7 +113,7 @@ export default function HomePage() {
         title="TradeWorkDesk — Job Management Software for Gas, Oil, Heat Pump Engineers & Plumbers"
         description="The all-in-one platform for heating and plumbing businesses. Manage jobs, customers, digital forms, and compliance — built for gas, oil, heat pump engineers and plumbers. Start your 30-day free trial today."
         canonical={SITE_URL}
-        schema={[organizationSchema(), webSiteSchema(), softwareApplicationSchema()]}
+        schema={[organizationSchema(), webSiteSchema(), softwareApplicationSchema(bundlePlan ? Number(bundlePlan.monthly_price) : undefined)]}
       />
 
       <section className="relative overflow-hidden bg-gradient-to-br from-slate-50 via-blue-50/30 to-white">
@@ -299,49 +287,24 @@ export default function HomePage() {
               Simple, transparent pricing
             </h2>
             <p className="mt-4 text-lg text-slate-600">
-              Start with job management, the website builder, or get both together — your choice.
+              Job management and your business website together in one subscription.
             </p>
           </div>
 
-          {/* Three plan summary cards */}
-          <div className="grid md:grid-cols-3 gap-5 max-w-5xl mx-auto">
-            {/* Job Management */}
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <Briefcase className="w-5 h-5 text-primary mb-3" />
-              <h3 className="font-display font-bold text-lg text-slate-900">Job Management</h3>
-              <p className="text-sm text-slate-500 mt-1">Run jobs, customers, invoicing and compliance from one place.</p>
-              <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-display text-3xl font-bold text-slate-900">{jobPlanPrice}</span>
-                <span className="text-slate-500 text-sm">/mo</span>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">incl. 2 users</p>
-            </div>
-
-            {/* Bundle */}
+          <div className="max-w-xl mx-auto">
             <div className="rounded-xl border-2 border-primary bg-primary text-white p-6 relative shadow-lg">
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full">
-                Most popular
-              </span>
               <Globe className="w-5 h-5 text-blue-200 mb-3" />
-              <h3 className="font-display font-bold text-lg text-white">Bundle</h3>
-              <p className="text-sm text-blue-100 mt-1">Job Management + Website Builder at a discounted price.</p>
+              <h3 className="font-display font-bold text-lg text-white">TradeWorkDesk</h3>
+              <p className="text-sm text-blue-100 mt-1">Job management and website builder included.</p>
+              {bundlePlan ? (
               <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-display text-3xl font-bold text-white">{bundlePlanPrice}</span>
+                <span className="font-display text-3xl font-bold text-white">{fmtPounds(bundlePlan.monthly_price)}</span>
                 <span className="text-blue-200 text-sm">/mo</span>
               </div>
-              <p className="text-xs text-blue-300 mt-1">incl. 2 users &nbsp;·&nbsp; + {bundlePerUser}/mo per extra user</p>
-            </div>
-
-            {/* Website Builder */}
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <Globe className="w-5 h-5 text-primary mb-3" />
-              <h3 className="font-display font-bold text-lg text-slate-900">Website Builder</h3>
-              <p className="text-sm text-slate-500 mt-1">Professional trade website with custom domain, blog and contact forms.</p>
-              <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-display text-3xl font-bold text-slate-900">{webPlanPrice}</span>
-                <span className="text-slate-500 text-sm">/mo</span>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">incl. 1 user</p>
+              ) : <p className="mt-4 text-sm">See pricing details for the current price.</p>}
+              {bundlePlan?.per_user_price != null && (
+                <p className="text-xs text-blue-300 mt-1">incl. {bundlePlan.max_users} users &nbsp;·&nbsp; + {fmtPounds(bundlePlan.per_user_price)}/mo per extra user</p>
+              )}
             </div>
           </div>
 
@@ -352,7 +315,7 @@ export default function HomePage() {
           <div className="mt-8 text-center">
             <Link href="/pricing">
               <Button variant="outline" className="border-primary text-primary hover:bg-primary/5">
-                Compare all plans in detail <ArrowRight className="w-4 h-4 ml-2" />
+                See pricing details <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>
           </div>

@@ -25,7 +25,6 @@ function getEmailFromUrl() {
 
 type ValidateResult = { valid: boolean; role: string } | null;
 type RegisterMode = "invite" | "company";
-type Product = "tradeworkdesk" | "tradesite" | "bundle";
 
 interface PublicPlan {
   id: string;
@@ -33,6 +32,7 @@ interface PublicPlan {
   description: string | null;
   monthly_price: number;
   annual_price: number;
+  per_user_price: number | null;
   max_users?: number;
   sort_order?: number;
   is_active?: boolean;
@@ -65,7 +65,7 @@ export default function Register() {
   const [addonQuantities, setAddonQuantities] = useState<Record<string, number>>({});
 
   const [signupPath, setSignupPath] = useState<"trial" | "subscribe">("trial");
-  const [product, setProduct] = useState<Product>("tradeworkdesk");
+  const product = "bundle";
 
   const [betaCode, setBetaCode] = useState(getBetaCodeFromUrl);
   const [betaValid, setBetaValid] = useState<boolean | null>(null);
@@ -108,11 +108,11 @@ export default function Register() {
   });
   const trialDays = trialInfo?.trial_duration_days || 30;
 
-  const { data: publicPlans = [] } = useQuery<PublicPlan[]>({
+  const { data: publicPlans = [], isLoading: plansLoading, isError: plansError } = useQuery<PublicPlan[]>({
     queryKey: ["public-plans"],
     queryFn: async () => {
       const res = await fetch("/api/platform/plans/public");
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("Unable to load pricing");
       return res.json();
     },
     enabled: mode === "company",
@@ -412,85 +412,7 @@ export default function Register() {
     return true;
   };
 
-  const PRODUCT_META: Record<Product, { icon: React.ReactNode; defaultLabel: string; tagline: string; features: string[] }> = {
-    tradeworkdesk: {
-      icon: <Wrench className="w-6 h-6" />,
-      defaultLabel: "TradeWorkDesk",
-      tagline: "Job management software",
-      features: ["Jobs & scheduling", "Invoicing", "Compliance forms", "Customer records"],
-    },
-    tradesite: {
-      icon: <Globe className="w-6 h-6" />,
-      defaultLabel: "Website Builder",
-      tagline: "Website builder",
-      features: ["Custom domain", "Blog & gallery", "Contact forms", "SEO tools"],
-    },
-    bundle: {
-      icon: <Layers className="w-6 h-6" />,
-      defaultLabel: "Bundle",
-      tagline: "Both products — best value",
-      features: ["Everything in TradeWorkDesk", "Everything in Website Builder", "Discounted price", "Single login"],
-    },
-  };
-
-  const resolveProductFromPlan = (name: string): Product => {
-    const n = name.toLowerCase();
-    if (n.includes("bundle") || n.includes("both")) return "bundle";
-    if (n.includes("website") || n.includes("site")) return "tradesite";
-    return "tradeworkdesk";
-  };
-
-  const formatMonthlyPrice = (price: number) => `£${Number(price || 0).toFixed(0)}/mo`;
-
-  const productsByKey = new Map<Product, { key: Product; label: string; tagline: string; price: string; icon: React.ReactNode; features: string[] }>();
-  for (const plan of publicPlans) {
-    if (!(plan.is_active ?? true)) continue;
-    if (Number(plan.monthly_price || 0) <= 0) continue;
-
-    const key = resolveProductFromPlan(plan.name || "");
-    if (productsByKey.has(key)) continue;
-    const meta = PRODUCT_META[key];
-    productsByKey.set(key, {
-      key,
-      label: plan.name || meta.defaultLabel,
-      tagline: meta.tagline,
-      price: formatMonthlyPrice(Number(plan.monthly_price || 0)),
-      icon: meta.icon,
-      features: meta.features,
-    });
-  }
-
-  const PRODUCTS: { key: Product; label: string; tagline: string; price: string; icon: React.ReactNode; features: string[] }[] =
-    productsByKey.size > 0
-      ? (["tradeworkdesk", "tradesite", "bundle"] as Product[])
-          .map((key) => productsByKey.get(key))
-          .filter((value): value is { key: Product; label: string; tagline: string; price: string; icon: React.ReactNode; features: string[] } => Boolean(value))
-      : [
-          {
-            key: "tradeworkdesk",
-            label: PRODUCT_META.tradeworkdesk.defaultLabel,
-            tagline: PRODUCT_META.tradeworkdesk.tagline,
-            price: "£25/mo",
-            icon: PRODUCT_META.tradeworkdesk.icon,
-            features: PRODUCT_META.tradeworkdesk.features,
-          },
-          {
-            key: "tradesite",
-            label: PRODUCT_META.tradesite.defaultLabel,
-            tagline: PRODUCT_META.tradesite.tagline,
-            price: "£20/mo",
-            icon: PRODUCT_META.tradesite.icon,
-            features: PRODUCT_META.tradesite.features,
-          },
-          {
-            key: "bundle",
-            label: PRODUCT_META.bundle.defaultLabel,
-            tagline: PRODUCT_META.bundle.tagline,
-            price: "£40/mo",
-            icon: PRODUCT_META.bundle.icon,
-            features: PRODUCT_META.bundle.features,
-          },
-        ];
+  const combinedPlan = publicPlans.find((plan) => plan.id === "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33" && plan.per_user_price != null);
 
   if (interestSubmitted) {
     return (
@@ -693,44 +615,23 @@ export default function Register() {
 
             {step === 1 && (
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground text-center font-medium">What would you like to sign up for?</p>
-                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-                  {PRODUCTS.map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => setProduct(p.key)}
-                      className={`w-full p-3 rounded-xl border-2 text-left transition-all ${
-                        product === p.key
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/30 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 mb-1.5">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${product === p.key ? "bg-primary text-white" : "bg-slate-100 text-slate-500"}`}>
-                          {p.icon}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-sm">{p.label}</span>
-                            <span className="text-sm font-bold text-primary">{p.price}</span>
-                          </div>
-                          <p className="text-xs text-muted-foreground">{p.tagline}</p>
-                        </div>
-                      </div>
-                      <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 mt-2 pl-10">
-                        {p.features.map((f) => (
-                          <li key={f} className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Check className="w-3 h-3 text-emerald-500 shrink-0" />{f}
-                          </li>
-                        ))}
-                      </ul>
-                    </button>
-                  ))}
+                <p className="text-sm text-muted-foreground text-center font-medium">Job management and your business website, together</p>
+                <div className="p-4 rounded-xl border-2 border-primary bg-primary/5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">TradeWorkDesk</span>
+                    <span className="font-bold text-primary">
+                      {combinedPlan ? `£${Number(combinedPlan.monthly_price).toFixed(2)}/mo + VAT` : plansLoading ? "Loading…" : "Pricing unavailable"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-2">Website builder, jobs, scheduling, invoicing and customer records. Two users included.</p>
+                  {combinedPlan?.per_user_price != null && <p className="text-sm text-muted-foreground">Additional users: £{Number(combinedPlan.per_user_price).toFixed(2)}/month each + VAT.</p>}
                 </div>
-                <p className="text-xs text-center text-muted-foreground">All plans include a {trialDays}-day free trial with £5 credits each for SMS messaging, UK address lookup, and AI Helper.</p>
+                {plansError && <p className="text-sm text-destructive text-center">Could not load pricing. Please try again later.</p>}
+                <p className="text-xs text-center text-muted-foreground">{trialDays}-day free trial with £5 credits each for SMS messaging, UK address lookup, and AI Helper.</p>
+                <p className="text-xs text-center text-muted-foreground">Prices are fixed for the first 12 months. After that, the base and additional-user monthly prices may each increase by up to £2 once a year, with at least 30 days' notice.</p>
                 <Button
                   className="w-full h-12 text-base mt-2"
+                  disabled={!combinedPlan}
                   onClick={() => {
                     if (!validateCompanyProductStep()) return;
                     setStep(2);
@@ -843,7 +744,7 @@ export default function Register() {
                     {fullName} &middot; {email}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Product: <span className="font-medium capitalize">{PRODUCTS.find(p => p.key === product)?.label}</span>
+                    Product: <span className="font-medium">TradeWorkDesk</span>
                   </p>
                 </div>
                 <div className="space-y-2">

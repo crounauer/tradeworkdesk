@@ -1457,7 +1457,7 @@ router.get("/platform/plans", requireAuth, requireSuperAdmin, async (_req, res):
 });
 
 router.post("/platform/plans", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { name, description, monthly_price, annual_price, per_user_price, max_users, is_popular, stripe_price_id, stripe_price_id_annual } = req.body;
+  const { name, description, monthly_price, annual_price, per_user_price, max_users, is_popular, stripe_price_id, stripe_price_id_annual, stripe_per_seat_price_id } = req.body;
   if (!name) { res.status(400).json({ error: "Plan name is required" }); return; }
 
   const { count } = await supabaseAdmin.from("plans").select("id", { count: "exact", head: true });
@@ -1473,6 +1473,7 @@ router.post("/platform/plans", requireAuth, requireSuperAdmin, async (req: Authe
     sort_order: (count || 0) + 1,
     stripe_price_id: stripe_price_id || null,
     stripe_price_id_annual: stripe_price_id_annual || null,
+    stripe_per_seat_price_id: stripe_per_seat_price_id || null,
   };
 
   let result = await supabaseAdmin.from("plans").insert(fullPayload).select().single();
@@ -1550,7 +1551,7 @@ router.put("/platform/settings/:key", requireAuth, requireSuperAdmin, async (req
 
 router.patch("/platform/plans/:id", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { id } = req.params;
-  const allowed = ["name", "description", "monthly_price", "annual_price", "per_user_price", "max_users", "is_active", "is_popular", "sort_order", "stripe_price_id", "stripe_price_id_annual"];
+  const allowed = ["name", "description", "monthly_price", "annual_price", "per_user_price", "max_users", "is_active", "is_popular", "sort_order", "stripe_price_id", "stripe_price_id_annual", "stripe_per_seat_price_id"];
   const patchOnlyNew = ["per_user_price", "is_popular"];
 
   const updates: Record<string, unknown> = {};

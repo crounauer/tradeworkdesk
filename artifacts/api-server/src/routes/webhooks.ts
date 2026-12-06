@@ -477,38 +477,18 @@ router.post(
           if (session.metadata?.plan_id) updates.plan_id = session.metadata.plan_id;
 
           if (session.subscription) {
-            const sub = await stripeClient.subscriptions.retrieve(session.subscription as string) as unknown as { current_period_end: number };
-            updates.subscription_renewal_at = new Date(sub.current_period_end * 1000).toISOString();
+            const sub = await stripeClient.subscriptions.retrieve(session.subscription as string);
+            const periodEnd = sub.items.data[0]?.current_period_end;
+            if (!periodEnd) throw new Error("Subscription has no current billing period");
+            updates.subscription_renewal_at = new Date(periodEnd * 1000).toISOString();
+            const seatPriceId = sub.metadata.additional_user_price_id;
+            updates.stripe_per_seat_item_id = sub.items.data.find((item) => item.price.id === seatPriceId)?.id ?? null;
           }
 
-          await supabaseAdmin.from("tenants").update(updates as Record<string, unknown>).eq("id", tenantId);
+          const { error: updateError } = await supabaseAdmin.from("tenants").update(updates).eq("id", tenantId);
+          if (updateError) throw new Error(`Failed to activate subscription: ${updateError.message}`);
           bustInitCache(tenantId);
-
-          // Store per-seat subscription item ID so syncSeats can update quantity later
-          if (session.subscription && session.metadata?.plan_id) {
-            try {
-              const { data: planRaw } = await supabaseAdmin
-                .from("plans")
-                .select("stripe_per_seat_price_id")
-                .eq("id", session.metadata.plan_id)
-                .single();
-              const plan = planRaw as { stripe_per_seat_price_id: string | null } | null;
-
-              if (plan?.stripe_per_seat_price_id) {
-                const sub = await stripeClient.subscriptions.retrieve(session.subscription as string);
-                const perSeatItem = (sub.items as { data: Array<{ id: string; price: { id: string } }> }).data
-                  .find((i) => i.price.id === plan.stripe_per_seat_price_id);
-                if (perSeatItem) {
-                  await supabaseAdmin
-                    .from("tenants")
-                    .update({ stripe_per_seat_item_id: perSeatItem.id } as Record<string, unknown>)
-                    .eq("id", tenantId);
-                }
-              }
-            } catch (e) {
-              console.error("[webhook] Failed to store per-seat item ID:", e);
-            }
-          }
+          if (session.subscription) await syncSeats(tenantId);
 
           await supabaseAdmin.from("platform_audit_log").insert({
             event_type: "subscription_activated",
@@ -523,6 +503,7 @@ router.post(
           const invoice = event.data.object as {
             customer?: string;
             subscription?: string;
+            parent?: { subscription_details?: { subscription?: string | { id: string } } | null } | null;
             amount_paid?: number;
             currency?: string;
             hosted_invoice_url?: string;
@@ -535,9 +516,13 @@ router.post(
             .eq("stripe_customer_id", invoice.customer!)
             .maybeSingle();
 
-          if (tenant && invoice.subscription) {
-            const sub = await stripeClient.subscriptions.retrieve(invoice.subscription as string) as unknown as { current_period_end: number };
-            const renewalAt = new Date(sub.current_period_end * 1000).toISOString();
+          const subscriptionRef = invoice.parent?.subscription_details?.subscription ?? invoice.subscription;
+          const subscriptionId = typeof subscriptionRef === "string" ? subscriptionRef : subscriptionRef?.id;
+          if (tenant && subscriptionId) {
+            const sub = await stripeClient.subscriptions.retrieve(subscriptionId);
+            const periodEnd = sub.items.data[0]?.current_period_end;
+            if (!periodEnd) throw new Error("Subscription has no current billing period");
+            const renewalAt = new Date(periodEnd * 1000).toISOString();
 
             await supabaseAdmin.from("tenants").update({
               status: "active",

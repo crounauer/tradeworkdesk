@@ -1,9 +1,8 @@
 import { supabaseAdmin } from "./supabase";
 
-// Simple pricing model: one plan, £25/month, 2 users included.
-// Extra users are billed at £10/month each via Stripe (no hard DB cap beyond the
+// Extra users are billed via Stripe (no hard DB cap beyond the
 // base plan max_users=2 — Stripe handles the billing for additional seats).
-// Jobs are unlimited (max_jobs_per_month is NULL on the new plan).
+// Jobs use 9999 as the unlimited sentinel.
 
 export interface EffectiveLimits {
   maxUsers: number;
@@ -29,7 +28,7 @@ function computeLimitsFromData(
   const isTrial = tenantStatus === "trial" && !!trialEndsAt && new Date(trialEndsAt) > new Date();
 
   const plans = tenant?.plans;
-  // max_users = 2 on the new plan; NULL max_jobs_per_month = unlimited (9999)
+  // max_users = 2 on the new plan; 9999 represents unlimited jobs.
   const baseMaxUsers = plans?.max_users ?? 2;
   const baseMaxJobsPerMonth = 9999; // unlimited — new plan has no job cap
 
@@ -61,12 +60,13 @@ export async function getEffectiveLimits(tenantId: string): Promise<EffectiveLim
 }
 
 export async function getCurrentUserCount(tenantId: string): Promise<number> {
-  const { count } = await supabaseAdmin
+  const { count, error } = await supabaseAdmin
     .from("profiles")
     .select("id", { count: "exact", head: true })
     .eq("tenant_id", tenantId)
     .eq("is_active", true);
-  return count || 0;
+  if (error || count == null) throw new Error(`Failed to count active users: ${error?.message ?? "count unavailable"}`);
+  return count;
 }
 
 export async function getActiveInviteCount(tenantId: string): Promise<number> {

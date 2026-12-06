@@ -23,6 +23,7 @@ interface Plan {
   sort_order: number;
   stripe_price_id: string | null;
   stripe_price_id_annual: string | null;
+  stripe_per_seat_price_id: string | null;
 }
 
 interface PlanFormState {
@@ -36,6 +37,7 @@ interface PlanFormState {
   is_popular: boolean;
   stripe_price_id: string;
   stripe_price_id_annual: string;
+  stripe_per_seat_price_id: string;
 }
 
 const EMPTY_FORM: PlanFormState = {
@@ -49,6 +51,7 @@ const EMPTY_FORM: PlanFormState = {
   is_popular: false,
   stripe_price_id: "",
   stripe_price_id_annual: "",
+  stripe_per_seat_price_id: "",
 };
 
 interface PlanFormProps {
@@ -121,7 +124,7 @@ function PlanForm({ isNew, form, setForm, onSave, onCancel, onSyncStripe, isSavi
                 disabled={isSyncing}
               >
                 <CreditCard className="w-3 h-3 mr-1" />
-                {isSyncing ? "Validating…" : "Sync with Stripe"}
+                {isSyncing ? "Syncing…" : "Sync base price IDs"}
               </Button>
             )}
           </div>
@@ -133,6 +136,11 @@ function PlanForm({ isNew, form, setForm, onSave, onCancel, onSyncStripe, isSavi
             <div className="space-y-1">
               <Label className="text-xs">Annual Price ID</Label>
               <Input value={form.stripe_price_id_annual} onChange={(e) => setForm({ ...form, stripe_price_id_annual: e.target.value })} placeholder="price_..." className="font-mono text-xs" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Additional User Monthly Price ID</Label>
+              <Input value={form.stripe_per_seat_price_id} onChange={(e) => setForm({ ...form, stripe_per_seat_price_id: e.target.value })} placeholder="price_..." className="font-mono text-xs" />
+              <p className="text-xs text-muted-foreground">Save the plan to update this ID. Checkout validates it against the configured price.</p>
             </div>
           </div>
         </div>
@@ -179,6 +187,7 @@ export default function PlatformPlans() {
     is_popular: f.is_popular,
     stripe_price_id: f.stripe_price_id || null,
     stripe_price_id_annual: f.stripe_price_id_annual || null,
+    stripe_per_seat_price_id: f.stripe_per_seat_price_id || null,
   });
 
   const createMutation = useMutation({
@@ -253,7 +262,7 @@ export default function PlatformPlans() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["platform-plans"] });
-      toast({ title: "Stripe Price IDs synced and validated" });
+      toast({ title: "Base price IDs synced", description: "Additional-user price ID is saved with the plan." });
     },
     onError: (e) => toast({ title: "Sync error", description: e.message, variant: "destructive" }),
   });
@@ -270,6 +279,7 @@ export default function PlatformPlans() {
       is_popular: plan.is_popular ?? false,
       stripe_price_id: plan.stripe_price_id || "",
       stripe_price_id_annual: plan.stripe_price_id_annual || "",
+      stripe_per_seat_price_id: plan.stripe_per_seat_price_id || "",
     });
     setEditingId(plan.id);
     setShowNew(false);

@@ -37,7 +37,7 @@ const faqs = [
   {
     question: "Is TradeWorkDesk more expensive than generic alternatives?",
     answer:
-      "TradeWorkDesk starts at just £8.50/month for the Base Plan — more affordable than most field service apps. Add only the features you need with individual add-ons. The difference is you're paying for software that works for your trade immediately, without spending hours on setup and customisation. No contracts, no hidden fees, and a 30-day free trial to prove it works for you.",
+      "TradeWorkDesk combines job management and a business website in one monthly subscription, with two users included. See our pricing page for current prices and start with a 30-day free trial.",
   },
   {
     question: "Can I switch to TradeWorkDesk from another platform?",

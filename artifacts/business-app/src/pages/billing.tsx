@@ -65,6 +65,7 @@ interface AvailablePlan {
   description: string | null;
   monthly_price: number;
   annual_price: number;
+  per_user_price: number | null;
   max_users: number;
   is_popular: boolean;
   sort_order: number;
@@ -72,12 +73,18 @@ interface AvailablePlan {
 
 // Bullet points shown under each plan — based on plan name
 const PLAN_BULLETS: Record<string, string[]> = {
+  "TradeWorkDesk Bundle": [
+    "Job scheduling, customers and invoicing",
+    "Website builder and custom domain support",
+    "Contact forms and job enquiries",
+    "Two users included",
+  ],
   "Job Management": [
     "Full job scheduling & calendar",
     "Customer & property records",
     "Invoicing & quotes",
     "Online booking & enquiries",
-    "Up to 2 users (£10/mo each above 2)",
+    "Up to 2 users included",
   ],
   "Website Builder": [
     "Professional trade website",
@@ -90,7 +97,7 @@ const PLAN_BULLETS: Record<string, string[]> = {
     "Everything in Job Management",
     "Everything in Website Builder",
     "Best value — save vs. buying separately",
-    "Up to 2 users (£10/mo each above 2)",
+    "Up to 2 users included",
   ],
 };
 
@@ -109,7 +116,6 @@ const BRAND_LABEL: Record<string, string> = {
   discover: "Discover",
 };
 
-const PER_SEAT_PRICE = 10;
 const INCLUDED_SEATS = 2;
 
 function statusColor(status: string) {
@@ -196,6 +202,19 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
     },
     staleTime: 5 * 60_000,
   });
+  const currentPlan = availablePlans?.find((plan) => plan.id === currentPlanId);
+  const { data: subscriptionSeatPrice } = useQuery<{ per_user_price: number | null }>({
+    queryKey: ["billing-seat-price"],
+    queryFn: async () => {
+      const response = await fetch("/api/billing/seat-price");
+      if (!response.ok) throw new Error("Could not load subscription pricing");
+      return response.json();
+    },
+    enabled: isAdmin && !!tenantInfo?.stripe_subscription_id,
+  });
+  const perSeatPrice = tenantInfo?.stripe_subscription_id
+    ? subscriptionSeatPrice?.per_user_price ?? null
+    : currentPlan?.per_user_price == null ? null : Number(currentPlan.per_user_price);
 
   const switchPlanMutation = useMutation({
     mutationFn: async (planId: string) => {
@@ -509,10 +528,14 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                       </div>
                     </div>
                     <div>
-                      <span className="text-2xl font-bold">£{Number(plan.monthly_price).toFixed(0)}</span>
-                      <span className="text-muted-foreground text-sm">/mo</span>
-                      {plan.annual_price > 0 && (
-                        <p className="text-xs text-muted-foreground mt-0.5">or £{Number(plan.annual_price).toFixed(0)}/year</p>
+                      {isCurrent && tenantInfo?.stripe_subscription_id ? (
+                        <p className="text-sm text-muted-foreground">See your billing portal for your subscription price.</p>
+                      ) : (
+                        <>
+                          <span className="text-2xl font-bold">£{Number(plan.monthly_price).toFixed(2)}</span>
+                          <span className="text-muted-foreground text-sm">/mo</span>
+                          <p className="text-xs text-muted-foreground mt-0.5">Plus VAT. {plan.max_users} users included{plan.per_user_price != null ? `; £${Number(plan.per_user_price).toFixed(2)}/month per extra user` : ""}.</p>
+                        </>
                       )}
                     </div>
                     {bullets.length > 0 && (
@@ -655,13 +678,13 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                       Add extra engineer or office staff seats to your account. The base plan includes 2 users.
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
-                      £{PER_SEAT_PRICE}.00/month per user above {INCLUDED_SEATS} · billed automatically
+                      {perSeatPrice == null ? "Additional-user price unavailable" : `£${perSeatPrice.toFixed(2)}/month per user above ${INCLUDED_SEATS} · billed automatically`}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-sm font-semibold text-slate-700">{currentUsers} / {INCLUDED_SEATS}+ users</p>
                     <p className="text-xs text-muted-foreground">
-                      {currentUsers <= INCLUDED_SEATS ? "No extra charge" : `${currentUsers - INCLUDED_SEATS} extra · £${(currentUsers - INCLUDED_SEATS) * PER_SEAT_PRICE}/mo`}
+                      {currentUsers <= INCLUDED_SEATS ? "No extra charge" : perSeatPrice == null ? "Price unavailable" : `${currentUsers - INCLUDED_SEATS} extra · £${((currentUsers - INCLUDED_SEATS) * perSeatPrice).toFixed(2)}/mo`}
                     </p>
                   </div>
                 </div>

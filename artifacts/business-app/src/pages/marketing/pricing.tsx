@@ -4,7 +4,7 @@ import { MarketingLayout } from "@/components/marketing-layout";
 import { SEOHead, SITE_URL } from "@/components/seo-head";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
-import { CheckCircle, ArrowRight, Briefcase, Globe, Loader2 } from "lucide-react";
+import { CheckCircle, ArrowRight, Loader2 } from "lucide-react";
 
 interface Plan {
   id: string;
@@ -64,14 +64,13 @@ const WEBSITE_FEATURES = [
 ];
 
 function buildFaqs(plan: Plan | undefined) {
-  const base = plan ? fmtPounds(plan.monthly_price) : CURRENCY + "25";
-  // Use actual per_user_price from DB; fall back to 10 only when null
-  const perUserRaw = plan?.per_user_price != null ? normalisePounds(plan.per_user_price) : 10;
+  const base = plan ? fmtPounds(plan.monthly_price) : CURRENCY + "17.50";
+  const perUserRaw = plan?.per_user_price != null ? normalisePounds(plan.per_user_price) : 2;
   const perUser = CURRENCY + perUserRaw;
   const maxUsers = plan?.max_users ?? 2;
   const exampleTeam = maxUsers + 3;
-  const baseRaw = plan ? normalisePounds(plan.monthly_price) : 25;
-  const examplePrice = CURRENCY + (baseRaw + 3 * perUserRaw);
+  const baseRaw = plan ? normalisePounds(plan.monthly_price) : 17.50;
+  const examplePrice = fmtPounds(baseRaw + 3 * perUserRaw);
 
   return [
     {
@@ -84,7 +83,11 @@ function buildFaqs(plan: Plan | undefined) {
     },
     {
       question: "Can I add engineers mid-month?",
-      answer: "Yes. Add users at any time and we'll prorate the charge on your next invoice so you only pay for the days they were active.",
+      answer: "Yes. Add users at any time and we'll charge a prorated amount for the remainder of the billing period.",
+    },
+    {
+      question: "Can my subscription price increase?",
+      answer: "Your base subscription and additional-user prices are fixed for the first 12 months. After that, each may increase by up to £2 per month once a year. We will give you at least 30 days' notice before an increase; you can cancel before it takes effect.",
     },
     {
       question: "Is there a contract or commitment?",
@@ -108,7 +111,7 @@ function buildFaqs(plan: Plan | undefined) {
     },
     {
       question: "Does the website builder cost extra?",
-      answer: "No. The website builder is included in every plan at no extra cost. You can build a fully SEO-optimised business website, connect your own custom domain, and manage all your pages from within the app.",
+      answer: "No. The website builder is included with job management. You can connect your own domain and manage your website from within the app. Domain registration is separate.",
     },
     {
       question: "Can I use my own domain for the website?",
@@ -120,39 +123,40 @@ function buildFaqs(plan: Plan | undefined) {
 function buildTeamExamples(plan: Plan | undefined) {
   if (!plan) {
     return [
-      { label: "1\u20132 engineers", price: CURRENCY + "25/mo" },
-      { label: "3 engineers",       price: CURRENCY + "35/mo" },
-      { label: "5 engineers",       price: CURRENCY + "55/mo" },
-      { label: "10 engineers",      price: CURRENCY + "105/mo" },
+      { label: "1\u20132 users", price: CURRENCY + "17.50/mo" },
+      { label: "3 users", price: CURRENCY + "19.50/mo" },
+      { label: "5 users", price: CURRENCY + "23.50/mo" },
+      { label: "10 users", price: CURRENCY + "33.50/mo" },
     ];
   }
   const base = normalisePounds(plan.monthly_price);
-  // Use actual per_user_price from DB; fall back to 10 only when null
-  const perUser = plan.per_user_price != null ? normalisePounds(plan.per_user_price) : 10;
+  // Use the configured additional-user price.
+  const perUser = plan.per_user_price != null ? normalisePounds(plan.per_user_price) : 2;
   const maxU = plan.max_users ?? 2;
   const sizes = [maxU, maxU + 1, maxU + 3, maxU + 8];
   return sizes.map((n, i) => ({
-    label: i === 0 ? "1\u2013" + n + " engineers" : n + " engineers",
-    price: CURRENCY + (base + Math.max(0, n - maxU) * perUser) + "/mo",
+    label: i === 0 ? "1\u2013" + n + " users" : n + " users",
+    price: fmtPounds(base + Math.max(0, n - maxU) * perUser) + "/mo",
   }));
 }
 
 export default function PricingPage() {
-  const { data: plans = [], isLoading: plansLoading } = useQuery<Plan[]>({
+  const { data: plans = [], isLoading: plansLoading, isError } = useQuery<Plan[]>({
     queryKey: ["/api/platform/plans/public"],
-    queryFn: () => fetch("/api/platform/plans/public").then((r) => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/platform/plans/public");
+      if (!response.ok) throw new Error("Unable to load pricing");
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000,
   });
 
   // Identify plans by name pattern (robust to price changes)
-  const jobPlan     = plans.find((p) => /job.?management/i.test(p.name));
-  const webPlan     = plans.find((p) => /website/i.test(p.name));
-  const bundlePlan  = plans.find((p) => /bundle/i.test(p.name)) ?? plans.find((p) => p.is_popular);
+  const bundlePlan = plans.find((p) => p.id === "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33" && p.per_user_price != null);
 
   // For FAQ / team examples use bundle if available, else job plan
-  const featuredPlan = bundlePlan ?? jobPlan;
-  const faqs = buildFaqs(featuredPlan);
-  const teamExamples = buildTeamExamples(bundlePlan ?? jobPlan);
+  const faqs = bundlePlan ? buildFaqs(bundlePlan) : [];
+  const teamExamples = buildTeamExamples(bundlePlan);
 
   function planCard(plan: Plan | undefined, fallbackName: string, fallbackDesc: string, features: string[], accent: boolean, badge?: string) {
     const price    = plan ? fmtPounds(plan.monthly_price) : null;
@@ -212,8 +216,8 @@ export default function PricingPage() {
   return (
     <MarketingLayout>
       <SEOHead
-        title="Pricing — Choose what you need"
-        description="TradeWorkDesk offers flexible plans: Job Management software from £25/month, Website Builder from £20/month, or both together in the Bundle. No contracts, no hidden fees."
+        title="Pricing — Website and job management together"
+        description="Job management and a trade website together in one monthly subscription, including two users."
         canonical={`${SITE_URL}/pricing`}
         schema={[
           breadcrumbSchema([
@@ -231,11 +235,10 @@ export default function PricingPage() {
             Simple pricing
           </span>
           <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
-            Pay for what you need.
+            One product. Simple pricing.
           </h1>
           <p className="mt-4 text-lg text-slate-600 max-w-2xl mx-auto">
-            Start with job management, the website builder, or get both together at a discounted price.
-            All plans include every feature — no add-ons required.
+            Job management and your business website together, with two users included.
           </p>
         </div>
       </section>
@@ -247,47 +250,23 @@ export default function PricingPage() {
             <div className="flex justify-center py-20">
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
+          ) : isError || !bundlePlan ? (
+            <p className="text-center text-destructive">Pricing is currently unavailable. Please try again later.</p>
           ) : (
-            <div className="grid md:grid-cols-3 gap-6 items-start">
-              {/* Job Management */}
-              {planCard(
-                jobPlan,
-                "Job Management",
-                "Run your jobs, customers, invoicing, scheduling and compliance from one place.",
-                JOB_FEATURES,
-                false,
-              )}
-
-              {/* Bundle — centre / highlighted */}
+            <div className="max-w-xl mx-auto">
               {planCard(
                 bundlePlan,
-                "Bundle",
-                "Everything in Job Management plus the Website Builder — at a discounted price.",
-                [...JOB_FEATURES.slice(0, 6), "Website Builder included", "Custom domain", "Contact forms & auto-enquiries", "Blog, gallery & SEO tools"],
+                "TradeWorkDesk",
+                "Job management and your business website together.",
+                [...JOB_FEATURES, ...WEBSITE_FEATURES],
                 true,
-                "Most popular",
-              )}
-
-              {/* Website Builder */}
-              {planCard(
-                webPlan,
-                "Website Builder",
-                "A professional, SEO-optimised trade website with custom domain, blog and contact forms.",
-                WEBSITE_FEATURES,
-                false,
               )}
             </div>
           )}
 
-          {/* Callout: plans are independent */}
-          <div className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-800 text-center">
-            <strong>Completely flexible</strong> — Job Management and Website Builder are separate products.
-            Buy one, the other, or both. You can add or remove the Website Builder at any time.
-          </div>
-
           {/* Per-seat explainer */}
-          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
-            <h3 className="font-semibold text-slate-900 mb-3">Growing team? (Bundle pricing)</h3>
+          {bundlePlan && <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
+            <h3 className="font-semibold text-slate-900 mb-3">Growing team?</h3>
             <div className="flex flex-wrap justify-center gap-4 text-sm text-slate-600">
               {teamExamples.map((ex) => (
                 <span key={ex.label} className="rounded-lg bg-white border border-slate-200 px-4 py-2">
@@ -297,8 +276,9 @@ export default function PricingPage() {
             </div>
             <p className="mt-4 text-xs text-slate-500">
               All prices exclude VAT. Extra users are billed pro-rata if added mid-month.
+              Domain registration, SMS, AI usage beyond included allowances, and payment processing may cost extra.
             </p>
-          </div>
+          </div>}
         </div>
       </section>
 

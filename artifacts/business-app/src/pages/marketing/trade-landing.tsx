@@ -63,7 +63,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "The Base Plan starts at £8.50/month with optional add-ons for extra features. No contracts, no hidden fees. Start with a 30-day free trial — no credit card required.",
+          "Job management and a business website are included together. See our pricing page for current monthly prices. Start with a 30-day free trial — no credit card required.",
       },
     ],
   },
@@ -96,7 +96,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "Can I manage multiple engineers?",
         answer:
-          "Yes. The Base Plan includes 1 user, and you can add more team members with the Additional Users add-on. You can assign jobs to specific engineers, track their workload, and manage team access with different role levels.",
+          "Yes. Two users are included, and you can add more team members for a monthly charge per user. Assign jobs and manage access with different role levels.",
       },
       {
         question: "Can I import my existing customer data?",
@@ -159,7 +159,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "Is there a limit on the number of jobs?",
         answer:
-          "The Base Plan includes 50 jobs per month, and you can increase this with the Jobs Per Month add-on. Add extra capacity as your business grows.",
+          "Jobs are included without a monthly job limit.",
       },
     ],
   },
@@ -207,7 +207,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "The Base Plan starts at £8.50/month with optional add-ons for extra features. No contracts, no hidden fees. Start with a 30-day free trial — no credit card required.",
+          "Job management and a business website are included together. See our pricing page for current monthly prices. Start with a 30-day free trial — no credit card required.",
       },
     ],
   },
@@ -255,7 +255,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "The Base Plan starts at £8.50/month with optional add-ons for extra features. No contracts, no hidden fees. Start with a 30-day free trial — no credit card required.",
+          "Job management and a business website are included together. See our pricing page for current monthly prices. Start with a 30-day free trial — no credit card required.",
       },
     ],
   },
@@ -303,7 +303,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "The Base Plan starts at £8.50/month with optional add-ons for extra features. No contracts, no hidden fees. Start with a 30-day free trial — no credit card required.",
+          "Job management and a business website are included together. See our pricing page for current monthly prices. Start with a 30-day free trial — no credit card required.",
       },
     ],
   },
@@ -351,7 +351,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "The Base Plan starts at £8.50/month with optional add-ons for extra features. No contracts, no hidden fees. Start with a 30-day free trial — no credit card required.",
+          "Job management and a business website are included together. See our pricing page for current monthly prices. Start with a 30-day free trial — no credit card required.",
       },
     ],
   },
@@ -362,7 +362,7 @@ const tradePages: Record<string, TradePageConfig> = {
     description:
       "Affordable job management software for sole trader gas engineers, oil engineers, heat pump installers, and plumbers. All the tools you need at a price that works for a one-person business.",
     intro:
-      "You don't need enterprise software to run a professional trade business. TradeWorkDesk's Base Plan gives sole trader engineers and plumbers the core tools they need — job management, customer records, scheduling, and reporting — at just £8.50/month. Add digital forms, compliance tools, and more as you need them.",
+      "TradeWorkDesk brings job management, customer records, scheduling and a business website together for sole traders.",
     features: [
       "Full job management for a single user",
       "Customer and property database",
@@ -375,30 +375,30 @@ const tradePages: Record<string, TradePageConfig> = {
       "30-day free trial, no credit card required",
     ],
     credentials: [
-      { label: "Gas Safe, OFTEC & MCS Compliance", body: "Gas Safe service records, OFTEC inspection forms, and MCS commissioning documentation are available as affordable add-ons — built specifically for trade professionals." },
-      { label: "Affordable Professional Tools", body: "The Base Plan at £8.50/month includes core features, and you can add digital forms, compliance tools, and more with affordable add-ons. Sole traders get the same professional tools as larger companies." },
+      { label: "Gas Safe, OFTEC & MCS Compliance", body: "Gas Safe service records, OFTEC inspection forms, and MCS commissioning documentation are included for trade professionals." },
+      { label: "Affordable Professional Tools", body: "Job management, digital forms and a business website are included together. See our pricing page for current monthly prices." },
       { label: "Built for One-Person Businesses", body: "Designed by a founder who started as a sole trader and knows that affordability and simplicity are essential for independent engineers and plumbers." },
     ],
     faqs: [
       {
-        question: "Is the Base Plan genuinely enough for a sole trader?",
+        question: "Is TradeWorkDesk suitable for a sole trader?",
         answer:
-          "Yes. The Base Plan at £8.50/month includes job management, customer records, scheduling, and reporting for 1 user with up to 50 jobs/month. Add digital forms, compliance tools, and more capacity with affordable add-ons as you need them.",
+          "Yes. Job management, customer records, scheduling, digital forms and a business website are included, with two users.",
       },
       {
         question: "Can I upgrade later if I take on staff?",
         answer:
-          "Absolutely. You can add extra user seats with the Additional Users add-on at any time. All your data carries over — no migration needed.",
+          "Yes. You can add extra users for a monthly charge per user without changing products.",
       },
       {
         question: "Do I still get compliance features?",
         answer:
-          "Gas Safe, OFTEC, and MCS compliant forms are available as add-ons. Compliance tools are affordable and accessible to every trade business, regardless of size.",
+          "Gas, oil and heat pump forms are included with TradeWorkDesk.",
       },
       {
         question: "Is there a discount for annual billing?",
         answer:
-          "Yes. Pay annually and save — the Base Plan is £85/year (equivalent to £7.08/month). Add-ons also offer annual savings. No contracts, cancel anytime.",
+          "Billing is monthly. There is no annual payment option.",
       },
     ],
   },
@@ -419,11 +419,11 @@ const tradePages: Record<string, TradePageConfig> = {
       "Centralised customer and property database",
       "Compliance oversight — track certifications and form completion",
       "Digital forms for gas, oil, heat pump, and plumbing work",
-      "50 jobs/month included — add more with the Jobs Per Month add-on",
+      "Unlimited jobs included",
       "No per-job fees — flat monthly pricing",
     ],
     credentials: [
-      { label: "Gas Safe & OFTEC Compliance", body: "Gas and oil compliance forms are available as add-ons, so your team produces consistent, regulation-ready documentation across every engineer." },
+      { label: "Gas Safe & OFTEC Compliance", body: "Gas and oil forms are included, so your team can produce consistent documentation across every engineer." },
       { label: "MCS Certification Support", body: "Heat pump commissioning and service records meet MCS requirements, supporting companies that operate across multiple fuel types." },
       { label: "Built for Growing Businesses", body: "Designed with input from multi-engineer heating and plumbing companies who need role-based access, team oversight, and consistent compliance across their workforce." },
     ],
@@ -431,7 +431,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How many engineers can use TradeWorkDesk?",
         answer:
-          "The Base Plan includes 1 user. Add more team members with the Additional Users add-on — each extra seat adds another engineer. Every user gets their own login with appropriate access levels.",
+          "Two users are included. Add more team members for a monthly charge per user. Every user gets their own login with appropriate access levels.",
       },
       {
         question: "Can office staff manage jobs without going on site?",
@@ -446,7 +446,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost for a team?",
         answer:
-          "The Base Plan is £8.50/month for 1 user. Add extra team members with the Additional Users add-on and increase job capacity with the Jobs Per Month add-on. No contracts — start with a 30-day free trial.",
+          "The subscription includes two users, job management and a business website. Additional users are charged monthly. See the pricing page for current prices.",
       },
     ],
   },
@@ -492,7 +492,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "Invoicing is part of TradeWorkDesk. The Base Plan starts at £8.50/month with a 30-day free trial — no contracts and no per-invoice fees from us.",
+          "Invoicing is included with job management and your business website. Start with a 30-day free trial.",
       },
     ],
   },
@@ -538,7 +538,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "Scheduling is included in TradeWorkDesk. The Base Plan starts at £8.50/month with a 30-day free trial — no contracts and no credit card required to start.",
+          "Scheduling is included with job management and your business website. Start with a 30-day free trial.",
       },
     ],
   },
@@ -584,7 +584,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "How much does it cost?",
         answer:
-          "Quoting is part of TradeWorkDesk. The Base Plan starts at £8.50/month with a 30-day free trial — no contracts and no per-quote fees.",
+          "Quoting is included with job management and your business website. Start with a 30-day free trial.",
       },
     ],
   },
@@ -608,7 +608,7 @@ const tradePages: Record<string, TradePageConfig> = {
     ],
     credentials: [
       { label: "Built for Trades, Not Adapted", body: "TradeWorkDesk is designed around gas, oil, heat pump and plumbing work, so the forms and workflows match your trade instead of a generic template." },
-      { label: "Fair, Predictable Pricing", body: "The Base Plan starts at £8.50/month with add-ons only for what you need — no per-job fees and no long contracts." },
+      { label: "Fair, Predictable Pricing", body: "Job management and a business website are included in one monthly subscription, with no per-job fees." },
       { label: "Made in the UK", body: "Built and supported in the UK by a team that understands UK compliance, from Gas Safe records to landlord certificates." },
     ],
     faqs: [
@@ -625,7 +625,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "Is TradeWorkDesk suitable for sole traders and teams?",
         answer:
-          "Yes. The Base Plan suits sole traders, and add-ons for extra users and job capacity let multi-engineer companies scale up without changing systems.",
+          "Yes. Two users are included, and teams can add users for a monthly charge per user.",
       },
       {
         question: "Can I try it before committing?",
