@@ -393,7 +393,7 @@ export default function GettingStartedPage() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2"><Wrench className="w-4 h-4" /> Compliance</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">Capture job forms, files and signatures consistently for audit-ready records.</CardContent>
+          <CardContent className="text-sm text-muted-foreground">Keep job forms and files together for your records.</CardContent>
         </Card>
       </div>
 

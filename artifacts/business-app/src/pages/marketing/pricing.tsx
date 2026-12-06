@@ -40,7 +40,6 @@ const JOB_FEATURES = [
   "Scheduling & Google Calendar sync",
   "Team management & job assignment",
   "Parts & service catalogue",
-  "Digital signatures on mobile",
   "Compliance forms & combustion analysis",
   "UK address lookup & geo-mapping",
   "Report export (PDF & CSV)",

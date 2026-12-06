@@ -13,33 +13,32 @@ const featureGroups = [
   {
     title: "Job Management",
     icon: Briefcase,
-    description: "From first call to completion, manage every job in one place.",
+    description: "Create, schedule and manage jobs in one place.",
     items: [
       "Create and assign jobs to engineers",
-      "Track job status in real time",
-      "Schedule recurring maintenance visits",
-      "Attach notes, photos, and files to any job",
-      "Filter jobs by status, date, engineer, or customer",
-      "Job completion reports with full audit trail",
+      "Update and view job status",
+      "Schedule jobs and additional visits",
+      "Attach notes, photos, and files to jobs",
+      "Filter jobs by status, type and priority",
+      "Record completed work and follow-up details",
     ],
   },
   {
     title: "Customer & Property Records",
     icon: Users,
-    description: "A centralised database that follows the property, not just the person.",
+    description: "Keep customer, property and appliance records together.",
     items: [
-      "Customer profiles with full contact details",
+      "Customer profiles with contact details",
       "Multiple properties per customer (ideal for landlords)",
-      "Appliance tracking with make, model, and GC number",
-      "Complete service history per appliance",
+      "Appliance records with make and model",
+      "View recent jobs for an appliance",
       "Property notes — access codes, parking, pets",
-      "Quick search across all records",
     ],
   },
   {
     title: "Digital Forms & Certificates",
     icon: FileText,
-    description: "Pre-built forms that meet industry standards — no customisation required.",
+    description: "Pre-built forms for recording work across different trades.",
     items: [
       "Gas service records",
       "Breakdown reports",
@@ -51,13 +50,11 @@ const featureGroups = [
     ],
   },
   {
-    title: "Digital Signatures & Photos",
+    title: "Photos & Files",
     icon: ClipboardCheck,
-    description: "Get customer sign-off on site and document your work visually.",
+    description: "Document your work visually and keep supporting files with the job.",
     items: [
-      "Legally valid digital signatures (UK compliant)",
-      "Multiple signature fields per form",
-      "Photo attachments with automatic timestamps",
+      "Attach photos to jobs",
       "File uploads for supporting documents",
       "PDF export for customer certificates",
     ],
@@ -67,18 +64,17 @@ const featureGroups = [
     icon: BarChart3,
     description: "Understand your business with real data, not guesswork.",
     items: [
-      "Jobs completed per engineer, week, and month",
+      "Jobs completed by technician",
       "Revenue tracking and trends",
-      "Outstanding job reports",
-      "Service due date reports",
-      "Customer and property summaries",
-      "Export data for your accountant",
+      "Outstanding invoice balances",
+      "Upcoming and overdue services",
+      "Export invoices to CSV",
     ],
   },
   {
     title: "Team Management",
     icon: Building2,
-    description: "Built for teams of all sizes, from solo engineers to large firms.",
+    description: "Manage team access and job assignments.",
     items: [
       "Role-based access (admin, office staff, technician)",
       "Invite codes for easy team onboarding",
@@ -90,28 +86,26 @@ const featureGroups = [
   {
     title: "Website Builder",
     icon: Globe,
-    description: "A fully SEO-optimised business website included in every plan — no developer needed.",
+    description: "Build a business website alongside your job management tools.",
     items: [
-      "7 pre-built pages: Home, Services, How It Works, Projects, Reviews, Areas, Contact",
+      "Pre-built pages based on your chosen template",
       "Block-based editor — hero, FAQ, testimonials, case studies, gallery, contact form, and more",
-      "Connect your own custom domain with automatic SSL",
-      "Structured data (LocalBusiness, FAQPage, BreadcrumbList) generated automatically",
+      "Connect a custom domain and provision SSL after DNS verification",
+      "Structured business data, with FAQ and breadcrumb data where applicable",
       "Automatic XML sitemap and robots.txt",
       "Image upload library with automatic WebP optimisation",
-      "Per-page SEO settings — meta title, description, canonical URL",
-      "Draft / published workflow with version history",
+      "Per-page SEO settings for meta title and description",
+      "Draft and published pages",
     ],
   },
 ];
 
 const tradeSupport = [
-  { icon: Flame, title: "Gas Boilers", desc: "Full suite of Gas Safe compliant forms" },
-  { icon: Droplets, title: "Oil Boilers", desc: "OFTEC-ready inspection and service records" },
-  { icon: ThermometerSun, title: "Heat Pumps", desc: "MCS-compliant commissioning and service" },
+  { icon: Flame, title: "Gas Boilers", desc: "Gas service and commissioning records" },
+  { icon: Droplets, title: "Oil Boilers", desc: "Oil inspection and service records" },
+  { icon: ThermometerSun, title: "Heat Pumps", desc: "Commissioning and service records" },
   { icon: Wrench, title: "Plumbers", desc: "Manage plumbing jobs, customers and invoices" },
 ];
-
-const UK_BADGE_SRC = "/images/proudly-uk-made-badge.png";
 
 export default function FeaturesPage() {
   return (
@@ -134,7 +128,7 @@ export default function FeaturesPage() {
           <div className="flex flex-col lg:flex-row items-start gap-10 lg:gap-14">
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
-                Every tool a heating engineer or plumber needs, in one platform
+                Tools for heating engineers and plumbers, in one platform
               </h1>
               <p className="mt-6 text-lg text-slate-600 leading-relaxed">
                 TradeWorkDesk isn't a generic field service app — it's purpose-built for gas, oil,
@@ -198,27 +192,11 @@ export default function FeaturesPage() {
 
       <section className="bg-slate-50 border-y border-slate-200 py-16 md:py-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 mb-6">
-            <img
-              src={UK_BADGE_SRC}
-              alt="Proudly UK Made"
-              className="h-12 w-12 object-contain"
-              loading="lazy"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Proudly UK Made</span>
-          </div>
           <h2 className="font-display text-2xl md:text-3xl font-bold text-slate-900">
-            Built in the UK for UK heating and plumbing businesses
+            Tools for heating and plumbing businesses
           </h2>
           <p className="mt-4 text-slate-600 leading-relaxed">
-            TradeWorkDesk is designed, tested, and improved in the UK with direct feedback from gas, oil, heat pump, and plumbing engineers.
-            That means each feature reflects real jobs, real paperwork, and real compliance expectations in day-to-day trade work.
-          </p>
-          <p className="mt-4 text-slate-600 leading-relaxed">
-            Instead of adapting generic global workflows, we focus on what matters locally: clearer records, faster admin, and tools that match the way UK teams actually operate on site and in the office.
+            Manage jobs, customer records and forms alongside a website for your business.
           </p>
         </div>
       </section>
@@ -229,14 +207,14 @@ export default function FeaturesPage() {
             See it in action
           </h2>
           <p className="mt-4 text-lg text-blue-100">
-            Start your 30-day free trial and explore every feature. No credit card required.
+            Start your free trial. No credit card required.
           </p>
           <Link href="/register">
             <Button
               size="lg"
               className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"
             >
-              Start 30-Day Free Trial
+              Start Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           </Link>

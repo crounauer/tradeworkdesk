@@ -46,8 +46,8 @@ const features = [
   },
   {
     icon: ClipboardCheck,
-    title: "Digital Signatures",
-    desc: "Capture customer sign-off on site. Legally valid under UK law and stored securely.",
+    title: "Photos & Files",
+    desc: "Attach photos and supporting documents to your jobs.",
   },
   {
     icon: BarChart3,
@@ -68,7 +68,6 @@ const features = [
 
 const addons = [
   "Digital Forms & Certificates",
-  "Digital Signatures",
   "Team Management",
   "Website Builder & Custom Domain",
   "Accounting Integration",

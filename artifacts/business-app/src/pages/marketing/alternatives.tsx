@@ -16,7 +16,6 @@ const comparisonFeatures = [
   { feature: "Combustion analysis recording", tradeworkdesk: true, generic: false },
   { feature: "Job scheduling & assignment", tradeworkdesk: true, generic: true },
   { feature: "Customer & property database", tradeworkdesk: true, generic: true },
-  { feature: "Digital signatures", tradeworkdesk: true, generic: true },
   { feature: "Role-based team access", tradeworkdesk: true, generic: true },
   { feature: "UK-based support team", tradeworkdesk: true, generic: false },
   { feature: "No long-term contracts", tradeworkdesk: true, generic: false },
@@ -52,7 +51,7 @@ const faqs = [
   {
     question: "Does TradeWorkDesk work on mobile?",
     answer:
-      "Yes. TradeWorkDesk is web-based and works on any device with a modern browser — phones, tablets, and desktops. Complete forms on site, capture photos and signatures, and sync everything when you're back online.",
+      "Yes. TradeWorkDesk is web-based and works on devices with a modern browser, including phones, tablets and desktops. Complete forms and attach photos to jobs.",
   },
 ];
 

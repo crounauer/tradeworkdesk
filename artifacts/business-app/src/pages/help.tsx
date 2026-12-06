@@ -164,7 +164,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "How do I complete a job?",
-        a: "Open the job and change the status to Completed. You can also add a service record (e.g. a boiler service certificate), upload photos, get a customer signature, and add notes before closing it.",
+        a: "Open the job and change the status to Completed. You can also add a service record (e.g. a boiler service certificate), upload photos, and add notes before closing it.",
       },
       {
         q: "What are Follow-Ups?",
@@ -175,8 +175,8 @@ const sections: HelpSection[] = [
         a: "Boiler Service Record, Breakdown Report, Commissioning Record, Oil Tank Inspection, Oil Tank Risk Assessment, Combustion Analysis, Burner Setup, Fire Valve Test, Oil Line Vacuum Test, Job Completion Report, Heat Pump Service, Heat Pump Commissioning.",
       },
       {
-        q: "Where do files and signatures sit?",
-        a: "Each job includes dedicated Files and Signatures tabs. Upload compliance photos/documents and capture customer sign-off in the same record.",
+        q: "Where do job files sit?",
+        a: "Upload photos and documents to the job's Files tab.",
       },
     ],
   },
@@ -405,7 +405,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "How do I mark a job as complete?",
-        a: "Open the job and change the status to Completed. You can add notes, service records, photos, and a customer signature before closing it out.",
+        a: "Open the job and change the status to Completed. You can add notes, service records and photos before closing it out.",
       },
       {
         q: "What should I do if I am waiting for parts?",
