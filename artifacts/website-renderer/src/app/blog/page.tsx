@@ -7,6 +7,7 @@ import TemplateLayout from "@/components/layout/TemplateLayout";
 import BlogList from "@/components/blog/BlogList";
 import WebsiteClosureNotice from "@/components/WebsiteClosureNotice";
 import PlatformAnnouncementsNotice from "@/components/PlatformAnnouncementsNotice";
+import SchemaMarkup from "@/components/SchemaMarkup";
 
 export const revalidate = 5;
 
@@ -65,6 +66,7 @@ export default async function BlogIndexPage() {
     <TemplateLayout site={site}>
       <WebsiteClosureNotice company={site.company} />
       <PlatformAnnouncementsNotice announcements={site.platform_announcements} />
+      <SchemaMarkup site={site} domain={domain} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogSchema) }}

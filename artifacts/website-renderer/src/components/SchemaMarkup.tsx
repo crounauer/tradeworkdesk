@@ -1,5 +1,6 @@
 // Server component — renders JSON-LD structured data for SEO.
 // Google and other crawlers parse JSON-LD from anywhere in the document.
+import React from "react";
 import type { SiteData } from "@/lib/api";
 
 interface BreadcrumbItem {
@@ -39,10 +40,14 @@ export default function SchemaMarkup({ site, domain, pageType = "inner", breadcr
     localBusiness.image = website.logo_url;
   }
 
-  if (company?.address_line1 || company?.city) {
+  const streetAddress = [company?.address_line1, company?.address_line2]
+    .map((line) => line?.trim())
+    .filter(Boolean)
+    .join(", ");
+  if (streetAddress || company?.city || company?.county || company?.postcode) {
     localBusiness.address = {
       "@type": "PostalAddress",
-      ...(company?.address_line1 ? { streetAddress: company.address_line1 } : {}),
+      ...(streetAddress ? { streetAddress } : {}),
       ...(company?.city ? { addressLocality: company.city } : {}),
       ...(company?.county ? { addressRegion: company.county } : {}),
       ...(company?.postcode ? { postalCode: company.postcode } : {}),
@@ -50,8 +55,22 @@ export default function SchemaMarkup({ site, domain, pageType = "inner", breadcr
     };
   }
 
+  if (company?.service_area?.trim()) localBusiness.areaServed = company.service_area.trim();
+
   if (website.social_links) {
-    const sameAs = Object.values(website.social_links).filter(Boolean);
+    const sameAs = [...new Set(Object.values(website.social_links).flatMap((value) => {
+      if (typeof value !== "string" || !value.trim() || value.trim().startsWith("#")) return [];
+      const raw = value.trim();
+      if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:\/\//i.test(raw)) return [];
+      try {
+        const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+        return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.includes(".")
+          ? [url.href]
+          : [];
+      } catch {
+        return [];
+      }
+    }))];
     if (sameAs.length > 0) localBusiness.sameAs = sameAs;
   }
 
@@ -136,7 +155,7 @@ export default function SchemaMarkup({ site, domain, pageType = "inner", breadcr
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
         />
       ))}
     </>

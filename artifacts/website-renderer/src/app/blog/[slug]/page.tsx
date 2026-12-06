@@ -7,6 +7,7 @@ import TemplateLayout from "@/components/layout/TemplateLayout";
 import BlogPostContent from "@/components/blog/BlogPostContent";
 import WebsiteClosureNotice from "@/components/WebsiteClosureNotice";
 import PlatformAnnouncementsNotice from "@/components/PlatformAnnouncementsNotice";
+import SchemaMarkup from "@/components/SchemaMarkup";
 
 export const revalidate = 5;
 
@@ -77,6 +78,7 @@ export default async function BlogPostPage({ params }: BlogPostProps) {
     <TemplateLayout site={site}>
       <WebsiteClosureNotice company={site.company} />
       <PlatformAnnouncementsNotice announcements={site.platform_announcements} />
+      <SchemaMarkup site={site} domain={domain} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
