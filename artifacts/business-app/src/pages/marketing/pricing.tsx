@@ -103,7 +103,7 @@ function buildFaqs(plan: Plan | undefined) {
     },
     {
       question: "Is my data secure?",
-      answer: "Yes. Data is encrypted in transit and at rest, hosted in UK/EU data centres, and managed under UK GDPR controls. We use separate managed services for data storage/authentication, edge-delivered web hosting, and isolated API runtime with monitored deployments.",
+      answer: "TradeWorkDesk uses managed cloud services for data storage, authentication and hosting. Our API and website renderer run in London, and we use HTTPS and infrastructure monitoring to help protect the service.",
     },
     {
       question: "How do you protect reliability and recovery?",
