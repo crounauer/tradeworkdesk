@@ -57,6 +57,6 @@ export async function middleware(req: NextRequest) {
 export const config = {
   // Run on all paths except Next.js internals and static assets
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt).*)",
   ],
 };

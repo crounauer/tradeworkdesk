@@ -17,6 +17,7 @@ import {
   Globe, Layout, FileText, Image, MessageSquare, Settings,
   ExternalLink, ChevronRight, Loader2, Eye, Zap, Trash2, CheckCircle2,
   CalendarCheck, Star, ShieldPlus, MailOpen, PhoneCall, Palette,
+  Bot,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -403,6 +404,7 @@ export default function WebsiteSetup() {
         <QuickCard href="/website/domain" icon={<Globe className="w-5 h-5" />} title="Domain" description="Connect your domain and email setup" />
         <QuickCard href="/website" icon={<Palette className="w-5 h-5" />} title="Website Style" description="Choose colours, fonts and layout styling" />
         <QuickCard href="/website/settings" icon={<Settings className="w-5 h-5" />} title="Settings" description="Branding, SEO and analytics" />
+        <QuickCard href="/website/llms" icon={<Bot className="w-5 h-5" />} title="AI Website File" description="Edit the llms.txt content for AI recommendations" />
       </div>
 
       <WebsiteThemeCard />

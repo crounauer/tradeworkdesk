@@ -76,6 +76,7 @@ export interface Website {
   tagline: string | null;
   logo_url: string | null;
   favicon_url: string | null;
+  llms_txt: string | null;
   theme: Record<string, unknown>;
   template_id: string | null;
   template_slug: string | null;

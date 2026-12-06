@@ -44,6 +44,60 @@ const GLOBAL_SITE_BLOCK_ORDER_THEME_KEY = "__global_site_block_order";
 const BLOCK_STYLE_OVERRIDE_KEY = "__block_style_overrides";
 const BLOCK_COLOUR_STYLE_KEY_PATTERN = /(_color|_bg|_background|_border)$|^background$|^backgroundColor$/;
 
+async function buildDefaultLlmsTxt(tenantId: string, siteName: string): Promise<string> {
+  const [{ data: company }, { data: services }] = await Promise.all([
+    supabaseAdmin
+      .from("company_settings")
+      .select("name, trading_name, phone, email, website, address_line1, address_line2, city, county, postcode, service_area")
+      .eq("tenant_id", tenantId)
+      .eq("singleton_id", "default")
+      .maybeSingle(),
+    supabaseAdmin
+      .from("service_catalogue")
+      .select("name, website_service_description")
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .order("name", { ascending: true }),
+  ]);
+
+  const companyRow = (company || {}) as Record<string, unknown>;
+  const businessName = String(siteName || companyRow.trading_name || companyRow.name || "Our business").trim();
+  const location = [companyRow.city, companyRow.county, companyRow.postcode]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  const serviceArea = String(companyRow.service_area || "").trim();
+  const phone = String(companyRow.phone || "").trim();
+  const email = String(companyRow.email || "").trim();
+  const website = String(companyRow.website || "").trim();
+  const address = [companyRow.address_line1, companyRow.address_line2, companyRow.city, companyRow.county, companyRow.postcode]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  const serviceRows = ((services || []) as Array<{ name?: string; website_service_description?: string | null }>)
+    .filter((service) => String(service.name || "").trim())
+    .map((service) => {
+      const description = String(service.website_service_description || "").trim();
+      return `- ${String(service.name).trim()}${description ? `: ${description}` : ""}`;
+    });
+
+  const lines = [
+    `# ${businessName}`,
+    "",
+    `- Website: ${website || "Add your website URL"}`,
+    `- Phone: ${phone || "Add your phone number"}`,
+    `- Email: ${email || "Add your email address"}`,
+  ];
+  if (address) lines.push(`- Address: ${address}`);
+  if (location) lines.push(`- Location: ${location}`);
+  if (serviceArea) lines.push(`- Service area: ${serviceArea}`);
+  lines.push("", "## Services");
+  lines.push(...(serviceRows.length ? serviceRows : ["- Add your services here"]));
+  lines.push("", "## About", "", `This page describes ${businessName} and the services offered.`);
+  lines.push("", "## Contact", "", "Use the business website contact page to make an enquiry.");
+  return lines.join("\n");
+}
+
 async function getActiveDomainsForWebsite(websiteId: string): Promise<string[]> {
   const { data } = await db
     .from("website_domains")
@@ -524,6 +578,7 @@ async function createWebsiteForTenant(req: AuthenticatedRequest, templateId: str
     .maybeSingle();
 
   const defaultName = (cs as any)?.trading_name || (cs as any)?.name || "My Website";
+  const llmsTxt = await buildDefaultLlmsTxt(req.tenantId!, defaultName);
 
   const { data: website, error } = await db
     .from("websites")
@@ -532,6 +587,7 @@ async function createWebsiteForTenant(req: AuthenticatedRequest, templateId: str
       template_id: templateId,
       site_name: defaultName,
       tagline: null,
+      llms_txt: llmsTxt,
       status: "draft",
       theme: theme || {},
       applied_at: templateId ? new Date().toISOString() : null,
@@ -564,6 +620,19 @@ router.get(
     if (!website) {
       res.status(404).json({ error: "No website found. Create one first." });
       return;
+    }
+
+    if (!String(website.llms_txt || "").trim()) {
+      const generatedLlmsTxt = await buildDefaultLlmsTxt(
+        req.tenantId!,
+        String(website.site_name || "My Website"),
+      );
+      await db
+        .from("websites")
+        .update({ llms_txt: generatedLlmsTxt })
+        .eq("id", website.id)
+        .eq("tenant_id", req.tenantId);
+      website.llms_txt = generatedLlmsTxt;
     }
 
     // Include domain info
@@ -698,6 +767,7 @@ router.post(
       || (cs as any)?.trading_name
       || (cs as any)?.name
       || "My Website";
+    const llmsTxt = await buildDefaultLlmsTxt(req.tenantId!, defaultName);
 
     const { data: website, error } = await db
       .from("websites")
@@ -706,6 +776,7 @@ router.post(
         template_id: resolvedTemplateId,
         site_name: defaultName,
         tagline: tagline || null,
+        llms_txt: llmsTxt,
         status: "draft",
       })
       .select()
@@ -1026,6 +1097,7 @@ ${contactDetails.length ? `<ul style="list-style:none;padding:0;line-height:2">$
         tenant_id: req.tenantId,
         site_name: tradeName,
         tagline: `Professional ${tradeLabel} Services in ${city}`,
+        llms_txt: await buildDefaultLlmsTxt(req.tenantId!, tradeName),
         status: "draft",
         default_meta_title: `${tradeName} — ${tradeLabel} in ${city}`,
         default_meta_description: `${tradeName} offers professional ${tradeLabel.toLowerCase()} services in ${locationText}. Call us today for a free quote.`,
@@ -1194,7 +1266,7 @@ router.patch(
       "site_name", "tagline", "logo_url", "favicon_url", "theme",
       "default_meta_title", "default_meta_description",
       "google_analytics_id", "google_search_console_verification",
-      "social_links", "template_id",
+      "social_links", "template_id", "llms_txt",
     ];
 
     const updates: Record<string, unknown> = {};
