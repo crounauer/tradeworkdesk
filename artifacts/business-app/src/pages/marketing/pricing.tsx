@@ -107,7 +107,7 @@ function buildFaqs(plan: Plan | undefined) {
     },
     {
       question: "How do you protect reliability and recovery?",
-      answer: "We run automated backups, production monitoring, and controlled release processes so customer records remain protected and recoverable. If an issue occurs, we can restore service and data without relying on a single infrastructure layer.",
+      answer: "We run daily backups and monitor service health. If an issue occurs, we have procedures to help restore service and recover supported data. Recovery depends on the nature of the issue.",
     },
     {
       question: "Does the website builder cost extra?",

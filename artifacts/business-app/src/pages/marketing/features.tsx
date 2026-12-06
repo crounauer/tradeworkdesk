@@ -108,6 +108,7 @@ const tradeSupport = [
   { icon: Flame, title: "Gas Boilers", desc: "Full suite of Gas Safe compliant forms" },
   { icon: Droplets, title: "Oil Boilers", desc: "OFTEC-ready inspection and service records" },
   { icon: ThermometerSun, title: "Heat Pumps", desc: "MCS-compliant commissioning and service" },
+  { icon: Wrench, title: "Plumbers", desc: "Manage plumbing jobs, customers and invoices" },
 ];
 
 const UK_BADGE_SRC = "/images/proudly-uk-made-badge.png";
@@ -116,8 +117,8 @@ export default function FeaturesPage() {
   return (
     <MarketingLayout>
       <SEOHead
-        title="Features — Boiler Service Management Tools"
-        description="Explore TradeWorkDesk's full feature set: job management, digital forms, customer records, reports, team tools, and Gas Safe compliance built for heating engineers."
+        title="Features — Heating and Plumbing Business Tools"
+        description="Explore TradeWorkDesk's job management, digital forms, customer records, reports and team tools for heating engineers and plumbers."
         canonical={`${SITE_URL}/features`}
         schema={[
           breadcrumbSchema([
@@ -133,11 +134,11 @@ export default function FeaturesPage() {
           <div className="flex flex-col lg:flex-row items-start gap-10 lg:gap-14">
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
-                Every tool a heating engineer needs, in one platform
+                Every tool a heating engineer or plumber needs, in one platform
               </h1>
               <p className="mt-6 text-lg text-slate-600 leading-relaxed">
                 TradeWorkDesk isn't a generic field service app — it's purpose-built for gas, oil,
-                and heat pump engineers working in the UK market.
+                heat pump engineers and plumbers working in the UK market.
               </p>
             </div>
           </div>
@@ -146,7 +147,7 @@ export default function FeaturesPage() {
 
       <section className="bg-white border-y border-slate-200 py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {tradeSupport.map((t) => (
               <div key={t.title} className="flex items-start gap-4 p-4">
                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
