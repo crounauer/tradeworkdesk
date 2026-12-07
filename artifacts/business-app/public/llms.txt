@@ -1,0 +1,35 @@
+# TradeWorkDesk
+
+> TradeWorkDesk is UK-focused software combining job management and a business website for heating engineers and plumbers.
+
+TradeWorkDesk is a software platform for businesses, not a provider of plumbing or heating services. It is designed for gas, oil and heat pump engineers, plumbers, and their teams.
+
+## What the software offers
+
+- Job scheduling, assignment, status tracking, notes and file attachments.
+- Customer, property and appliance records, plus service and commissioning forms.
+- Invoicing, reports, team management and invoice CSV exports.
+- A website builder with templates, editable pages, custom domain support and search-engine tools.
+
+Job management and the website builder are included together in a monthly subscription. The subscription includes two users; additional users are charged separately. Prices exclude VAT, and domain registration and some usage-based services may cost extra. Consult the pricing page for current prices and terms.
+
+## Product information
+
+- [Features](https://www.tradeworkdesk.co.uk/features): Job management and website features.
+- [Pricing](https://www.tradeworkdesk.co.uk/pricing): Current subscription prices, trial and billing details.
+- [About](https://www.tradeworkdesk.co.uk/about): Information about TradeWorkDesk.
+- [Contact](https://www.tradeworkdesk.co.uk/contact): Sales and support contact details.
+
+## Trades
+
+- [Gas engineers](https://www.tradeworkdesk.co.uk/gas-engineer-software): Software for gas engineering businesses.
+- [Oil engineers](https://www.tradeworkdesk.co.uk/oil-engineer-software): Software for oil heating businesses.
+- [Heat pump engineers](https://www.tradeworkdesk.co.uk/heat-pump-engineer-software): Software for heat pump businesses.
+- [Plumbers](https://www.tradeworkdesk.co.uk/plumber-software): Software for plumbing businesses.
+
+## Additional information
+
+- [Find a tradesperson](https://www.tradeworkdesk.co.uk/find): Directory of trade businesses.
+- [Blog](https://www.tradeworkdesk.co.uk/blog): Guides and articles for trade businesses.
+- [Privacy policy](https://www.tradeworkdesk.co.uk/privacy-policy): Information about data processing.
+- [Terms of service](https://www.tradeworkdesk.co.uk/terms-of-service): Terms for using the platform.
