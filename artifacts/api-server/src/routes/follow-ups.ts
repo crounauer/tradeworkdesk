@@ -42,7 +42,7 @@ router.get("/follow-ups", requireAuth, requireTenant, requirePlanFeature("job_ma
 
   let q = supabaseAdmin
     .from("follow_ups")
-    .select("*, customers(first_name, last_name), properties(address_line1, postcode), original_job:jobs!follow_ups_original_job_id_fkey(id, job_ref, status, job_type), creator:profiles!follow_ups_created_by_fkey(full_name)", { count: "exact" })
+    .select("*, customers(first_name, last_name), properties(address_line1, postcode), original_job:jobs!follow_ups_original_job_id_fkey(id, job_ref, status, job_type, assigned_technician_id), creator:profiles!follow_ups_created_by_fkey(full_name)", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -65,7 +65,7 @@ router.get("/follow-ups", requireAuth, requireTenant, requirePlanFeature("job_ma
   const mapped = (data || []).map((f: Record<string, unknown>) => {
     const cust = f.customers as { first_name: string; last_name: string } | null;
     const prop = f.properties as { address_line1: string; postcode?: string } | null;
-    const origJob = f.original_job as { id: string; job_ref?: string; status: string; job_type: string } | null;
+    const origJob = f.original_job as { id: string; job_ref?: string; status: string; job_type: string; assigned_technician_id: string | null } | null;
     const creator = f.creator as { full_name: string } | null;
     return {
       ...f,
@@ -75,6 +75,7 @@ router.get("/follow-ups", requireAuth, requireTenant, requirePlanFeature("job_ma
       original_job_ref: origJob?.job_ref || null,
       original_job_status: origJob?.status || null,
       original_job_type: origJob?.job_type || null,
+      original_job_technician_id: origJob?.assigned_technician_id || null,
       creator_name: creator?.full_name || null,
       customers: undefined,
       properties: undefined,

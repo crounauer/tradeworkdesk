@@ -54,6 +54,7 @@ interface FollowUp {
   original_job_ref: string | null;
   original_job_status: string | null;
   original_job_type: string | null;
+  original_job_technician_id: string | null;
   creator_name: string | null;
 }
 
@@ -530,7 +531,7 @@ function BookJobDialog({
   const [scheduledDate, setScheduledDate] = useState(todayStr);
   const [scheduledTime, setScheduledTime] = useState("");
   const [propertyId, setPropertyId] = useState("");
-  const [assignedTechnicianId, setAssignedTechnicianId] = useState("");
+  const [assignedTechnicianId, setAssignedTechnicianId] = useState(followUp.original_job_technician_id || "");
   const [carryForwardServices, setCarryForwardServices] = useState(true);
   const [carryForwardTimeEntries, setCarryForwardTimeEntries] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -540,12 +541,17 @@ function BookJobDialog({
   const { toast } = useToast();
   const canCarryOriginal = !!followUp.original_job_id && followUp.original_job_status !== "invoiced";
 
-  const { data: technicians = [] } = useQuery<Array<{ id: string; full_name: string }>>({
+  const { data: technicians = [], isLoading: loadingTechnicians, isError: technicianError, refetch: refetchTechnicians } = useQuery<Array<{ id: string; full_name: string }>>({
     queryKey: ["/api/admin/assignable-users"],
-    queryFn: () => fetch("/api/admin/assignable-users").then((r) => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/admin/assignable-users");
+      if (!response.ok) throw new Error("Unable to load technicians");
+      return response.json();
+    },
     enabled: open,
     staleTime: 60_000,
   });
+  const technicianUnavailable = !loadingTechnicians && !technicianError && Boolean(assignedTechnicianId) && !technicians.some(tech => tech.id === assignedTechnicianId);
   const propertiesQuery = useQuery<{ properties?: Array<{ id: string; address_line1: string; postcode?: string | null }> }>({
     queryKey: ["/api/customers", followUp.customer_id],
     queryFn: async () => {
@@ -571,6 +577,10 @@ function BookJobDialog({
     }
     if (!followUp.property_id && !propertyId) {
       toast({ title: "Missing property", description: "Select a customer property before booking.", variant: "destructive" });
+      return;
+    }
+    if (loadingTechnicians || technicianError || technicianUnavailable) {
+      toast({ title: "Technician unavailable", description: "Check the technician selection before booking.", variant: "destructive" });
       return;
     }
     setLeaveConflict(null);
@@ -679,17 +689,24 @@ function BookJobDialog({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Technician</Label>
+                <Label htmlFor="booking-technician">Technician</Label>
                 <select
+                  id="booking-technician"
                   value={assignedTechnicianId}
                   onChange={(e) => setAssignedTechnicianId(e.target.value)}
+                  disabled={loadingTechnicians || technicianError}
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                 >
                   <option value="">Leave unassigned</option>
+                  {assignedTechnicianId && !technicians.some(tech => tech.id === assignedTechnicianId) && (
+                    <option value={assignedTechnicianId} disabled>Previously assigned technician</option>
+                  )}
                   {technicians.map((tech) => (
                     <option key={tech.id} value={tech.id}>{tech.full_name}</option>
                   ))}
                 </select>
+                {technicianError && <p role="alert" className="text-sm text-destructive">Unable to load technicians. <button type="button" className="underline" onClick={() => void refetchTechnicians()}>Retry</button></p>}
+                {technicianUnavailable && <p role="alert" className="text-sm text-destructive">The previously assigned technician is no longer available. Choose another technician or leave the job unassigned.</p>}
               </div>
               {canCarryOriginal ? <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
                 <p className="text-sm font-medium">Carry Forward to New Job</p>
@@ -718,7 +735,7 @@ function BookJobDialog({
                 {followUp.original_job_id ? "Invoiced job entries will not be copied. Follow-up parts will be added to the new job." : "Follow-up parts will be added to the new job."}
               </p>}
               <div className="flex gap-3 pt-2">
-                <Button type="submit" className="flex-1 gap-2" disabled={submitting}>
+                <Button type="submit" className="flex-1 gap-2" disabled={submitting || loadingTechnicians || technicianError || technicianUnavailable}>
                   <Briefcase className="w-4 h-4" />
                   {submitting ? "Booking..." : "Book Job"}
                 </Button>

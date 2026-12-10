@@ -168,7 +168,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "What are Follow-Ups?",
-        a: "Use + Follow Up on the dashboard or Add Follow-Up on a customer record to track work without booking a job. You can optionally link an existing job and leave the expected parts date blank. In Follow-Ups, mark parts as arrived and book the visit when ready.",
+        a: "Use + Follow Up on the dashboard or Add Follow-Up on a customer record to track work without booking a job. You can optionally link an existing job and leave the expected parts date blank. In Follow-Ups, mark parts as arrived and book the visit when ready. The original job's technician is selected by default and can be changed; if they are no longer available, choose another technician or leave the job unassigned.",
       },
       {
         q: "What service record forms are available?",

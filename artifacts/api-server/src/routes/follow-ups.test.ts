@@ -13,7 +13,7 @@ const propertyId = "33333333-3333-4333-8333-333333333333";
 const jobId = "44444444-4444-4444-8444-444444444444";
 const followUpId = "55555555-5555-4555-8555-555555555555";
 
-async function request(t: TestContext, method: "post" | "delete", path: string, body: object, database: (url: URL, init?: RequestInit) => unknown) {
+async function request(t: TestContext, method: "get" | "post" | "delete", path: string, body: object, database: (url: URL, init?: RequestInit) => unknown) {
   const originalFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -40,6 +40,20 @@ async function request(t: TestContext, method: "post" | "delete", path: string, 
     method: method.toUpperCase(), headers: { "Content-Type": "application/json" }, body: method === "post" ? JSON.stringify(body) : undefined,
   });
 }
+
+test("follow-up list includes the original job's assigned technician", async t => {
+  const res = await request(t, "get", "/follow-ups", {}, url => {
+    assert.equal(url.pathname.split("/").pop(), "follow_ups");
+    assert.match(url.searchParams.get("select") || "", /assigned_technician_id/);
+    return [
+      { id: followUpId, original_job: { id: jobId, assigned_technician_id: customerId } },
+      { id: "standalone", original_job: null },
+    ];
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json() as { follow_ups: Array<{ original_job_technician_id: string | null }> };
+  assert.deepEqual(body.follow_ups.map(f => f.original_job_technician_id), [customerId, null]);
+});
 
 test("creates an unscheduled customer follow-up with no property or delivery date", async t => {
   let inserted: Record<string, unknown> | undefined;
