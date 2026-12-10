@@ -346,24 +346,6 @@ router.post("/follow-ups/:id/convert-to-job", requireAuth, requireTenant, requir
   const copyServices = copyOriginal && carry_forward_services === true;
   const copyTimeEntries = copyOriginal && carry_forward_time_entries === true;
 
-  let generatedJobRef: string | undefined;
-  const { data: cs } = await supabaseAdmin
-    .from("company_settings")
-    .select("job_number_prefix, job_number_next")
-    .eq("tenant_id", tenantId)
-    .eq("singleton_id", "default")
-    .maybeSingle();
-  const prefix = (cs?.job_number_prefix ?? "").trim().toUpperCase();
-  const nextNum = cs?.job_number_next ?? 1;
-  generatedJobRef = prefix
-    ? `${prefix}${String(nextNum).padStart(4, "0")}`
-    : `JOB-${String(nextNum).padStart(4, "0")}`;
-  await supabaseAdmin
-    .from("company_settings")
-    .update({ job_number_next: nextNum + 1 })
-    .eq("tenant_id", tenantId)
-    .eq("singleton_id", "default");
-
   const descriptionParts = [
     origRef ? `Follow-up from ${origRef} (original job ID: ${followUp.original_job_id})` : "Customer follow-up",
     followUp.work_description ? `Work: ${followUp.work_description}` : null,
@@ -391,7 +373,6 @@ router.post("/follow-ups/:id/convert-to-job", requireAuth, requireTenant, requir
     estimated_duration: estimatedDuration,
     assigned_technician_id: assigned_technician_id || null,
     description: descriptionParts,
-    job_ref: generatedJobRef,
   };
 
   const followUpConflict = await findTechnicianLeaveConflict({
@@ -413,10 +394,27 @@ router.post("/follow-ups/:id/convert-to-job", requireAuth, requireTenant, requir
     scheduledTime: scheduledTimeValue,
     estimatedDuration,
   });
-  if (jobClash) {
+  if (jobClash && req.body.allow_job_clash !== true) {
     sendTechnicianJobClash(res, jobClash);
     return;
   }
+
+  const { data: cs } = await supabaseAdmin
+    .from("company_settings")
+    .select("job_number_prefix, job_number_next")
+    .eq("tenant_id", tenantId)
+    .eq("singleton_id", "default")
+    .maybeSingle();
+  const prefix = (cs?.job_number_prefix ?? "").trim().toUpperCase();
+  const nextNum = cs?.job_number_next ?? 1;
+  jobInsert.job_ref = prefix
+    ? `${prefix}${String(nextNum).padStart(4, "0")}`
+    : `JOB-${String(nextNum).padStart(4, "0")}`;
+  await supabaseAdmin
+    .from("company_settings")
+    .update({ job_number_next: nextNum + 1 })
+    .eq("tenant_id", tenantId)
+    .eq("singleton_id", "default");
 
   const { data: newJob, error: jobErr } = await supabaseAdmin.from("jobs").insert(jobInsert).select("id, job_ref, scheduled_date, scheduled_time, estimated_duration").single();
   if (jobErr) { res.status(500).json({ error: jobErr.message }); return; }

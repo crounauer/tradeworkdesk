@@ -2304,6 +2304,7 @@ function TimeAttendedSection({ jobId, readOnly = false, calloutRateId, legacyArr
 }
 
 function ScheduleHistorySection({ jobId }: { jobId: string }) {
+  const [expanded, setExpanded] = useState(false);
   const { data: history, isLoading } = useQuery<Array<{
     id: string;
     previous_date: string | null;
@@ -2340,10 +2341,13 @@ function ScheduleHistorySection({ jobId }: { jobId: string }) {
 
   return (
     <Card className="p-4 sm:p-6 border border-border/50 shadow-sm max-w-full min-w-0">
-      <h3 className="font-bold text-lg flex items-center gap-2 text-orange-600 mb-4">
-        <Calendar className="w-5 h-5" /> Schedule History
-      </h3>
-      <div className="space-y-3">
+      <button type="button" className="w-full flex items-center justify-between" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <h3 className="font-bold text-lg flex items-center gap-2 text-orange-600">
+          <Calendar className="w-5 h-5" /> Schedule History ({history.length})
+        </h3>
+        {expanded ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+      </button>
+      {expanded && <div className="mt-4 space-y-3">
         {history.map((entry) => {
           const dateChanged = entry.previous_date !== entry.new_date;
           const timeChanged = entry.previous_time !== entry.new_time;
@@ -2375,7 +2379,7 @@ function ScheduleHistorySection({ jobId }: { jobId: string }) {
             </div>
           );
         })}
-      </div>
+      </div>}
     </Card>
   );
 }
@@ -4230,7 +4234,9 @@ function EmailLogSection({ jobId, refreshKey }: { jobId: string; refreshKey: num
   return (
     <Card className="p-4 sm:p-6 border border-border/50 shadow-sm mt-6 max-w-full min-w-0">
       <button
+        type="button"
         className="w-full flex items-center justify-between"
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
         <h3 className="font-bold text-lg flex items-center gap-2 text-blue-600">
@@ -4335,7 +4341,7 @@ function SmsLogSection({ jobId, refreshKey }: { jobId: string; refreshKey: numbe
     (async () => {
       try {
         const data = await customFetch(`${import.meta.env.BASE_URL}api/sms/messages?job_id=${jobId}&limit=50`) as { data: SmsLogEntry[] };
-        if (!cancelled) { setLogs(data.data ?? []); setExpanded(true); }
+        if (!cancelled) setLogs(data.data ?? []);
       } catch {
         if (!cancelled) setLogs([]);
       } finally {
@@ -4351,7 +4357,9 @@ function SmsLogSection({ jobId, refreshKey }: { jobId: string; refreshKey: numbe
   return (
     <Card className="p-4 sm:p-6 border border-border/50 shadow-sm mt-6 max-w-full min-w-0">
       <button
+        type="button"
         className="w-full flex items-center justify-between"
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
         <h3 className="font-bold text-lg flex items-center gap-2 text-green-600">

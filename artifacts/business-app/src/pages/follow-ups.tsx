@@ -15,6 +15,7 @@ import {
   ArrowRight, AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, Briefcase, CheckCheck, AlertCircle, Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatJobClashConflict, type JobClashConflict } from "@/lib/job-clash";
 
 type LeaveConflict = {
   technician_id: string;
@@ -575,29 +576,42 @@ function BookJobDialog({
     setLeaveConflict(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/follow-ups/${followUp.id}/convert-to-job`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scheduled_date: scheduledDate,
-          scheduled_time: scheduledTime || null,
-          property_id: followUp.property_id || propertyId,
-          assigned_technician_id: assignedTechnicianId || null,
-          carry_forward_parts: true,
-          carry_forward_services: canCarryOriginal && carryForwardServices,
-          carry_forward_time_entries: canCarryOriginal && carryForwardTimeEntries,
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { error?: string; code?: string; conflict?: LeaveConflict };
-        if (body.code === "TECHNICIAN_LEAVE_CONFLICT" && body.conflict) {
-          setLeaveConflict(body.conflict);
-          return;
+      const payload = {
+        scheduled_date: scheduledDate,
+        scheduled_time: scheduledTime || null,
+        property_id: followUp.property_id || propertyId,
+        assigned_technician_id: assignedTechnicianId || null,
+        carry_forward_parts: true,
+        carry_forward_services: canCarryOriginal && carryForwardServices,
+        carry_forward_time_entries: canCarryOriginal && carryForwardTimeEntries,
+      };
+      let allowJobClash = false;
+      for (;;) {
+        const res = await fetch(`/api/follow-ups/${followUp.id}/convert-to-job`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, allow_job_clash: allowJobClash }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({})) as
+            | { error?: string; code: "TECHNICIAN_LEAVE_CONFLICT"; conflict: LeaveConflict }
+            | { error?: string; code: "TECHNICIAN_JOB_CLASH"; conflict: JobClashConflict }
+            | { error?: string; code?: undefined; conflict?: undefined };
+          if (res.status === 409 && body.code === "TECHNICIAN_LEAVE_CONFLICT" && body.conflict) {
+            setLeaveConflict(body.conflict);
+            return;
+          }
+          if (res.status === 409 && body.code === "TECHNICIAN_JOB_CLASH" && body.conflict && !allowJobClash) {
+            if (!window.confirm(`${formatJobClashConflict(body.conflict)}\n\nBook this job anyway? This will double-book the technician.`)) return;
+            allowJobClash = true;
+            continue;
+          }
+          throw new Error(body.error || "Failed to book job");
         }
-        throw new Error(body.error || "Failed to book job");
+        const data = await res.json();
+        setConfirmationJobId(data.job_id);
+        break;
       }
-      const data = await res.json();
-      setConfirmationJobId(data.job_id);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to book job";
       toast({ title: "Error", description: msg, variant: "destructive" });

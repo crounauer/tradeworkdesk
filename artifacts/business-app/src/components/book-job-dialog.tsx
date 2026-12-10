@@ -21,6 +21,7 @@ import { CustomerAutocomplete } from "@/components/customer-autocomplete";
 import { useOffline } from "@/contexts/offline-context";
 import { getCachedCustomers, getCachedProperties, getCachedJobTypes, getCachedTechnicians, useCacheJobTypes } from "@/hooks/use-offline-data";
 import { createJobType } from "@/lib/create-job-type";
+import { formatJobClashConflict, type JobClashConflict } from "@/lib/job-clash";
 import { BookingConfirmationPanel } from "@/components/booking-confirmation-panel";
 
 const PostcodeAddressFinder = lazy(() =>
@@ -45,15 +46,6 @@ type LeaveConflict = {
   end_time?: string | null;
 };
 
-type JobClashConflict = {
-  existing_job_id: string;
-  existing_job_ref: string | null;
-  scheduled_date: string;
-  scheduled_time: string | null;
-  scheduled_end_date?: string;
-  estimated_duration: number;
-};
-
 type ExistingCustomerWork = {
   jobs: Array<{ id: string; job_ref?: string | null; status: string; scheduled_date?: string | null; description?: string | null }>;
   followUps: Array<{ id: string; original_job_id: string; original_job_ref?: string | null; new_job_id?: string | null; status: string; work_description?: string | null }>;
@@ -67,16 +59,6 @@ function formatLeaveConflict(conflict: LeaveConflict, isWarning = false): string
   const dates = start === end ? `on ${start}` : `from ${start} to ${end}`;
   const times = conflict.start_time && conflict.end_time ? `, ${conflict.start_time.slice(0, 5)}–${conflict.end_time.slice(0, 5)}` : "";
   return `${conflict.technician_name || "Selected technician"} ${isWarning ? "has" : "is unavailable for"} ${conflict.holiday_name} (${typeLabel}) ${dates}${times}.`;
-}
-
-function formatJobClashConflict(conflict: JobClashConflict): string {
-  const existingLabel = conflict.existing_job_ref || `#${conflict.existing_job_id.slice(0, 8)}`;
-  const dateLabel = new Date(`${conflict.scheduled_date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  const time = conflict.scheduled_time ? `at ${conflict.scheduled_time.slice(0, 5)}` : "booked all day";
-  const endDateLabel = conflict.scheduled_end_date
-    ? new Date(`${conflict.scheduled_end_date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-    : null;
-  return `This technician already has job ${existingLabel} ${time} ${endDateLabel ? `from ${dateLabel} to ${endDateLabel}` : `on ${dateLabel}`}.`;
 }
 
 type BookJobFormData = {

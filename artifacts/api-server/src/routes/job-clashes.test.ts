@@ -21,6 +21,7 @@ async function requestClashingBooking(
   const date = options.existingAllDay || options.newAllDay ? "2026-10-27" : "2026-10-26";
   let jobWrites = 0;
   let clashChecks = 0;
+  let numberWrites = 0;
   const originalFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -29,8 +30,14 @@ async function requestClashingBooking(
     const table = url.pathname.split("/").pop();
     let data: unknown = [];
     if (table === "tenants") data = { status: "active", plans: { max_users: 2 } };
-    else if (table === "profiles" || table === "customers" || table === "properties") data = { tenant_id: tenantId };
-    else if (table === "company_settings") data = { job_number_next: 1, job_number_prefix: "JOB" };
+    else if (table === "profiles" || table === "customers" || table === "properties") {
+      data = table === "profiles" && url.searchParams.get("select")?.includes("full_name") ? [] : { tenant_id: tenantId };
+    }
+    else if (table === "company_settings") {
+      if (init?.method === "PATCH") numberWrites++;
+      data = { job_number_next: 1, job_number_prefix: "JOB" };
+    }
+    else if (table === "job_parts" || table === "tenant_user_push_preferences") data = [];
     else if (table === "calendar_holidays") data = [
       ...(options.bookableLeave ? [{
         technician_id: engineerId, holiday_type: "technician_leave", name: "Working from home",
@@ -111,11 +118,13 @@ async function requestClashingBooking(
       }),
     }),
   });
-  if (action === "create" && options.allowJobClash === true && !options.leave && !options.expectLeaveWarning) {
+  if ((action === "create" || action === "follow-up") && options.allowJobClash === true && !options.leave && !options.expectLeaveWarning) {
     assert.equal(response.status, 201, await response.clone().text());
-    assert.deepEqual(await response.json(), { id: jobId });
+    const body = await response.json() as { id?: string; job_id?: string };
+    assert.equal(action === "create" ? body.id : body.job_id, jobId);
     assert.equal(clashChecks, 1);
     assert.equal(jobWrites, 1);
+    if (action === "follow-up") assert.equal(numberWrites, 1);
     return;
   }
   assert.equal(response.status, 409, await response.clone().text());
@@ -131,6 +140,7 @@ async function requestClashingBooking(
   }
   assert.equal(clashChecks, leaveConflict ? 0 : 1);
   assert.equal(jobWrites, 0);
+  if (action === "follow-up") assert.equal(numberWrites, 0);
 }
 
 test("Booking a job at 9am on Monday 26 October alerts before inserting", async t => {
@@ -155,6 +165,18 @@ test("A job cannot be rescheduled to 2pm over Tuesday's all-day job", async t =>
 
 test("A follow-up cannot be booked over Tuesday's all-day job", async t => {
   await requestClashingBooking(t, "follow-up", { existingAllDay: true });
+});
+
+test("A confirmed follow-up can be booked over an existing job", async t => {
+  await requestClashingBooking(t, "follow-up", { existingAllDay: true, allowJobClash: true });
+});
+
+test("A follow-up requires a boolean clash override", async t => {
+  await requestClashingBooking(t, "follow-up", { allowJobClash: "true" });
+});
+
+test("A follow-up clash override cannot bypass technician leave", async t => {
+  await requestClashingBooking(t, "follow-up", { allowJobClash: true, allowLeaveClash: true, leave: true });
 });
 
 test("A new all-day job cannot be created over an existing timed appointment", async t => {
