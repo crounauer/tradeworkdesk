@@ -23,6 +23,7 @@ const visits = [
 ];
 
 async function start(t: TestContext, options: { booking?: boolean; homepage?: boolean; tech?: boolean; fail?: boolean; extendedHours?: boolean } = {}) {
+  if (options.booking) t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-01T12:00:00Z") });
   invalidateCalendarCache();
   invalidateHomepageCache();
   const calls: URL[] = [];
