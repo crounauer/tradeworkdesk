@@ -1288,8 +1288,6 @@ export default function JobDetail() {
 
             <TimeAttendedSection jobId={job.id} readOnly={billingReadOnly} calloutRateId={(job as unknown as Record<string, unknown>).callout_rate_id as string | null} legacyArrival={(job as unknown as Record<string, unknown>).arrival_time as string | null} legacyDeparture={(job as unknown as Record<string, unknown>).departure_time as string | null} onChanged={() => setPricingRefresh(k => k + 1)} />
 
-            <ScheduleHistorySection jobId={job.id} />
-
             <PartsUsedSection jobId={job.id} readOnly={billingReadOnly} onChanged={() => setPricingRefresh(k => k + 1)} />
 
             <ServicesUsedSection jobId={job.id} readOnly={billingReadOnly} onChanged={() => setPricingRefresh(k => k + 1)} />
@@ -1634,6 +1632,7 @@ export default function JobDetail() {
               invoiceLabel={showJobInvoiceAction ? invoiceActionLabel : undefined}
               invoiceDisabled={showJobInvoiceAction && invoiceActionDisabled}
             />
+            <ScheduleHistorySection jobId={job.id} />
             <EmailLogSection jobId={job.id} refreshKey={emailLogRefresh} />
             {!addonsLoading && hasAddon("sms_messaging") && (
               <SmsLogSection jobId={job.id} refreshKey={smsLogRefresh} />
