@@ -160,7 +160,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "Can I schedule separate dates under the same job?",
-        a: "Yes. Open a job and use Scheduled Visits → Add Visit to book non-consecutive dates, each with its own time, duration and technician (or All day). Each visit appears separately in Schedule and opens the same job. Edit or remove additional visits there; use Edit Job for the primary date. Only the chosen dates reserve the engineer, with clash and leave checks. Notes, documents, billing and completion remain shared by the job. Reopen completed, cancelled or invoiced jobs before adding visits. Visit changes do not send confirmation emails automatically; use Email Customer to share the dates. Rebook creates a separate job and does not copy additional visits.",
+        a: "Yes. Open a job, expand Scheduled Visits and select Add Visit to book non-consecutive dates, each with its own time, duration and technician (or All day). Each visit appears separately in Schedule and opens the same job. Edit or remove additional visits there; use Edit Job for the primary date. Only the chosen dates reserve the engineer, with clash and leave checks. Notes, documents, billing and completion remain shared by the job. Reopen completed, cancelled or invoiced jobs before adding visits. Visit changes do not send confirmation emails automatically; use Email Customer to share the dates. Rebook creates a separate job and does not copy additional visits.",
       },
       {
         q: "How do I complete a job?",

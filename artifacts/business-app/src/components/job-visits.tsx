@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
+import { ChevronDown } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -103,11 +104,25 @@ export function JobVisits({ job, canManage }: { job: JobSchedule; canManage: boo
     } finally { setSaving(false); }
   };
   return (
-    <Card className="p-4 md:p-6 space-y-4 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold text-lg">Scheduled Visits</h3>
-        {canSchedule && !editing && <Button type="button" size="sm" disabled={isPending || Boolean(error)} onClick={() => edit()}>Add Visit</Button>}
-      </div>
+    <Card className="p-4 md:p-6 min-w-0">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="block font-bold text-lg">Scheduled Visits</span>
+            {error ? (
+              <span className="block text-sm text-destructive">Unable to load visits</span>
+            ) : !isPending && (
+              <span className="block text-sm text-muted-foreground">{visits.length} additional {visits.length === 1 ? "visit" : "visits"}</span>
+            )}
+          </span>
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 pt-4">
+      {canSchedule && !editing && (
+        <div className="flex justify-end">
+          <Button type="button" size="sm" disabled={isPending || Boolean(error)} onClick={() => edit()}>Add Visit</Button>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">Book separate dates for this job without creating a return job. Only the listed dates are reserved. Notes, documents and billing stay on this job.</p>
       <div className="rounded-lg border p-3 text-sm">
         <p className="font-medium">Primary visit: {formatDate(job.scheduled_date)}{job.scheduled_end_date ? ` to ${formatDate(job.scheduled_end_date)}` : ""}</p>
@@ -167,6 +182,8 @@ export function JobVisits({ job, canManage }: { job: JobSchedule; canManage: boo
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </div>
+      </details>
     </Card>
   );
 }

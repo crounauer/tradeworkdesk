@@ -57,6 +57,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type JobEditData = {
   status: string;
@@ -787,6 +788,20 @@ export default function JobDetail() {
     }
   };
 
+  const contactActions = [
+    { label: "Email Customer", icon: Mail, run: () => setEmailModalOpen(true) },
+    ...((profile?.role === "admin" || profile?.role === "office_staff") && confirmationRecipients.length > 0 ? [{
+      label: "Email Appointment Confirmation", icon: Mail, run: () => {
+        setConfirmationEmail(customerEmail || tenantEmail);
+        setConfirmationMessage("");
+        setConfirmationOpen(true);
+      },
+    }] : []),
+    ...(hasAddon("sms_messaging") && (job.customer?.phone || job.customer?.mobile) ? [{
+      label: "Send SMS", icon: MessageSquare, run: () => setShowSms(true),
+    }] : []),
+  ];
+
   return (
     <div className="flex flex-col gap-4 md:gap-6 animate-in fade-in pb-40 md:pb-20 max-w-full min-w-0">
       {(showCompleteAction || showJobInvoiceAction) && createPortal(
@@ -1027,7 +1042,32 @@ export default function JobDetail() {
               {hasRebookBeenUsed ? "Rebooked (1yr)" : "Rebook (1yr)"}
             </Button>
           )}
-          {isAdmin && !isReturnVisitPending && !hasFollowUpLabel && (
+            </>
+          )}
+          <div className="hidden md:block">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Mail className="w-4 h-4 mr-2" /> Contact Customer <ChevronDown className="w-4 h-4 ml-2" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {contactActions.map(({ label, icon: Icon, run }) => (
+                  <DropdownMenuItem key={label} onSelect={run}>
+                    <Icon /> {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div className="flex min-w-0 flex-wrap gap-2 md:hidden">
+            {contactActions.map(({ label, icon: Icon, run }) => (
+              <Button key={label} variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal text-left" onClick={run}>
+                <Icon className="w-4 h-4 mr-2 shrink-0" /> {label}
+              </Button>
+            ))}
+          </div>
+          {!billingFollowUpJobId && isAdmin && !isReturnVisitPending && !hasFollowUpLabel && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="destructive" size="sm">
@@ -1074,8 +1114,6 @@ export default function JobDetail() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-          )}
-            </>
           )}
         </div>
       </div>
@@ -1219,31 +1257,6 @@ export default function JobDetail() {
                     </Link>
                   )}
                 </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setEmailModalOpen(true)}>
-                  <Mail className="w-4 h-4 mr-2" /> Email Customer
-                </Button>
-                {(profile?.role === "admin" || profile?.role === "office_staff") && confirmationRecipients.length > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
-                    onClick={() => {
-                      setConfirmationEmail(customerEmail || tenantEmail);
-                      setConfirmationMessage("");
-                      setConfirmationOpen(true);
-                    }}
-                  >
-                    <Mail className="w-4 h-4" />
-                    Email Appointment Confirmation
-                  </Button>
-                )}
-                {hasAddon("sms_messaging") && (job.customer?.phone || job.customer?.mobile) && (
-                  <Button variant="outline" size="sm" onClick={() => setShowSms(true)}>
-                    <MessageSquare className="w-4 h-4 mr-2" /> Send SMS
-                  </Button>
-                )}
               </div>
               {isAdmin && job.scheduled_date && (
                 <RebookDialog
