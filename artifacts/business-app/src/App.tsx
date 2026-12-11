@@ -210,6 +210,7 @@ const GasFlueSiting = lazyRetry(() => import("@/pages/tools/gas-flue-siting"));
 const CondensatePipe = lazyRetry(() => import("@/pages/tools/condensate-pipe"));
 const ExpansionVessel = lazyRetry(() => import("@/pages/tools/expansion-vessel"));
 const PumpHead = lazyRetry(() => import("@/pages/tools/pump-head"));
+const HotWaterCost = lazyRetry(() => import("@/pages/tools/hot-water-cost"));
 
 const PortalLogin = lazyRetry(() => import("@/pages/portal/portal-login"));
 const PortalRegister = lazyRetry(() => import("@/pages/portal/portal-register"));
@@ -612,6 +613,7 @@ const GasFlueSitingRoute = tool(GasFlueSiting);
 const CondensatePipeRoute = tool(CondensatePipe);
 const ExpansionVesselRoute = tool(ExpansionVessel);
 const PumpHeadRoute = tool(PumpHead);
+const HotWaterCostRoute = tool(HotWaterCost);
 const PlatformDashboardRoute = protect(PlatformDashboard, ["super_admin"]);
 const PlatformAnalyticsRoute = protect(PlatformAnalytics, ["super_admin"]);
 const PlatformMarketingAnalyticsRoute = protect(PlatformMarketingAnalytics, ["super_admin"]);
@@ -884,6 +886,7 @@ function AppRouter() {
         <Route path="/tools/condensate-pipe" component={CondensatePipeRoute} />
         <Route path="/tools/expansion-vessel" component={ExpansionVesselRoute} />
         <Route path="/tools/pump-head" component={PumpHeadRoute} />
+        <Route path="/tools/hot-water-cost" component={HotWaterCostRoute} />
 
         <Route path="/platform/analytics" component={PlatformAnalyticsRoute} />
         <Route path="/platform/marketing-analytics">{() => <Redirect to="/platform/analytics?tab=marketing" />}</Route>

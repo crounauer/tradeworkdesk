@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Calculator, Droplets, Wind, Flame, Waves, Gauge, Zap, FlameKindling } from "lucide-react";
+import { ArrowLeft, Calculator, Droplets, Wind, Flame, Waves, Gauge, Zap, FlameKindling, PiggyBank } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SEOHead } from "@/components/seo-head";
@@ -27,6 +27,16 @@ const CATEGORIES: { key: Category; label: string }[] = [
 ];
 
 const tools: Tool[] = [
+  {
+    href: "/tools/hot-water-cost",
+    icon: PiggyBank,
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    title: "Hot Water Heating Cost",
+    subtitle: "Oil vs Gas vs Electric",
+    description: "Compare the cost of heating a hot water cylinder using your oil, gas or electricity tariff.",
+    categories: ["general", "gas", "oil"],
+  },
   {
     href: "/tools/radiator-sizing",
     icon: Flame,
