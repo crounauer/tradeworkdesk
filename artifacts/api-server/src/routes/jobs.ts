@@ -42,6 +42,7 @@ import { requireTenantInvoicing } from "../middlewares/require-tenant-invoicing"
 import { generateInvoicePdf } from "../lib/invoice-pdf";
 import { buildPdfData } from "../lib/invoice-pdf-data";
 import { getPropertyTenantContacts } from "../lib/property-tenants";
+import { getFormFuelType } from "../lib/service-record-pdf-fuel";
 
 const router: IRouter = Router();
 const requireEditableBilling = jobBillingLock(supabaseAdmin);
@@ -3316,7 +3317,7 @@ router.get("/jobs/:jobId/forms/:formType/:formId/pdf", requireAuth, requireTenan
   } : undefined;
 
   const appliance = job.appliances as { fuel_type: string } | null;
-  const fuelType = appliance?.fuel_type || "oil";
+  const fuelType = await getFormFuelType(formType, record as Record<string, unknown>, req.tenantId!, appliance?.fuel_type || "oil");
   const scheduledDate = job.scheduled_date || "";
 
   const normalizedRecord = normalizeRecordForPdf(formType, record as Record<string, unknown>);
@@ -3571,7 +3572,7 @@ router.post("/jobs/:jobId/email-forms", requireAuth, requireTenant, requirePlanF
       config.fieldMap,
       formCtx,
       pdfCompany,
-      fuelType,
+      await getFormFuelType(formType, rec, req.tenantId!, fuelType),
     );
 
     const safeLabel = config.label.replace(/[^a-zA-Z0-9]/g, "_");
@@ -3986,7 +3987,7 @@ router.post("/jobs/:jobId/email-certificate", requireAuth, requireTenant, requir
     for (const record of records) {
       const rec = record as Record<string, unknown>;
       const normalizedRecord = normalizeRecordForPdf(formType, rec);
-      const pdfBuffer = generateFormPdf(formType, config.label, normalizedRecord, config.fieldMap, formCtx, pdfCompany, fuelType);
+      const pdfBuffer = generateFormPdf(formType, config.label, normalizedRecord, config.fieldMap, formCtx, pdfCompany, await getFormFuelType(formType, rec, req.tenantId!, fuelType));
       const safeLabel = config.label.replace(/[^a-zA-Z0-9]/g, "_");
       attachments.push({ filename: `${safeLabel}_${formCtx.jobRef}.pdf`, content: pdfBuffer });
       formsIncluded.push({ form_type: formType, form_label: config.label, form_id: rec.id as string });

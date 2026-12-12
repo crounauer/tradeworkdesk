@@ -1,5 +1,5 @@
 import { useForm } from "react-hook-form";
-import { useEffect, useMemo , useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { useCreateServiceRecord, useUpdateServiceRecord, useGetJob, useListAppliances, customFetch, getListAppliancesQueryKey, type Appliance, type CreateServiceRecordBody, type ServiceRecord } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,7 +128,7 @@ interface ServiceRecordFormData {
   gas_pressure_checked: boolean;
 }
 
-export default function ServiceRecordForm() {
+export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
   const { jobId } = useParams<{ jobId: string }>();
   const search = useSearch();
   const applianceIdFromUrl = new URLSearchParams(search).get("appliance_id") || "";
@@ -137,18 +137,24 @@ export default function ServiceRecordForm() {
   const { toast } = useToast();
 
   const queryClient = useQueryClient();
-  const recordQueryKey = [`/api/service-records/job/${jobId}`, applianceIdFromUrl];
-  const { data: existingRecord, isLoading: isLoadingExisting, dataUpdatedAt } = useQuery<ApplianceServiceRecord | null>({
-    queryKey: recordQueryKey,
-    enabled: !!jobId,
-    queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/service-records/job/${jobId}${applianceIdFromUrl ? `?appliance_id=${encodeURIComponent(applianceIdFromUrl)}` : ""}`) as Promise<ApplianceServiceRecord | null>,
-  });
-  const { data: job } = useGetJob(jobId!);
-  const { data: appliances = [] } = useListAppliances(
+  const { data: job, isLoading: isLoadingJob, isError: jobError } = useGetJob(jobId!);
+  const { data: appliances = [], isLoading: isLoadingAppliances, isError: appliancesError } = useListAppliances(
     { property_id: job?.property_id || "" },
     { query: { enabled: Boolean(job?.property_id), queryKey: getListAppliancesQueryKey({ property_id: job?.property_id || "" }) } },
   );
-
+  const oilAppliances = appliances.filter((appliance) => appliance.fuel_type === "oil" || !appliance.fuel_type);
+  const linkedGas = job?.appliance?.fuel_type === "gas" || job?.appliance?.fuel_type === "lpg";
+  const needsOilSelection = oil && !applianceIdFromUrl && oilAppliances.length > 1;
+  const needsOilAppliance = oil && !applianceIdFromUrl && oilAppliances.length === 0 && linkedGas;
+  const invalidOilAppliance = oil && !!applianceIdFromUrl && !oilAppliances.some((appliance) => appliance.id === applianceIdFromUrl);
+  const autoOilAppliance = oil && oilAppliances.length === 1 ? oilAppliances[0] : undefined;
+  const recordApplianceId = applianceIdFromUrl || (oil && (linkedGas || appliances.length > 1) ? autoOilAppliance?.id || "" : "");
+  const recordQueryKey = [`/api/service-records/job/${jobId}`, recordApplianceId];
+  const { data: existingRecord, isLoading: isLoadingExisting, isError: recordError, dataUpdatedAt } = useQuery<ApplianceServiceRecord | null>({
+    queryKey: recordQueryKey,
+    enabled: !!jobId && (!oil || (!isLoadingJob && !isLoadingAppliances && !appliancesError && !needsOilSelection && !needsOilAppliance && !invalidOilAppliance)),
+    queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/service-records/job/${jobId}${recordApplianceId ? `?appliance_id=${encodeURIComponent(recordApplianceId)}` : ""}`) as Promise<ApplianceServiceRecord | null>,
+  });
 
   const createMutation = useCreateServiceRecord();
   const updateMutation = useUpdateServiceRecord();
@@ -169,12 +175,12 @@ export default function ServiceRecordForm() {
   const { profile } = useAuth();
   const isAdmin = profile?.role === "admin" || profile?.role === "super_admin";
 
-  const fuelType = useMemo(() => {
-    return job?.appliance?.fuel_type || "oil";
-  }, [job]);
+  const fuelType = oil ? "oil" : job?.appliance?.fuel_type || "oil";
 
   const isGas = fuelType === "gas" || fuelType === "lpg";
   const isOil = !isGas;
+  const recordAppliance = appliances.find((appliance) => appliance.id === (applianceIdFromUrl || existingRecord?.appliance_id || autoOilAppliance?.id || selectedApplianceId))
+    || (!oil || !linkedGas ? job?.appliance : undefined);
 
   const prefillAppliance = (appliance: Appliance) => {
     const fillBlank = (field: keyof ServiceRecordFormData, value: string) => {
@@ -373,15 +379,15 @@ export default function ServiceRecordForm() {
         capacitor_value: existingText(existingRecord.capacitor_value, CAP_VALUE_LABEL),
         capacitor_actual_reading: existingText(existingRecord.capacitor_actual_reading, CAP_READING_LABEL),
         capacitor_reading_text: existingText(existingRecord.capacitor_actual_reading, CAP_READING_LABEL),
-        appliance_make: existingText(existingRecord.appliance_make, APPLIANCE_MAKE_LABEL, job?.appliance?.manufacturer || ""),
+        appliance_make: existingText(existingRecord.appliance_make, APPLIANCE_MAKE_LABEL, recordAppliance?.manufacturer || ""),
         appliance_manufacturer_date: existingText(existingRecord.appliance_manufacturer_date, APPLIANCE_MANUFACTURER_DATE_LABEL),
-        appliance_model: existingText(existingRecord.appliance_model, APPLIANCE_MODEL_LABEL, job?.appliance?.model || ""),
-        appliance_serial: existingText(existingRecord.appliance_serial, APPLIANCE_SERIAL_LABEL, job?.appliance?.serial_number || ""),
-        appliance_type: existingText(existingRecord.appliance_type, APPLIANCE_TYPE_LABEL, job?.appliance?.boiler_type || ""),
+        appliance_model: existingText(existingRecord.appliance_model, APPLIANCE_MODEL_LABEL, recordAppliance?.model || ""),
+        appliance_serial: existingText(existingRecord.appliance_serial, APPLIANCE_SERIAL_LABEL, recordAppliance?.serial_number || ""),
+        appliance_type: existingText(existingRecord.appliance_type, APPLIANCE_TYPE_LABEL, recordAppliance?.boiler_type || ""),
         appliance_output: existingText(existingRecord.appliance_output, APPLIANCE_OUTPUT_LABEL),
         appliance_location_within_property: existingText(existingRecord.appliance_location_within_property, APPLIANCE_LOCATION_LABEL, job?.property?.boiler_location || ""),
-        burner_make_model: existingText(existingRecord.burner_make_model, BURNER_MAKE_MODEL_LABEL, [job?.appliance?.burner_make, job?.appliance?.burner_model].filter(Boolean).join(" / ")),
-        fuel_supply_type_details: existingText(existingRecord.fuel_supply_type_details, FUEL_SUPPLY_TYPE_DETAILS_LABEL, [job?.appliance?.fuel_type, job?.appliance?.system_type].filter(Boolean).join(" / ")),
+        burner_make_model: existingText(existingRecord.burner_make_model, BURNER_MAKE_MODEL_LABEL, [recordAppliance?.burner_make, recordAppliance?.burner_model].filter(Boolean).join(" / ")),
+        fuel_supply_type_details: existingText(existingRecord.fuel_supply_type_details, FUEL_SUPPLY_TYPE_DETAILS_LABEL, [recordAppliance?.fuel_type, recordAppliance?.system_type].filter(Boolean).join(" / ")),
         burner_oring: existingText(existingRecord.burner_oring, BURNER_ORING_LABEL),
         heat_exchanger_cleaned_tb:
           existingBool(existingRecord.heat_exchanger_cleaned_tb, HEAT_EXCHANGER_CLEANED_LABEL) ||
@@ -451,7 +457,7 @@ export default function ServiceRecordForm() {
         try { setModulationReadings(JSON.parse(existingRecord.modulation_readings)); } catch { setModulationReadings(modulationPressures.map(() => ({ fan_speed: "", co2: "", o2: "", co: "", nox: "" }))); }
       }
     }
-  }, [existingRecord, dataUpdatedAt, reset, job]);
+  }, [existingRecord, dataUpdatedAt, reset, job, recordAppliance]);
 
   useEffect(() => {
     if (existingRecord?.appliance_id) {
@@ -459,11 +465,12 @@ export default function ServiceRecordForm() {
       return;
     }
     if (selectedApplianceId || appliances.length === 0) return;
-    const defaultAppliance = appliances.find((appliance) => appliance.id === job?.appliance_id)
-      || appliances.find((appliance) => appliance.id === applianceIdFromUrl)
-      || (appliances.length === 1 ? appliances[0] : undefined);
+    const availableAppliances = oil ? oilAppliances : appliances;
+    const defaultAppliance = availableAppliances.find((appliance) => appliance.id === applianceIdFromUrl)
+      || availableAppliances.find((appliance) => appliance.id === job?.appliance_id)
+      || (availableAppliances.length === 1 ? availableAppliances[0] : undefined);
     if (defaultAppliance) setSelectedApplianceId(defaultAppliance.id);
-  }, [appliances, applianceIdFromUrl, existingRecord, job?.appliance_id, selectedApplianceId]);
+  }, [appliances, applianceIdFromUrl, existingRecord, job?.appliance_id, selectedApplianceId, oil]);
 
   useEffect(() => {
     if (existingRecord || !selectedApplianceId) return;
@@ -725,7 +732,32 @@ export default function ServiceRecordForm() {
     } catch { toast({ title: "Error", description: "Failed to export PDF", variant: "destructive" }); }
   };
 
+  if (oil && (isLoadingJob || (job?.property_id && isLoadingAppliances))) return <div className="p-8">Loading form...</div>;
+  if (oil && (jobError || !job)) return <div role="alert" className="p-8">Unable to load the job. Please return to the job and try again.</div>;
+  if (oil && appliancesError) return <div role="alert" className="p-8">Unable to load appliances. Please return to the job and try again.</div>;
+  if (invalidOilAppliance) return <div role="alert" className="p-8">This appliance is not an oil appliance at this property. <Link href={`/jobs/${jobId}`} className="text-primary">Back to Job</Link></div>;
+  if (needsOilSelection || needsOilAppliance) return (
+    <div className="max-w-4xl mx-auto space-y-4 p-6">
+      <Link href={`/jobs/${jobId}`} className="text-primary">Back to Job</Link>
+      <h1 className="text-2xl font-bold">Oil Service Record</h1>
+      {needsOilSelection ? (
+        <div className="space-y-2">
+          <Label htmlFor="oil-appliance">Select the appliance to service</Label>
+          <select id="oil-appliance" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" defaultValue="" onChange={(event) => {
+            if (event.target.value) setLocation(`/jobs/${jobId}/oil-service-record?appliance_id=${event.target.value}`);
+          }}>
+            <option value="">Select appliance...</option>
+            {oilAppliances.map((appliance) => <option key={appliance.id} value={appliance.id}>{[appliance.manufacturer, appliance.model, appliance.serial_number].filter(Boolean).join(" - ") || "Unnamed appliance"}</option>)}
+          </select>
+        </div>
+      ) : <p>No oil appliance is linked to this job's property. Add one before recording an oil service.</p>}
+    </div>
+  );
   if (isLoadingExisting) return <div className="p-8">Loading form...</div>;
+  if (recordError) return <div role="alert" className="p-8">Unable to load the service record. Please return to the job and try again.</div>;
+  if (oil && existingRecord?.appliance_id && !oilAppliances.some((appliance) => appliance.id === existingRecord.appliance_id)) {
+    return <div role="alert" className="p-8">This service record belongs to a different appliance. <Link href={`/jobs/${jobId}`} className="text-primary">Back to Job</Link></div>;
+  }
 
   const fuelLabel = isGas ? (fuelType === "lpg" ? "LPG" : "Gas") : "Oil";
 
@@ -830,8 +862,8 @@ export default function ServiceRecordForm() {
                     if (nextApplianceId) setLocation(`/jobs/${jobId}/oil-service-record?appliance_id=${nextApplianceId}`);
                   }}
                 >
-                  <option value="">Select appliance...</option>
-                  {appliances.map((appliance) => (
+                  <option value="" disabled>Select appliance...</option>
+                  {(oil ? oilAppliances : appliances).map((appliance) => (
                     <option key={appliance.id} value={appliance.id}>
                       {[appliance.manufacturer, appliance.model].filter(Boolean).join(" ") || "Unnamed appliance"}
                       {appliance.serial_number ? ` - ${appliance.serial_number}` : ""}
@@ -845,7 +877,7 @@ export default function ServiceRecordForm() {
                 <Label>Appliance Make</Label>
                 <Input
                   {...register("appliance_make")}
-                  placeholder={job?.appliance?.manufacturer || "Enter appliance make (e.g. Worcester Bosch)"}
+                  placeholder={recordAppliance?.manufacturer || "Enter appliance make (e.g. Worcester Bosch)"}
                 />
               </div>
               <div className="space-y-2">
@@ -859,14 +891,14 @@ export default function ServiceRecordForm() {
                 <Label>Appliance Model</Label>
                 <Input
                   {...register("appliance_model")}
-                  placeholder={job?.appliance?.model || "Enter appliance model (e.g. Greenstar 30i)"}
+                  placeholder={recordAppliance?.model || "Enter appliance model (e.g. Greenstar 30i)"}
                 />
               </div>
               <div className="space-y-2">
                 <Label>Appliance Serial</Label>
                 <Input
                   {...register("appliance_serial")}
-                  placeholder={job?.appliance?.serial_number || "Enter serial number from data plate"}
+                  placeholder={recordAppliance?.serial_number || "Enter serial number from data plate"}
                 />
               </div>
 
@@ -874,7 +906,7 @@ export default function ServiceRecordForm() {
                 <Label>Appliance Type</Label>
                 <Input
                   {...register("appliance_type")}
-                  placeholder={job?.appliance?.boiler_type || "Enter appliance type (e.g. Boiler)"}
+                  placeholder={recordAppliance?.boiler_type || "Enter appliance type (e.g. Boiler)"}
                 />
               </div>
               <div className="space-y-2">
@@ -888,21 +920,21 @@ export default function ServiceRecordForm() {
                 <Label>Fuel Supply Type Details</Label>
                 <Input
                   {...register("fuel_supply_type_details")}
-                  placeholder={[job?.appliance?.fuel_type, job?.appliance?.system_type].filter(Boolean).join(" / ") || "Enter fuel/system details (e.g. Oil / Combi)"}
+                  placeholder={[recordAppliance?.fuel_type, recordAppliance?.system_type].filter(Boolean).join(" / ") || "Enter fuel/system details (e.g. Oil / Combi)"}
                 />
               </div>
               <div className="space-y-2">
                 <Label>Nozzle Size</Label>
                 <Input
                   {...register("nozzle_size_fitted")}
-                  placeholder={job?.appliance?.nozzle_size || "Enter nozzle size"}
+                  placeholder={recordAppliance?.nozzle_size || "Enter nozzle size"}
                 />
               </div>
               <div className="space-y-2">
                 <Label>Pump Pressure</Label>
                 <Input
                   {...register("oil_pressure")}
-                  placeholder={job?.appliance?.pump_pressure || "Enter pump pressure"}
+                  placeholder={recordAppliance?.pump_pressure || "Enter pump pressure"}
                 />
               </div>
 
@@ -917,7 +949,7 @@ export default function ServiceRecordForm() {
                 <Label>Burner Make / Model</Label>
                 <Input
                   {...register("burner_make_model")}
-                  placeholder={[job?.appliance?.burner_make, job?.appliance?.burner_model].filter(Boolean).join(" / ") || "Enter burner make/model (e.g. Riello RDB)"}
+                  placeholder={[recordAppliance?.burner_make, recordAppliance?.burner_model].filter(Boolean).join(" / ") || "Enter burner make/model (e.g. Riello RDB)"}
                 />
               </div>
             </div>

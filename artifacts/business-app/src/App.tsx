@@ -1,6 +1,6 @@
 import { lazy, Suspense, Component as ReactComponent, useEffect, useRef, useState } from "react";
 import type { ReactNode, ErrorInfo } from "react";
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation, useParams } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation, useParams, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -536,7 +536,10 @@ const ApplianceDetailRoute = protectFeature(ApplianceDetail, "job_management");
 const JobsRoute = protectFeature(Jobs, "job_management");
 const JobDetailRoute = protectFeature(JobDetail, "job_management");
 const ServiceRecordRoute = protectFeature(ServiceRecordForm, "job_management");
-const OilServiceRecordRoute = protectFeature(ServiceRecordForm, "job_management");
+const OilServiceRecordRoute = protectFeature(() => {
+  const search = useSearch();
+  return <ServiceRecordForm key={search} oil />;
+}, "job_management");
 const BreakdownReportRoute = protectFeature(BreakdownReportForm, "job_management");
 const CommissioningRoute = protectFeature(CommissioningRecordForm, "job_management");
 const OilTankInspectionRoute = protectFeature(OilTankInspectionForm, "job_management");
