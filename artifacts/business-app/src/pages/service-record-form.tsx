@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useServiceRecordDraft } from "@/hooks/use-service-record-draft";
 import { APPLIANCE_TYPE_OPTIONS } from "@/lib/appliance";
 import { CheckCircle2, ArrowLeft, FileDown, Calendar, Wrench, Shield, AlertTriangle, Flame, Gauge, Trash2 } from "lucide-react";
 import { Link } from "wouter";
@@ -80,6 +81,7 @@ interface ServiceRecordFormData {
   solenoid_notes: string;
   control_panel_notes: string;
   prv_notes: string;
+  expansion_vessel_notes: string;
   oil_hoses_notes: string;
   combustion_chamber_baffles: string;
   rope_seal_gasket_comments: string;
@@ -130,6 +132,14 @@ interface ServiceRecordFormData {
 }
 
 export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
+  const { jobId } = useParams<{ jobId: string }>();
+  const search = useSearch();
+  const { user, profile } = useAuth();
+  const applianceId = new URLSearchParams(search).get("appliance_id") || "";
+  return <ServiceRecordFormContent key={`${user?.id}:${profile?.tenant_id}:${jobId}:${applianceId}:${oil}`} oil={oil} />;
+}
+
+function ServiceRecordFormContent({ oil }: { oil: boolean }) {
   const { jobId } = useParams<{ jobId: string }>();
   const search = useSearch();
   const applianceIdFromUrl = new URLSearchParams(search).get("appliance_id") || "";
@@ -254,6 +264,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
   const SOLENOID_NOTES_LABEL = "Solenoid Notes";
   const CONTROL_PANEL_NOTES_LABEL = "Control Panel Notes";
   const PRV_NOTES_LABEL = "PRV Notes";
+  const EXPANSION_VESSEL_NOTES_LABEL = "Expansion Vessel Notes";
   const OIL_HOSES_NOTES_LABEL = "Oil Hose/s Notes";
   const COMBUSTION_CHAMBER_BAFFLES_LABEL = "Combustion Chamber Baffles";
   const ROPE_SEAL_GASKET_COMMENTS_LABEL = "Rope Seal / Gasket Comments";
@@ -313,6 +324,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
       SOLENOID_NOTES_LABEL,
       CONTROL_PANEL_NOTES_LABEL,
       PRV_NOTES_LABEL,
+      EXPANSION_VESSEL_NOTES_LABEL,
       OIL_HOSES_NOTES_LABEL,
       COMBUSTION_CHAMBER_BAFFLES_LABEL,
       ROPE_SEAL_GASKET_COMMENTS_LABEL,
@@ -343,7 +355,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
   const showWarningNotice = isAtRisk || isImmediatelyDangerous;
 
   useEffect(() => {
-    if (existingRecord && dataUpdatedAt > populatedAt.current) {
+    if (existingRecord && dataUpdatedAt > populatedAt.current && !draft.hasChanges.current) {
       populatedAt.current = dataUpdatedAt;
       const existingSafetyNotes = existingRecord.safety_devices_notes || "";
       const baseSafetyNotes = stripTaggedSafetyLines(existingSafetyNotes);
@@ -416,6 +428,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
         solenoid_notes: existingText(existingRecord.solenoid_notes, SOLENOID_NOTES_LABEL),
         control_panel_notes: existingText(existingRecord.control_panel_notes, CONTROL_PANEL_NOTES_LABEL),
         prv_notes: existingText(existingRecord.prv_notes, PRV_NOTES_LABEL),
+        expansion_vessel_notes: getTaggedLineValue(existingSafetyNotes, EXPANSION_VESSEL_NOTES_LABEL),
         oil_hoses_notes: existingText(existingRecord.oil_hoses_notes, OIL_HOSES_NOTES_LABEL),
         combustion_chamber_baffles: existingText(existingRecord.combustion_chamber_baffles, COMBUSTION_CHAMBER_BAFFLES_LABEL),
         rope_seal_gasket_comments: existingText(existingRecord.rope_seal_gasket_comments, ROPE_SEAL_GASKET_COMMENTS_LABEL),
@@ -474,6 +487,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
 
   useEffect(() => {
     if (existingRecord?.appliance_id) {
+      if (draft.hasChanges.current) return;
       setSelectedApplianceId(existingRecord.appliance_id);
       return;
     }
@@ -491,6 +505,26 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
     if (selectedAppliance) prefillAppliance(selectedAppliance);
   }, [appliances, existingRecord, selectedApplianceId]);
 
+  const draft = useServiceRecordDraft({
+    storageKey: `service-record-draft:v1:${profile?.tenant_id || "platform"}:${user?.id}:${jobId}:${oil ? "oil" : "service"}:${recordApplianceId || job?.appliance_id || "job"}`,
+    enabled: Boolean(user?.id && profile && job && !isLoadingJob && !isLoadingAppliances && !isLoadingExisting &&
+      !jobError && !appliancesError && !recordError && !needsOilSelection && !needsOilAppliance && !invalidOilAppliance),
+    form: { getValues, reset, watch },
+    state: { burnerStages, modulationReadings, oilStep, selectedApplianceId },
+    onRestore: (state) => {
+      setBurnerStages(state.burnerStages);
+      setModulationReadings(state.modulationReadings);
+      setOilStep(state.oilStep);
+      setSelectedApplianceId(state.selectedApplianceId);
+    },
+  });
+
+  const clearDraft = () => {
+    if (!draft.clear()) {
+      toast({ title: "Draft cleanup failed", description: "The record was saved or deleted, but its local draft could not be removed. Do not restore the old draft.", variant: "destructive" });
+    }
+  };
+
   const onSubmit = async (data: ServiceRecordFormData) => {
     if (!user?.id) return;
 
@@ -500,7 +534,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
         ["appliance make", data.appliance_make, "Appliance Make is required"],
         ["appliance model", data.appliance_model, "Appliance Model is required"],
         ["appliance type", data.appliance_type, "Appliance Type is required"],
-        ["appliance location", data.appliance_location_within_property, "Appliance Location Within Property is required"],
+        ["appliance location", data.appliance_location_within_property, "Appliance Location is required"],
         ["burner make/model", data.burner_make_model, "Burner Make / Model is required"],
         ["appliance condition", data.appliance_condition, "Appliance Condition is required"],
         ["flue inspection", data.flue_inspection, "Flue Inspection is required"],
@@ -587,6 +621,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
     if (text(data.solenoid_notes)) capLines.push(`${SOLENOID_NOTES_LABEL}: ${text(data.solenoid_notes)}`);
     if (text(data.control_panel_notes)) capLines.push(`${CONTROL_PANEL_NOTES_LABEL}: ${text(data.control_panel_notes)}`);
     if (text(data.prv_notes)) capLines.push(`${PRV_NOTES_LABEL}: ${text(data.prv_notes)}`);
+    if (text(data.expansion_vessel_notes)) capLines.push(`${EXPANSION_VESSEL_NOTES_LABEL}: ${text(data.expansion_vessel_notes)}`);
     if (text(data.oil_hoses_notes)) capLines.push(`${OIL_HOSES_NOTES_LABEL}: ${text(data.oil_hoses_notes)}`);
     if (text(data.combustion_chamber_baffles)) capLines.push(`${COMBUSTION_CHAMBER_BAFFLES_LABEL}: ${text(data.combustion_chamber_baffles)}`);
     if (text(data.rope_seal_gasket_comments)) capLines.push(`${ROPE_SEAL_GASKET_COMMENTS_LABEL}: ${text(data.rope_seal_gasket_comments)}`);
@@ -717,10 +752,12 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
       if (existingRecord) {
         const { job_id: _jid, technician_id: _tid, ...updatePayload } = payload;
         await updateMutation.mutateAsync({ id: existingRecord.id, data: updatePayload });
+        clearDraft();
         await queryClient.invalidateQueries({ queryKey: recordQueryKey });
         toast({ title: "Updated", description: "Service record updated successfully" });
       } else {
         await createMutation.mutateAsync({ data: payload });
+        clearDraft();
         await queryClient.invalidateQueries({ queryKey: recordQueryKey });
         toast({ title: "Success", description: "Service record created successfully" });
       }
@@ -776,6 +813,17 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20 animate-in fade-in">
+      <p role={draft.status === "error" ? "alert" : "status"} className="text-sm text-muted-foreground">
+        {!draft.enabled
+          ? "Draft saving is unavailable until your account and record are loaded. Keep this page open."
+          : draft.status === "error"
+            ? "Unable to save or restore your local draft. Keep this page open and save the service record before leaving."
+            : draft.status === "restored"
+              ? "Your unfinished service record has been restored. Drafts are stored on this device only."
+              : draft.status === "saved"
+                ? "Draft saved on this device. You can return later to continue."
+                : "Changes are saved as a draft on this device. Use Save to finish the service record."}
+      </p>
       <Link href={`/jobs/${jobId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors">
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Job
       </Link>
@@ -830,7 +878,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                 <button
                   key={label}
                   type="button"
-                  onClick={() => setOilStep(step)}
+                  onClick={() => { draft.markChanged(); setOilStep(step); }}
                   className={`h-10 border text-sm font-semibold transition-colors ${oilStep === step ? "border-amber-500 bg-amber-100 text-amber-900" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}
                 >
                   {step}. {label}
@@ -871,6 +919,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                   value={selectedApplianceId}
                   onChange={(event) => {
                     const nextApplianceId = event.target.value;
+                    draft.markChanged();
                     setSelectedApplianceId(nextApplianceId);
                     if (nextApplianceId) setLocation(`/jobs/${jobId}/oil-service-record?appliance_id=${nextApplianceId}`);
                   }}
@@ -936,14 +985,6 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="service-fuel-supply-details">Fuel Supply Details (optional)</Label>
-                <Input
-                  id="service-fuel-supply-details"
-                  {...register("fuel_supply_type_details")}
-                  placeholder="Additional details, e.g. kerosene or LPG"
-                />
-              </div>
-              <div className="space-y-2">
                 <Label>Nozzle Size</Label>
                 <Input
                   {...register("nozzle_size_fitted")}
@@ -959,7 +1000,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
               </div>
 
               <div className="space-y-2 md:col-span-2">
-                <Label>Appliance Location Within Property</Label>
+                <Label>Appliance Location</Label>
                 <Input
                   {...register("appliance_location_within_property")}
                   placeholder={job?.property?.boiler_location || "Enter location within property (e.g. Kitchen)"}
@@ -1048,7 +1089,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
               <select
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
                 value={burnerStages}
-                onChange={(event) => setBurnerStages(event.target.value as "single" | "two" | "fully_modulating")}
+                onChange={(event) => { draft.markChanged(); setBurnerStages(event.target.value as "single" | "two" | "fully_modulating"); }}
               >
                 <option value="single">Single stage burner</option>
                 <option value="two">Two-stage burner</option>
@@ -1064,7 +1105,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                 <tbody>{modulationPressures.map((pressure, index) => (
                   <tr key={pressure}><td className="border p-2 font-medium">{pressure}</td>
                     {(["fan_speed", "co2", "o2", "co", "nox"] as const).map((field) => (
-                      <td className="border p-1" key={field}><Input value={modulationReadings[index]?.[field] || ""} onChange={(event) => setModulationReadings((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: event.target.value } : row))} /></td>
+                      <td className="border p-1" key={field}><Input value={modulationReadings[index]?.[field] || ""} onChange={(event) => { draft.markChanged(); setModulationReadings((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: event.target.value } : row)); }} /></td>
                     ))}
                   </tr>
                 ))}</tbody>
@@ -1216,6 +1257,10 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                   <Input {...register("prv_notes")} placeholder="Notes" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] items-center gap-2">
+                  <Label htmlFor="expansion-vessel-notes" className="font-semibold">Expansion Vessel</Label>
+                  <Input id="expansion-vessel-notes" {...register("expansion_vessel_notes")} placeholder="Pressure / notes" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] items-center gap-2">
                   <Label className="font-semibold">Oil Hose/s</Label>
                   <Input {...register("oil_hoses_notes")} placeholder="Notes" />
                 </div>
@@ -1292,21 +1337,13 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
               <p className="text-xs text-muted-foreground">Only what you enter here will appear on the appliance's service history.</p>
               <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[80px]" {...register("work_completed")} placeholder="Summary of service work..." />
             </div>
-            <div className="space-y-2">
-              <Label>Parts Required</Label>
-              <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[80px]" {...register("parts_required")} placeholder="List any parts needed..." />
-            </div>
-            <div className="space-y-2">
-              <Label>Additional Notes</Label>
-              <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[60px]" {...register("additional_notes")} />
-            </div>
           </div>
         </Card>}
 
         {isOil && (
           <div className="flex items-center justify-between border-t border-border pt-4">
-            <Button type="button" variant="outline" onClick={() => setOilStep((step) => Math.max(1, step - 1))} disabled={oilStep === 1}>Back</Button>
-            {oilStep < 4 && <Button type="button" onClick={() => setOilStep((step) => Math.min(4, step + 1))}>Continue</Button>}
+            <Button type="button" variant="outline" onClick={() => { draft.markChanged(); setOilStep((step) => Math.max(1, step - 1)); }} disabled={oilStep === 1}>Back</Button>
+            {oilStep < 4 && <Button type="button" onClick={() => { draft.markChanged(); setOilStep((step) => Math.min(4, step + 1)); }}>Continue</Button>}
           </div>
         )}
 
@@ -1324,6 +1361,7 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                   setIsDeleting(true);
                   try {
                     await customFetch(`${import.meta.env.BASE_URL}api/service-records/${existingRecord!.id}`, { method: "DELETE" });
+                    clearDraft();
                     toast({ title: "Deleted", description: "Service record deleted" });
                     setLocation(`/jobs/${jobId}`);
                   } catch (e: unknown) {

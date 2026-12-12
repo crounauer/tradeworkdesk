@@ -103,11 +103,18 @@ describe("service record fuel selection", () => {
     expect(html).not.toContain('<option value="regular" selected="">');
   });
 
-  it("clearly marks fuel supply details as optional without a required input", () => {
+  it("does not show the removed fuel supply details field", () => {
     const html = renderToStaticMarkup(<ServiceRecordForm oil />);
-    expect(html).toContain("Fuel Supply Details (optional)");
-    const input = html.match(/<input[^>]*id="service-fuel-supply-details"[^>]*>/)?.[0];
-    expect(input).toBeDefined();
-    expect(input).not.toMatch(/\brequired(?:=|\s|>)/);
+    expect(html).not.toContain("Fuel Supply Details");
+    expect(html).not.toContain('name="fuel_supply_type_details"');
+  });
+
+  it("does not show parts required or additional notes in the work summary", () => {
+    const html = renderToStaticMarkup(<ServiceRecordForm />);
+    expect(html).not.toContain("Parts Required");
+    expect(html).not.toContain("Additional Notes");
+    expect(html).not.toContain('name="parts_required"');
+    expect(html).not.toContain('name="additional_notes"');
+    expect(html).toContain("Work Completed");
   });
 });
