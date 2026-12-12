@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   appliances: [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }],
   propertyAppliances: [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }],
   query: vi.fn(),
+  savedType: null as string | null,
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
@@ -34,10 +35,11 @@ import ServiceRecordForm from "./service-record-form";
 describe("service record fuel selection", () => {
   beforeEach(() => {
     mocks.search = "";
+    mocks.savedType = null;
     mocks.appliances = [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }];
     mocks.propertyAppliances = [...mocks.appliances];
     mocks.query.mockReset().mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
-      data: queryKey[0] === "/api/jobs/job/appliances" ? mocks.appliances : null,
+      data: queryKey[0] === "/api/jobs/job/appliances" ? mocks.appliances : mocks.savedType ? { appliance_type: mocks.savedType } : null,
       isLoading: false,
       isError: false,
       dataUpdatedAt: 0,
@@ -81,5 +83,31 @@ describe("service record fuel selection", () => {
     expect(html).toContain("Oil Service Record");
     expect(html).not.toContain("not an oil appliance");
     expect(mocks.query.mock.calls[1][0].enabled).toBe(true);
+  });
+
+  it("uses a dropdown prefilled from the linked appliance with an Other option", () => {
+    mocks.search = "appliance_id=oil-appliance";
+    Object.assign(mocks.appliances[0], { boiler_type: "regular" });
+    const html = renderToStaticMarkup(<ServiceRecordForm oil />);
+    expect(html).toMatch(/<select[^>]*id="service-appliance-type"/);
+    expect(html).toContain('<option value="regular" selected="">Regular</option>');
+    expect(html).toContain('<option value="other">Other</option>');
+  });
+
+  it("preserves a saved custom type instead of replacing it with the linked appliance type", () => {
+    mocks.search = "appliance_id=oil-appliance";
+    Object.assign(mocks.appliances[0], { boiler_type: "regular" });
+    mocks.savedType = "Utility";
+    const html = renderToStaticMarkup(<ServiceRecordForm oil />);
+    expect(html).toContain('<option value="Utility" selected="">Utility</option>');
+    expect(html).not.toContain('<option value="regular" selected="">');
+  });
+
+  it("clearly marks fuel supply details as optional without a required input", () => {
+    const html = renderToStaticMarkup(<ServiceRecordForm oil />);
+    expect(html).toContain("Fuel Supply Details (optional)");
+    const input = html.match(/<input[^>]*id="service-fuel-supply-details"[^>]*>/)?.[0];
+    expect(input).toBeDefined();
+    expect(input).not.toMatch(/\brequired(?:=|\s|>)/);
   });
 });

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Home, MapPin, Briefcase, X, Edit, Check, Trash2, Flame, Plus, Mail, MessageSquare } from "lucide-react";
 import { formatDate } from "@/lib/utils";
-import { BURNER_STAGE_OPTIONS, hasOilBoilerBurnerStage, type BurnerStage } from "@/lib/appliance";
+import { APPLIANCE_TYPE_OPTIONS, BURNER_STAGE_OPTIONS, hasOilBoilerBurnerStage, type BurnerStage } from "@/lib/appliance";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,20 +23,6 @@ const PropertyMapPreview = lazy(() => import("@/components/property-map-preview"
 
 // Combi/System/Regular/Back Boiler only make sense for gas or oil appliances.
 const BOILER_SPECIFIC_TYPES = ["combi", "system", "regular", "back_boiler"];
-
-const APPLIANCE_BOILER_TYPE_OPTIONS = [
-  { value: "combi", label: "Combi" },
-  { value: "system", label: "System" },
-  { value: "regular", label: "Regular" },
-  { value: "back_boiler", label: "Back Boiler" },
-  { value: "boiler", label: "Boiler (Other)" },
-  { value: "heat_pump", label: "Heat Pump" },
-  { value: "water_heater", label: "Water Heater" },
-  { value: "stove", label: "Stove" },
-  { value: "fire", label: "Fire" },
-  { value: "aga", label: "AGA" },
-  { value: "other", label: "Other" },
-];
 
 type PropertyEditData = {
   address_line1: string;
@@ -171,7 +157,7 @@ export default function PropertyDetail() {
   const applianceNozzleValue = watchAppliance("nozzle_size") || "";
   const applianceFuelTypeValue = watchAppliance("fuel_type") || "";
   const applianceBoilerTypeValue = watchAppliance("boiler_type") || "";
-  const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
+  const visibleBoilerTypeOptions = APPLIANCE_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
   const showBurnerDetails = ["gas", "oil", "lpg"].includes(applianceFuelTypeValue);

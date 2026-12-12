@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { APPLIANCE_TYPE_OPTIONS } from "@/lib/appliance";
 import { CheckCircle2, ArrowLeft, FileDown, Calendar, Wrench, Shield, AlertTriangle, Flame, Gauge, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -189,6 +190,10 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
   const isOil = !isGas;
   const recordAppliance = appliances.find((appliance) => appliance.id === (applianceIdFromUrl || existingRecord?.appliance_id || autoOilAppliance?.id || selectedApplianceId))
     || (!oil || !linkedGas ? job?.appliance : undefined);
+  const applianceType = watch("appliance_type") || existingRecord?.appliance_type || recordAppliance?.boiler_type || "";
+  const customApplianceType = applianceType && !APPLIANCE_TYPE_OPTIONS.some((option) => option.value === applianceType)
+    ? applianceType
+    : "";
 
   const prefillAppliance = (appliance: Appliance) => {
     const fillBlank = (field: keyof ServiceRecordFormData, value: string) => {
@@ -911,11 +916,17 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
               </div>
 
               <div className="space-y-2">
-                <Label>Appliance Type</Label>
-                <Input
+                <Label htmlFor="service-appliance-type">Appliance Type</Label>
+                <select
+                  id="service-appliance-type"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
                   {...register("appliance_type")}
-                  placeholder={recordAppliance?.boiler_type || "Enter appliance type (e.g. Boiler)"}
-                />
+                  defaultValue={existingRecord?.appliance_type || recordAppliance?.boiler_type || ""}
+                >
+                  <option value="">Select appliance type...</option>
+                  {APPLIANCE_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  {customApplianceType && <option value={customApplianceType}>{customApplianceType}</option>}
+                </select>
               </div>
               <div className="space-y-2">
                 <Label>Appliance Output</Label>
@@ -925,10 +936,11 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Fuel Supply Type Details</Label>
+                <Label htmlFor="service-fuel-supply-details">Fuel Supply Details (optional)</Label>
                 <Input
+                  id="service-fuel-supply-details"
                   {...register("fuel_supply_type_details")}
-                  placeholder={[recordAppliance?.fuel_type, recordAppliance?.system_type].filter(Boolean).join(" / ") || "Enter fuel/system details (e.g. Oil / Combi)"}
+                  placeholder="Additional details, e.g. kerosene or LPG"
                 />
               </div>
               <div className="space-y-2">
