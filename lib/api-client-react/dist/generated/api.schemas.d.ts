@@ -385,6 +385,10 @@ export interface CreateApplianceBody {
     notes?: string;
 }
 export interface UpdateApplianceBody {
+    /** Move the appliance to another property belonging to the same customer. */
+    property_id?: string;
+    /** Current property expected when moving the appliance. */
+    expected_property_id?: string;
     /** @nullable */
     manufacturer?: string | null;
     /** @nullable */

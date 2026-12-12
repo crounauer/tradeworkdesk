@@ -2562,6 +2562,8 @@ export declare const UpdateApplianceParams: zod.ZodObject<{
     id: string;
 }>;
 export declare const UpdateApplianceBody: zod.ZodObject<{
+    property_id: zod.ZodOptional<zod.ZodString>;
+    expected_property_id: zod.ZodOptional<zod.ZodString>;
     manufacturer: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     serial_number: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2581,6 +2583,8 @@ export declare const UpdateApplianceBody: zod.ZodObject<{
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     is_active: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
+    property_id?: string | undefined;
+    expected_property_id?: string | undefined;
     is_active?: boolean | undefined;
     notes?: string | null | undefined;
     manufacturer?: string | null | undefined;
@@ -2600,6 +2604,8 @@ export declare const UpdateApplianceBody: zod.ZodObject<{
     controls?: string | null | undefined;
     last_service_date?: string | null | undefined;
 }, {
+    property_id?: string | undefined;
+    expected_property_id?: string | undefined;
     is_active?: boolean | undefined;
     notes?: string | null | undefined;
     manufacturer?: string | null | undefined;

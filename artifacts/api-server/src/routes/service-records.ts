@@ -25,22 +25,34 @@ router.post("/service-records", requireAuth, requireTenant, async (req: Authenti
   if (!access.allowed) { res.status(403).json({ error: access.error }); return; }
 
   if (recordData.appliance_id) {
-    const { data: job } = await supabaseAdmin.from("jobs").select("property_id").eq("id", recordData.job_id).single();
-    const { data: appliance } = await supabaseAdmin.from("appliances").select("property_id").eq("id", recordData.appliance_id).eq("tenant_id", req.tenantId).single();
-    if (!job || !appliance || job.property_id !== appliance.property_id) { res.status(400).json({ error: "Appliance does not belong to this job property" }); return; }
+    const { data: job, error: jobError } = await supabaseAdmin.from("jobs").select("property_id, appliance_id").eq("id", recordData.job_id).eq("tenant_id", req.tenantId!).maybeSingle();
+    const { data: appliance, error: applianceError } = await supabaseAdmin.from("appliances").select("property_id").eq("id", recordData.appliance_id).eq("tenant_id", req.tenantId!).maybeSingle();
+    if (jobError || applianceError) { res.status(500).json({ error: (jobError || applianceError)!.message }); return; }
+    if (!job || !appliance) { res.status(400).json({ error: "Appliance does not belong to this job" }); return; }
+    if (job.property_id !== appliance.property_id && job.appliance_id !== recordData.appliance_id) {
+      const { data: assignment, error: assignmentError } = await supabaseAdmin.from("job_appliances").select("id")
+        .eq("job_id", recordData.job_id).eq("appliance_id", recordData.appliance_id).eq("tenant_id", req.tenantId!).maybeSingle();
+      if (assignmentError) { res.status(500).json({ error: assignmentError.message }); return; }
+      if (!assignment) {
+        const { data: record, error: recordError } = await supabaseAdmin.from("service_records").select("id")
+          .eq("job_id", recordData.job_id).eq("appliance_id", recordData.appliance_id).eq("tenant_id", req.tenantId!).limit(1).maybeSingle();
+        if (recordError) { res.status(500).json({ error: recordError.message }); return; }
+        if (!record) { res.status(400).json({ error: "Appliance does not belong to this job property" }); return; }
+      }
+    }
   }
 
   const { data, error } = await supabaseAdmin.from("service_records").insert({ ...recordData, tenant_id: req.tenantId }).select().single();
   if (error) { res.status(500).json({ error: error.message }); return; }
 
   if (recordData.next_service_due) {
-    const { data: job } = await supabaseAdmin.from("jobs").select("appliance_id").eq("id", recordData.job_id).single();
+    const { data: job } = await supabaseAdmin.from("jobs").select("appliance_id, property_id").eq("id", recordData.job_id).single();
     const targetApplianceId = recordData.appliance_id || job?.appliance_id;
-    if (targetApplianceId) {
+    if (targetApplianceId && job) {
       await supabaseAdmin.from("appliances").update({
         last_service_date: new Date().toISOString().split("T")[0],
         next_service_due: recordData.next_service_due,
-      }).eq("id", targetApplianceId);
+      }).eq("id", targetApplianceId).eq("property_id", job.property_id);
     }
   }
 

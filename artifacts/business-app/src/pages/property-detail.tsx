@@ -4,9 +4,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Home, MapPin, Briefcase, X, Edit, Check, Trash2, Flame, Plus, Mail, MessageSquare } from "lucide-react";
 import { formatDate } from "@/lib/utils";
-import { hasOilBurnerDetails } from "@/lib/appliance";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -138,6 +138,7 @@ export default function PropertyDetail() {
 
   useEffect(() => {
     if (new URLSearchParams(search).get("edit") === "1") setEditing(true);
+    if (new URLSearchParams(search).get("addAppliance") === "1") setShowAddAppliance(true);
   }, [search]);
   const { hasFeature } = usePlanFeatures();
   const deleteProperty = useDeleteProperty();
@@ -170,7 +171,7 @@ export default function PropertyDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
-  const showOilBurnerDetails = hasOilBurnerDetails(applianceFuelTypeValue, applianceBoilerTypeValue);
+  const showOilBurnerDetails = applianceFuelTypeValue === "oil";
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue)) {
@@ -420,8 +421,15 @@ export default function PropertyDetail() {
                 </Button>
               </div>
 
-              {showAddAppliance && (
-                <Card className="p-5 border border-border/50 shadow-sm mb-4">
+              <Dialog open={showAddAppliance} onOpenChange={(open) => {
+                setShowAddAppliance(open);
+                if (!open) resetAppliance();
+              }}>
+                <DialogContent className="w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none sm:rounded-none overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Add Appliance</DialogTitle>
+                    <DialogDescription>Add an appliance to {property.address_line1}. Select oil as the fuel type to enter burner details.</DialogDescription>
+                  </DialogHeader>
                   <form onSubmit={handleSubmitAppliance(onAddAppliance)} className="space-y-4">
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
@@ -542,8 +550,8 @@ export default function PropertyDetail() {
                       </Button>
                     </div>
                   </form>
-                </Card>
-              )}
+                </DialogContent>
+              </Dialog>
 
               {appliances.length === 0 ? (
                 <Card className="p-6 text-center border-dashed">
@@ -563,6 +571,9 @@ export default function PropertyDetail() {
                         <div className="space-y-1 text-sm">
                           <p className="text-muted-foreground">Type: <span className="text-foreground capitalize">{String(appliance.boiler_type || "n/a").replace(/_/g, " ")}</span></p>
                           <p className="text-muted-foreground">Fuel: <span className="text-foreground capitalize">{String(appliance.fuel_type || "n/a").replace(/_/g, " ")}</span></p>
+                          {(appliance.fuel_type === "oil" || appliance.burner_make || appliance.burner_model) && (
+                            <p className="text-muted-foreground">Burner: <span className="text-foreground">{[appliance.burner_make, appliance.burner_model].filter(Boolean).join(" ") || "Not recorded"}</span></p>
+                          )}
                           {appliance.serial_number && (
                             <p className="text-muted-foreground">Serial: <span className="text-foreground font-mono">{appliance.serial_number}</span></p>
                           )}

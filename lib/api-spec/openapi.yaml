@@ -2290,6 +2290,14 @@ components:
     UpdateApplianceBody:
       type: object
       properties:
+        property_id:
+          type: string
+          format: uuid
+          description: Move the appliance to another property belonging to the same customer.
+        expected_property_id:
+          type: string
+          format: uuid
+          description: Current property expected when moving the appliance.
         manufacturer:
           type: ["string", "null"]
         model:

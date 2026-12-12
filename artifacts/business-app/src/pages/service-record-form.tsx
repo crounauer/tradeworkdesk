@@ -138,10 +138,18 @@ export default function ServiceRecordForm({ oil = false }: { oil?: boolean }) {
 
   const queryClient = useQueryClient();
   const { data: job, isLoading: isLoadingJob, isError: jobError } = useGetJob(jobId!);
-  const { data: appliances = [], isLoading: isLoadingAppliances, isError: appliancesError } = useListAppliances(
+  const { data: propertyAppliances = [], isLoading: isLoadingPropertyAppliances, isError: propertyAppliancesError } = useListAppliances(
     { property_id: job?.property_id || "" },
-    { query: { enabled: Boolean(job?.property_id), queryKey: getListAppliancesQueryKey({ property_id: job?.property_id || "" }) } },
+    { query: { enabled: !oil && Boolean(job?.property_id), queryKey: getListAppliancesQueryKey({ property_id: job?.property_id || "" }) } },
   );
+  const { data: jobAppliances = [], isLoading: isLoadingJobAppliances, isError: jobAppliancesError } = useQuery<Appliance[]>({
+    queryKey: [`/api/jobs/${jobId}/appliances`],
+    enabled: oil && !!jobId,
+    queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/jobs/${jobId}/appliances`) as Promise<Appliance[]>,
+  });
+  const appliances = oil ? jobAppliances : propertyAppliances;
+  const isLoadingAppliances = oil ? isLoadingJobAppliances : isLoadingPropertyAppliances;
+  const appliancesError = oil ? jobAppliancesError : propertyAppliancesError;
   const oilAppliances = appliances.filter((appliance) => appliance.fuel_type === "oil" || !appliance.fuel_type);
   const linkedGas = job?.appliance?.fuel_type === "gas" || job?.appliance?.fuel_type === "lpg";
   const needsOilSelection = oil && !applianceIdFromUrl && oilAppliances.length > 1;

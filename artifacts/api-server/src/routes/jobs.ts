@@ -134,12 +134,33 @@ router.get("/jobs/:id/appliances", requireAuth, requireTenant, requirePlanFeatur
 
   let assignmentsQ = supabaseAdmin.from("job_appliances").select("appliance_id").eq("job_id", params.data.id);
   if (req.tenantId) assignmentsQ = assignmentsQ.eq("tenant_id", req.tenantId);
-  const { data: assignments } = await assignmentsQ;
+  const { data: assignments, error: assignmentsError } = await assignmentsQ;
+  if (assignmentsError) { res.status(500).json({ error: assignmentsError.message }); return; }
+  let recordsQ = supabaseAdmin.from("service_records").select("appliance_id").eq("job_id", params.data.id);
+  if (req.tenantId) recordsQ = recordsQ.eq("tenant_id", req.tenantId);
+  const { data: records, error: recordsError } = await recordsQ;
+  if (recordsError) { res.status(500).json({ error: recordsError.message }); return; }
+
+  const historicalIds = new Set<string>([
+    ...((assignments || []).map((row) => row.appliance_id as string)),
+    ...((records || []).map((row) => row.appliance_id).filter((id): id is string => typeof id === "string")),
+    ...(job.appliance_id ? [job.appliance_id as string] : []),
+  ]);
+  const missingIds = [...historicalIds].filter((id) => !(appliances || []).some((appliance) => appliance.id === id));
+  let historicalAppliances: typeof appliances = [];
+  if (missingIds.length > 0) {
+    let historicalQ = supabaseAdmin.from("appliances").select("*").in("id", missingIds);
+    if (req.tenantId) historicalQ = historicalQ.eq("tenant_id", req.tenantId);
+    const { data, error } = await historicalQ;
+    if (error) { res.status(500).json({ error: error.message }); return; }
+    historicalAppliances = data;
+  }
+  const allAppliances = [...(appliances || []), ...(historicalAppliances || [])];
   const assignedIds = assignments && assignments.length > 0
     ? new Set(assignments.map((row) => row.appliance_id))
-    : new Set((appliances || []).map((appliance) => appliance.id));
+    : new Set(allAppliances.map((appliance) => appliance.id));
 
-  res.json((appliances || []).map((appliance) => ({
+  res.json(allAppliances.map((appliance) => ({
     ...appliance,
     assigned: assignedIds.has(appliance.id),
     linked: appliance.id === job.appliance_id,
@@ -154,15 +175,30 @@ router.put("/jobs/:id/appliances", requireAuth, requireTenant, requireRole("admi
     res.status(400).json({ error: "appliance_ids must be an array of UUIDs" }); return;
   }
 
-  let jobQ = supabaseAdmin.from("jobs").select("id, property_id").eq("id", params.data.id);
+  let jobQ = supabaseAdmin.from("jobs").select("id, property_id, appliance_id").eq("id", params.data.id);
   if (req.tenantId) jobQ = jobQ.eq("tenant_id", req.tenantId);
   const { data: job } = await jobQ.single();
   if (!job) { res.status(404).json({ error: "Job not found" }); return; }
 
-  let appliancesQ = supabaseAdmin.from("appliances").select("id").eq("property_id", job.property_id).in("id", applianceIds);
+  let previousQ = supabaseAdmin.from("job_appliances").select("appliance_id").eq("job_id", params.data.id);
+  if (req.tenantId) previousQ = previousQ.eq("tenant_id", req.tenantId);
+  const { data: previous, error: previousError } = await previousQ;
+  if (previousError) { res.status(500).json({ error: previousError.message }); return; }
+  let recordsQ = supabaseAdmin.from("service_records").select("appliance_id").eq("job_id", params.data.id);
+  if (req.tenantId) recordsQ = recordsQ.eq("tenant_id", req.tenantId);
+  const { data: records, error: recordsError } = await recordsQ;
+  if (recordsError) { res.status(500).json({ error: recordsError.message }); return; }
+  const historicalIds = new Set([
+    ...(previous || []).map((row) => row.appliance_id),
+    ...(records || []).map((row) => row.appliance_id),
+    job.appliance_id,
+  ]);
+  const newIds = [...new Set(applianceIds.filter((id: string) => !historicalIds.has(id)))];
+  let appliancesQ = supabaseAdmin.from("appliances").select("id").eq("property_id", job.property_id).in("id", newIds);
   if (req.tenantId) appliancesQ = appliancesQ.eq("tenant_id", req.tenantId);
-  const { data: validAppliances } = await appliancesQ;
-  if ((validAppliances || []).length !== new Set(applianceIds).size) {
+  const { data: validAppliances, error: appliancesError } = newIds.length ? await appliancesQ : { data: [], error: null };
+  if (appliancesError) { res.status(500).json({ error: appliancesError.message }); return; }
+  if ((validAppliances || []).length !== newIds.length) {
     res.status(400).json({ error: "Every appliance must belong to this job's property" }); return;
   }
 
@@ -185,6 +221,7 @@ type ServiceCatalogueRow = {
 
 type ServiceJobForApplianceSync = {
   appliance_id: string | null;
+  property_id: string;
   job_type: string;
   status: string;
   scheduled_date: string;
@@ -200,6 +237,7 @@ async function syncApplianceServiceDates(tenantId: string, job: ServiceJobForApp
     .from("appliances")
     .update({ last_service_date: job.scheduled_date })
     .eq("id", job.appliance_id)
+    .eq("property_id", job.property_id)
     .eq("tenant_id", tenantId);
 }
 

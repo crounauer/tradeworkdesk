@@ -164,19 +164,37 @@ router.patch("/appliances/:id", requireAuth, requireTenant, async (req: Authenti
   const body = UpdateApplianceBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
 
-  const propertyId = (body.data as Record<string, unknown>).property_id as string | undefined;
+  const { expected_property_id: expectedPropertyId, ...update } = body.data;
+  const propertyId = update.property_id;
+  if (expectedPropertyId && !propertyId) { res.status(400).json({ error: "Destination property is required" }); return; }
+  let originalPropertyId: string | undefined;
   if (propertyId) {
-    const { valid, failedTable } = await verifyMultipleTenantOwnership(
-      [{ table: "properties", id: propertyId }], req.tenantId
-    );
-    if (!valid) { res.status(403).json({ error: `Referenced ${failedTable} does not belong to your company.` }); return; }
+    const { data: appliance, error: applianceError } = await supabaseAdmin.from("appliances")
+      .select("property_id").eq("id", params.data.id).eq("tenant_id", req.tenantId!).maybeSingle();
+    if (applianceError) { res.status(500).json({ error: applianceError.message }); return; }
+    if (!appliance) { res.status(404).json({ error: "Appliance not found" }); return; }
+    originalPropertyId = appliance.property_id;
+    if (expectedPropertyId && originalPropertyId !== expectedPropertyId) {
+      res.status(409).json({ error: "Appliance was moved elsewhere. Refresh and try again." }); return;
+    }
+
+    const { data: properties, error: propertiesError } = await supabaseAdmin.from("properties")
+      .select("id, customer_id, is_active").in("id", [originalPropertyId, propertyId]).eq("tenant_id", req.tenantId!);
+    if (propertiesError) { res.status(500).json({ error: propertiesError.message }); return; }
+    const source = properties?.find((property) => property.id === originalPropertyId);
+    const destination = properties?.find((property) => property.id === propertyId);
+    if (!source || !destination || !destination.is_active || source.customer_id !== destination.customer_id) {
+      res.status(400).json({ error: "The destination must be an active property belonging to the same customer." }); return;
+    }
   }
 
-  const payload = normalizeAppliancePayload(body.data);
+  const payload = normalizeAppliancePayload(update);
   let q = supabaseAdmin.from("appliances").update(payload).eq("id", params.data.id);
   if (req.tenantId) q = q.eq("tenant_id", req.tenantId);
-  const { data, error } = await q.select().single();
-  if (error || !data) { res.status(404).json({ error: "Appliance not found" }); return; }
+  if (originalPropertyId) q = q.eq("property_id", originalPropertyId);
+  const { data, error } = await q.select().maybeSingle();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  if (!data) { res.status(originalPropertyId ? 409 : 404).json({ error: originalPropertyId ? "Appliance was moved elsewhere. Refresh and try again." : "Appliance not found" }); return; }
   res.json(UpdateApplianceResponse.parse(data));
 });
 

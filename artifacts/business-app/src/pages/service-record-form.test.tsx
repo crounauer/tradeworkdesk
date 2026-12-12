@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   search: "",
   appliances: [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }],
+  propertyAppliances: [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }],
   query: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
   useGetJob: () => ({ data: { property_id: "property", appliance_id: "gas-appliance", appliance: { fuel_type: "gas", manufacturer: "Gas make" } }, isLoading: false, isError: false }),
-  useListAppliances: () => ({ data: mocks.appliances, isLoading: false, isError: false }),
+  useListAppliances: () => ({ data: mocks.propertyAppliances, isLoading: false, isError: false }),
   useCreateServiceRecord: () => ({}),
   useUpdateServiceRecord: () => ({}),
   getListAppliancesQueryKey: () => ["appliances"],
@@ -34,7 +35,13 @@ describe("service record fuel selection", () => {
   beforeEach(() => {
     mocks.search = "";
     mocks.appliances = [{ id: "oil-appliance", fuel_type: "oil", manufacturer: "Oil make", model: "Oil model" }];
-    mocks.query.mockReset().mockReturnValue({ data: null, isLoading: false, isError: false, dataUpdatedAt: 0 });
+    mocks.propertyAppliances = [...mocks.appliances];
+    mocks.query.mockReset().mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
+      data: queryKey[0] === "/api/jobs/job/appliances" ? mocks.appliances : null,
+      isLoading: false,
+      isError: false,
+      dataUpdatedAt: 0,
+    }));
   });
 
   it("opens the oil form for an oil appliance even when the job links to gas", () => {
@@ -44,12 +51,12 @@ describe("service record fuel selection", () => {
     expect(html).not.toContain("CP12 / Gas Safe Details");
     expect(html).toContain("Oil make");
     expect(html).not.toContain("Gas make");
-    expect(mocks.query.mock.calls[0][0].queryKey).toEqual(["/api/service-records/job/job", "oil-appliance"]);
+    expect(mocks.query.mock.calls[1][0].queryKey).toEqual(["/api/service-records/job/job", "oil-appliance"]);
   });
 
   it("scopes an unqualified oil form to the oil appliance on a mixed-fuel job", () => {
     renderToStaticMarkup(<ServiceRecordForm oil />);
-    expect(mocks.query.mock.calls[0][0].queryKey).toEqual(["/api/service-records/job/job", "oil-appliance"]);
+    expect(mocks.query.mock.calls[1][0].queryKey).toEqual(["/api/service-records/job/job", "oil-appliance"]);
   });
 
   it("keeps the normal gas form and asks before choosing between oil appliances", () => {
@@ -64,6 +71,15 @@ describe("service record fuel selection", () => {
     mocks.search = "appliance_id=gas-appliance";
     const html = renderToStaticMarkup(<ServiceRecordForm oil />);
     expect(html).toContain("not an oil appliance");
-    expect(mocks.query.mock.calls[0][0].enabled).toBe(false);
+    expect(mocks.query.mock.calls[1][0].enabled).toBe(false);
+  });
+
+  it("allows an oil appliance still linked to an earlier job after a move", () => {
+    mocks.search = "appliance_id=oil-appliance";
+    mocks.propertyAppliances = [];
+    const html = renderToStaticMarkup(<ServiceRecordForm oil />);
+    expect(html).toContain("Oil Service Record");
+    expect(html).not.toContain("not an oil appliance");
+    expect(mocks.query.mock.calls[1][0].enabled).toBe(true);
   });
 });

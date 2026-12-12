@@ -1,4 +1,4 @@
-import { useGetCustomer, useCreateProperty, useUpdateCustomer, useDeleteCustomer } from "@workspace/api-client-react";
+import { useGetCustomer, useCreateProperty, useUpdateCustomer, useDeleteCustomer, useListAppliances, useUpdateAppliance, getListAppliancesQueryKey, type Property } from "@workspace/api-client-react";
 import { useLookupOptions } from "@/hooks/use-lookup-options";
 import { useParams, Link, useLocation, useSearch } from "wouter";
 import { Card } from "@/components/ui/card";
@@ -438,6 +438,8 @@ export default function CustomerDetail() {
               </div>
             )}
 
+            <CustomerAppliancesSection properties={customer.properties || []} />
+
             <CustomerJobsSection customerId={customer.id} />
 
             <CustomerEnquiriesSection customerId={customer.id} onNewEnquiry={() => setShowBookEnquiry(true)} />
@@ -553,6 +555,117 @@ export default function CustomerDetail() {
         onCreated={() => qc.invalidateQueries({ queryKey: ["customer-enquiries", customer.id] })}
       />
     </div>
+  );
+}
+
+function CustomerAppliancesSection({ properties }: { properties: Property[] }) {
+  const [, navigate] = useLocation();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const updateAppliance = useUpdateAppliance();
+  const [mode, setMode] = useState<"add" | "move" | null>(null);
+  const [sourceId, setSourceId] = useState("");
+  const [applianceId, setApplianceId] = useState("");
+  const [destinationId, setDestinationId] = useState("");
+  const { data: appliances = [], isLoading, isError } = useListAppliances(
+    { property_id: sourceId },
+    { query: { enabled: mode === "move" && !!sourceId, queryKey: getListAppliancesQueryKey({ property_id: sourceId }) } },
+  );
+
+  const open = (nextMode: "add" | "move") => {
+    setSourceId(nextMode === "add" && properties.length === 1 ? properties[0].id : "");
+    setApplianceId("");
+    setDestinationId("");
+    setMode(nextMode);
+  };
+
+  const moveAppliance = async () => {
+    if (!appliances.some((appliance) => appliance.id === applianceId) ||
+        !properties.some((property) => property.id === destinationId) || sourceId === destinationId) {
+      toast({ title: "Unable to move appliance", description: "Select an appliance and a different property.", variant: "destructive" });
+      return;
+    }
+    try {
+      await updateAppliance.mutateAsync({ id: applianceId, data: { property_id: destinationId, expected_property_id: sourceId } });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["/api/appliances"] }),
+        qc.invalidateQueries({ queryKey: [`/api/appliances/${applianceId}`] }),
+        qc.invalidateQueries({ queryKey: [`/api/properties/${sourceId}`] }),
+        qc.invalidateQueries({ queryKey: [`/api/properties/${destinationId}`] }),
+        qc.invalidateQueries({ predicate: (query) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith("/api/jobs/") }),
+      ]);
+      setMode(null);
+      toast({ title: "Appliance moved", description: "Existing jobs and service records remain at their original property." });
+    } catch (error) {
+      toast({ title: "Unable to move appliance", description: error instanceof Error ? error.message : "The appliance could not be moved.", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Card className="p-5 space-y-3">
+      <div>
+        <h2 className="font-display font-bold text-xl">Appliances</h2>
+        <p className="text-sm text-muted-foreground">Add appliances to a property or move them between this customer's properties.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={properties.length === 0} onClick={() => open("add")}><Plus className="w-4 h-4 mr-2" /> Add Appliance</Button>
+        <Button size="sm" variant="outline" disabled={properties.length < 2} onClick={() => open("move")}>Move Appliance</Button>
+      </div>
+      {properties.length === 0 && <p className="text-sm text-muted-foreground">Add a property first.</p>}
+      <Dialog open={mode !== null} onOpenChange={(isOpen) => { if (!isOpen && !updateAppliance.isPending) setMode(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{mode === "add" ? "Add Appliance" : "Move Appliance"}</DialogTitle>
+            <DialogDescription>
+              {mode === "add" ? "Choose the property where the appliance is installed." : "Existing jobs and service records stay at their original property."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="appliance-source-property">{mode === "add" ? "Property" : "Current property"}</Label>
+              <select id="appliance-source-property" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" value={sourceId} onChange={(event) => {
+                setSourceId(event.target.value);
+                setApplianceId("");
+                setDestinationId("");
+              }}>
+                <option value="">Select property...</option>
+                {properties.map((property) => <option key={property.id} value={property.id}>{[property.address_line1, property.postcode].filter(Boolean).join(", ")}</option>)}
+              </select>
+            </div>
+            {mode === "move" && sourceId && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="customer-move-appliance">Appliance</Label>
+                  {isError ? <p role="alert" className="text-sm text-destructive">Unable to load appliances for this property.</p> : (
+                    <select id="customer-move-appliance" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" value={applianceId} disabled={isLoading} onChange={(event) => setApplianceId(event.target.value)}>
+                      <option value="">{isLoading ? "Loading appliances..." : appliances.length ? "Select appliance..." : "No appliances at this property"}</option>
+                      {appliances.map((appliance) => <option key={appliance.id} value={appliance.id}>{[appliance.manufacturer, appliance.model, appliance.serial_number].filter(Boolean).join(" - ") || "Unnamed appliance"}</option>)}
+                    </select>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="appliance-destination-property">New property</Label>
+                  <select id="appliance-destination-property" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" value={destinationId} onChange={(event) => setDestinationId(event.target.value)}>
+                    <option value="">Select property...</option>
+                    {properties.filter((property) => property.id !== sourceId).map((property) => <option key={property.id} value={property.id}>{[property.address_line1, property.postcode].filter(Boolean).join(", ")}</option>)}
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={updateAppliance.isPending} onClick={() => setMode(null)}>Cancel</Button>
+            {mode === "add" ? (
+              <Button type="button" disabled={!sourceId} onClick={() => navigate(`/properties/${sourceId}?addAppliance=1`)}>Continue</Button>
+            ) : (
+              <Button type="button" disabled={!applianceId || !destinationId || isError || updateAppliance.isPending} onClick={() => void moveAppliance()}>
+                {updateAppliance.isPending ? "Moving..." : "Move Appliance"}
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
 

@@ -898,6 +898,8 @@ export const UpdateApplianceParams = zod.object({
 });
 
 export const UpdateApplianceBody = zod.object({
+  property_id: zod.string().uuid().optional().describe("Move the appliance to another property belonging to the same customer."),
+  expected_property_id: zod.string().uuid().optional().describe("Current property expected when moving the appliance."),
   manufacturer: zod.string().nullish(),
   model: zod.string().nullish(),
   serial_number: zod.string().nullish(),
