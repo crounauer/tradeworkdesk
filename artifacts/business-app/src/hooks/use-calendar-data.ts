@@ -19,6 +19,8 @@ interface CalendarJob {
   scheduled_date: string;
   scheduled_time?: string | null;
   estimated_duration?: number | null;
+  all_day?: boolean | null;
+  visit_intent?: "standard" | "estimate" | null;
   scheduled_end_date?: string | null;
   arrival_time?: string | null;
   departure_time?: string | null;
@@ -46,6 +48,7 @@ interface CalendarHoliday {
   end_time?: string | null;
   holiday_type: "technician_leave" | "technician_away" | "technician_sick" | "public_holiday" | "bank_holiday";
   notes?: string | null;
+  allow_bookings?: boolean;
   source?: string;
 }
 
@@ -54,6 +57,9 @@ interface CalendarData {
   holidays: CalendarHoliday[];
   profiles: CalendarProfile[];
   date_range: { date_from: string; date_to: string };
+  planning_queue?: Array<Omit<CalendarJob, "scheduled_date"> & { scheduled_date: string | null }>;
+  planning_queue_count?: number;
+  is_partial?: boolean;
 }
 
 export function useCalendarData(params?: { date_from?: string; date_to?: string }) {

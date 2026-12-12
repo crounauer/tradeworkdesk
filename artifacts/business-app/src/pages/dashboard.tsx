@@ -13,6 +13,7 @@ import { useHomepageData } from "@/hooks/use-homepage-data";
 import { useCalendarData } from "@/hooks/use-calendar-data";
 import { QuickEnquiryDialog } from "@/components/quick-enquiry-dialog";
 import { AppointmentConfirmationBadge } from "@/components/appointment-confirmation-badge";
+import { durationLabel, getBookedWork, occursOn, isAllDayJob } from "@/lib/schedule";
 const BookJobDialog = lazy(() => import("@/components/book-job-dialog").then(m => ({ default: m.BookJobDialog })));
 const QuickInvoiceDialog = lazy(() => import("@/components/quick-invoice-dialog").then(m => ({ default: m.QuickInvoiceDialog })));
 const QuickFollowUpDialog = lazy(() => import("@/components/quick-follow-up-dialog").then(m => ({ default: m.QuickFollowUpDialog })));
@@ -32,34 +33,38 @@ type DashboardJob = {
   customer_name?: string | null;
   property_address?: string | null;
   technician_name?: string | null;
+  assigned_technician_id?: string | null;
+  estimated_duration?: number | null;
+  scheduled_end_date?: string | null;
+  job_id?: string;
+  visit_id?: string;
+  job_type_name?: string | null;
 };
 
 type DashboardData = {
   todays_jobs?: DashboardJob[];
   upcoming_jobs?: DashboardJob[];
   follow_up_required?: DashboardJob[];
+  in_progress_jobs?: DashboardJob[];
   stats?: {
     total_jobs_today: number;
     completed_this_week: number;
     overdue_count: number;
     total_customers: number;
     unpaid_invoices_count: number;
+    awaiting_invoice_count?: number;
+    overdue_invoices_count?: number;
+    awaiting_parts_count?: number;
   };
 };
 
-type CalendarDashboardJob = {
-  id: string;
-  status: string;
-  assigned_technician_id?: string | null;
-  scheduled_date: string;
-  job_type_name?: string | null;
-  customer_confirmation_status?: "pending" | "confirmed" | "change_requested" | null;
-};
+type CalendarDashboardJob = DashboardJob & { scheduled_date: string };
 
 type CalendarProfile = {
   id: string;
   full_name: string;
   role: string;
+  can_be_assigned_jobs?: boolean;
 };
 
 function toDateStr(d: Date): string {
@@ -141,7 +146,7 @@ export default function Dashboard() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const { data: initData } = useInitData();
-  const { data: homepageData, isLoading: homepageLoading } = useHomepageData();
+  const { data: homepageData, isLoading: homepageLoading, isError: homepageError, refetch: retryHomepage } = useHomepageData();
   const [showQuickBook, setShowQuickBook] = useState(false);
   const [showAddEnquiry, setShowAddEnquiry] = useState(false);
   const [quickDate, setQuickDate] = useState<string | undefined>(undefined);
@@ -189,13 +194,13 @@ export default function Dashboard() {
   const hasActiveUser = (initData?.usageLimits?.currentUsers ?? 0) > 0;
 
   const todayIso = useMemo(() => toDateStr(new Date()), []);
-  const weekAheadIso = useMemo(() => toDateStr(addDays(new Date(), 7)), []);
-  const { data: teamCalendarData } = useCalendarData({ date_from: todayIso, date_to: weekAheadIso });
+  const weekAheadIso = useMemo(() => toDateStr(addDays(new Date(), 6)), []);
+  const { data: teamCalendarData, isError: calendarError, refetch: retryCalendar } = useCalendarData({ date_from: todayIso, date_to: weekAheadIso });
   const teamCalendarJobs = ((teamCalendarData?.jobs ?? []) as CalendarDashboardJob[]);
   const teamProfiles = ((teamCalendarData?.profiles ?? []) as CalendarProfile[]);
   const engineerProfiles = useMemo(
     () => teamProfiles
-      .filter((p) => p.role === "technician")
+      .filter((p) => p.role === "technician" || p.can_be_assigned_jobs === true)
       .sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [teamProfiles]
   );
@@ -221,33 +226,30 @@ export default function Dashboard() {
   }, [engineerFilterStorageKey, engineerFilter]);
 
   useEffect(() => {
+    if (!teamCalendarData) return;
     if (engineerFilter === "all") return;
     if (!engineerProfiles.some((engineer) => engineer.id === engineerFilter)) {
       setEngineerFilter("all");
     }
-  }, [engineerFilter, engineerProfiles]);
+  }, [engineerFilter, engineerProfiles, teamCalendarData]);
 
   const activeTeamJobs = useMemo(
-    () => teamCalendarJobs.filter((job) => job.status !== "cancelled" && job.status !== "completed" && job.status !== "follow_up_scheduled"),
+    () => teamCalendarJobs.filter((job) => !["cancelled", "completed", "invoiced", "follow_up_scheduled"].includes(job.status)),
     [teamCalendarJobs]
-  );
-
-  const scopedEngineerJobIds = useMemo(
-    () => engineerFilter === "all"
-      ? null
-      : new Set(
-          teamCalendarJobs
-            .filter((job) => (job.assigned_technician_id || null) === engineerFilter)
-            .map((job) => job.id)
-        ),
-    [engineerFilter, teamCalendarJobs]
   );
 
   const todaysJobs = useMemo(
     () => {
-      const list = scopedEngineerJobIds
-        ? todaysJobsBase.filter((job) => scopedEngineerJobIds.has(job.id))
+      const source: DashboardJob[] = teamCalendarData
+        ? teamCalendarJobs.filter(job => job.status !== "cancelled" && occursOn(job, todayIso))
         : todaysJobsBase;
+      const list = engineerFilter === "all" ? source
+        : source.filter(job => job.assigned_technician_id === engineerFilter);
+      const todayJobIds = new Set(list.map(job => job.job_id || job.id));
+      const earlierInProgress = (dashboard?.in_progress_jobs || []).filter(job => {
+        const date = job.scheduled_date instanceof Date ? toDateStr(job.scheduled_date) : job.scheduled_date.slice(0, 10);
+        return date < todayIso && !todayJobIds.has(job.id) && (engineerFilter === "all" || job.assigned_technician_id === engineerFilter);
+      });
 
       const toMinutes = (time?: string | null): number => {
         if (!time) return Number.MAX_SAFE_INTEGER;
@@ -258,55 +260,30 @@ export default function Dashboard() {
         return hours * 60 + minutes;
       };
 
-      return [...list].sort((a, b) => {
+      return [...list, ...earlierInProgress].sort((a, b) => {
+        const overdue = Number(b.status === "in_progress" && !occursOn(b, todayIso)) - Number(a.status === "in_progress" && !occursOn(a, todayIso));
+        if (overdue) return overdue;
+        if (isAllDayJob(a) !== isAllDayJob(b)) return isAllDayJob(a) ? -1 : 1;
         const diff = toMinutes(a.scheduled_time) - toMinutes(b.scheduled_time);
         if (diff !== 0) return diff;
         return a.id.localeCompare(b.id);
       });
     },
-    [todaysJobsBase, scopedEngineerJobIds]
+    [todaysJobsBase, teamCalendarData, teamCalendarJobs, todayIso, dashboard?.in_progress_jobs, engineerFilter]
   );
   const upcomingJobs = useMemo(
     () => {
-      const list = scopedEngineerJobIds
-        ? upcomingJobsBase.filter((job) => scopedEngineerJobIds.has(job.id))
-        : upcomingJobsBase;
-      return list.slice(0, 5);
+      const source = teamCalendarData ? teamCalendarJobs.filter(job => job.scheduled_date > todayIso && job.status === "scheduled") : upcomingJobsBase;
+      const list = engineerFilter === "all" ? source : source.filter(job => job.assigned_technician_id === engineerFilter);
+      return [...list].sort((a, b) => `${a.scheduled_date}${a.scheduled_time || "99:99"}`.localeCompare(`${b.scheduled_date}${b.scheduled_time || "99:99"}`)).slice(0, 5);
     },
-    [upcomingJobsBase, scopedEngineerJobIds]
+    [upcomingJobsBase, teamCalendarData, teamCalendarJobs, todayIso, engineerFilter]
   );
   const followUps = useMemo(
-    () => scopedEngineerJobIds ? followUpsBase.filter((job) => scopedEngineerJobIds.has(job.id)) : followUpsBase,
-    [followUpsBase, scopedEngineerJobIds]
-  );
-  const inProgressJobs = useMemo(() => {
-    const merged = [...todaysJobs, ...upcomingJobs, ...followUps];
-    const seen = new Set<string>();
-    const list: DashboardJob[] = [];
-    for (const job of merged) {
-      if (job.status !== "in_progress") continue;
-      if (seen.has(job.id)) continue;
-      seen.add(job.id);
-      list.push(job);
-    }
-    return list;
-  }, [todaysJobs, upcomingJobs, followUps]);
-
-  const scopedTeamJobs = useMemo(
-    () => engineerFilter === "all"
-      ? activeTeamJobs
-      : activeTeamJobs.filter((job) => (job.assigned_technician_id || null) === engineerFilter),
-    [activeTeamJobs, engineerFilter]
+    () => engineerFilter === "all" ? followUpsBase : followUpsBase.filter(job => job.assigned_technician_id === engineerFilter),
+    [followUpsBase, engineerFilter]
   );
 
-  const teamTodayCount = useMemo(
-    () => scopedTeamJobs.filter((job) => job.scheduled_date === todayIso).length,
-    [scopedTeamJobs, todayIso]
-  );
-  const teamInProgressCount = useMemo(
-    () => scopedTeamJobs.filter((job) => job.status === "in_progress").length,
-    [scopedTeamJobs]
-  );
   const calendarJobTypeNameById = useMemo(
     () => new Map(teamCalendarJobs.map((job) => [job.id, job.job_type_name ?? null])),
     [teamCalendarJobs]
@@ -318,7 +295,7 @@ export default function Dashboard() {
   const getJobTypeLabel = useCallback(
     (job: DashboardJob) => {
       const jobTypeName = calendarJobTypeNameById.get(job.id);
-      return jobTypeName || JOB_TYPE_LABELS[job.job_type] || job.job_type;
+      return job.job_type_name || jobTypeName || JOB_TYPE_LABELS[job.job_type] || job.job_type;
     },
     [calendarJobTypeNameById]
   );
@@ -326,32 +303,21 @@ export default function Dashboard() {
     (job: DashboardJob) => calendarConfirmationStatusById.get(job.id) || job.customer_confirmation_status || null,
     [calendarConfirmationStatusById]
   );
-  const teamRiskCount = useMemo(
-    () => scopedTeamJobs.filter((job) => job.status === "requires_follow_up" || job.status === "awaiting_parts").length,
-    [scopedTeamJobs]
-  );
-  const unassignedQueueCount = useMemo(
-    () => activeTeamJobs.filter((job) => !job.assigned_technician_id).length,
-    [activeTeamJobs]
-  );
 
   const engineerWorkload = useMemo(
     () => engineerProfiles.map((engineer) => {
       const all = activeTeamJobs.filter((job) => job.assigned_technician_id === engineer.id);
-      const today = all.filter((job) => job.scheduled_date === todayIso).length;
-      const risk = all.filter((job) => job.status === "requires_follow_up" || job.status === "awaiting_parts").length;
       return {
         id: engineer.id,
         name: engineer.full_name,
-        today,
-        weekTotal: all.length,
-        risk,
+        today: getBookedWork(all, [todayIso]),
+        week: getBookedWork(all, Array.from({ length: 7 }, (_, index) => toDateStr(addDays(new Date(`${todayIso}T12:00:00`), index)))),
       };
     }),
     [engineerProfiles, activeTeamJobs, todayIso]
   );
 
-  const overdueFollowUpsCount = initData?.overdueFollowUpsCount ?? 0;
+  const overdueFollowUpsCount = initData?.overdueFollowUpsCount;
 
   useEffect(() => {
     const userId = profile?.id;
@@ -472,6 +438,20 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {homepageError && (
+        <div role="alert" className="rounded-lg border border-destructive p-4 text-sm">
+          Dashboard information is unavailable or out of date.
+          <Button variant="outline" size="sm" className="ml-3" onClick={() => void retryHomepage()}>Retry</Button>
+        </div>
+      )}
+      {calendarError && (
+        <div role="alert" className="rounded-lg border border-destructive p-4 text-sm">
+          The live schedule could not be refreshed. Today&apos;s work may be out of date.
+          <Button variant="outline" size="sm" className="ml-3" onClick={() => void retryCalendar()}>Retry schedule</Button>
+        </div>
+      )}
+      {teamCalendarData?.is_partial && <p role="alert" className="text-sm text-destructive">Some appointments could not be loaded. Today&apos;s list and booked hours may be incomplete; open the day schedule for a narrower view.</p>}
+
       {showEssentialSetupCard && (
         <Card className="p-4 border-emerald-200 bg-emerald-50/60">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -487,7 +467,7 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {hasJobManagement && overdueFollowUpsCount > 0 && (
+      {canCreateJobs && (overdueFollowUpsCount ?? 0) > 0 && (
         <a href="/follow-ups" className="block">
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 transition-colors cursor-pointer text-sm">
             <AlertTriangle className="w-3.5 h-3.5 text-orange-500 shrink-0" />
@@ -498,114 +478,71 @@ export default function Dashboard() {
         </a>
       )}
 
-      {/* Stats */}
       {hasJobManagement && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Card className="p-4">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Today's Jobs</p>
-            <p className="text-2xl font-bold mt-1">{homepageLoading ? "—" : (stats?.total_jobs_today ?? 0)}</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Completed This Week</p>
-            <p className="text-2xl font-bold mt-1 text-emerald-600">{homepageLoading ? "—" : (stats?.completed_this_week ?? 0)}</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Overdue Services</p>
-            <p className={`text-2xl font-bold mt-1 ${(stats?.overdue_count ?? 0) > 0 ? "text-rose-600" : ""}`}>
-              {homepageLoading ? "—" : (stats?.overdue_count ?? 0)}
-            </p>
-          </Card>
-          {canCreateInvoices && (
-            <Link href="/invoices?unpaid=1">
-              <Card className="p-4 hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Unpaid Invoices</p>
-                <p className={`text-2xl font-bold mt-1 ${(stats?.unpaid_invoices_count ?? 0) > 0 ? "text-amber-600" : ""}`}>
-                  {homepageLoading ? "—" : (stats?.unpaid_invoices_count ?? 0)}
-                </p>
-              </Card>
-            </Link>
-          )}
+        <div>
+          <h2 className="text-lg font-semibold">Needs attention</h2>
+          <p className="mb-3 text-xs text-muted-foreground">{canCreateJobs ? "Company-wide totals — not affected by the engineer filter." : "Follow-ups assigned to you."}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: canCreateJobs ? "Overdue follow-ups" : "My follow-ups", count: canCreateJobs ? overdueFollowUpsCount : followUps.length, href: "/follow-ups" },
+              { label: "Awaiting parts", count: stats?.awaiting_parts_count, href: "/follow-ups" },
+              ...(canCreateInvoices ? [
+                { label: "Awaiting invoicing", count: stats?.awaiting_invoice_count, href: "/jobs?status=completed" },
+                { label: "Overdue payments", count: stats?.overdue_invoices_count, href: "/invoices?status=overdue" },
+              ] : []),
+            ].map(item => (
+              <Link key={item.label} href={item.href}>
+                <Card className="p-4 hover:border-primary/40 cursor-pointer">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p className="mt-1 text-2xl font-bold">{homepageLoading || homepageError ? "—" : item.count ?? "—"}</p>
+                </Card>
+              </Link>
+            ))}
+          </div>
         </div>
       )}
 
       {hasJobManagement && multiEngineerMode && (
-        <div className="-mt-3 flex items-center gap-2">
-          <p className="text-xs text-muted-foreground">Current scope: {selectedEngineerName}</p>
-          {engineerFilter !== "all" && (
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEngineerFilter("all")}>
-              Reset to All Engineers
-            </Button>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="dashboard-engineer" className="text-sm font-medium">Today&apos;s work</label>
+          <select id="dashboard-engineer" className="rounded-lg border border-border bg-background px-3 py-2 text-sm" value={engineerFilter} onChange={event => setEngineerFilter(event.target.value)}>
+            <option value="all">All Engineers</option>
+            {engineerProfiles.map(engineer => <option key={engineer.id} value={engineer.id}>{engineer.full_name}</option>)}
+          </select>
         </div>
       )}
 
       {hasJobManagement && multiEngineerMode && (
-        <Card className="p-4 border border-border">
+        <details className="p-4 rounded-xl border border-border">
+          <summary className="cursor-pointer text-sm font-semibold">Booked hours</summary>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
             <div>
-              <h2 className="text-lg font-semibold">Team Scheduling Snapshot</h2>
-              <p className="text-xs text-muted-foreground">View all engineers or focus one engineer across today and the next 7 days.</p>
+              <p className="text-xs text-muted-foreground">Active appointments today and the next 6 days. All-day bookings are shown separately; travel is not included.</p>
             </div>
             <Link href="/schedule" className="text-sm text-primary hover:underline">Open full schedule</Link>
           </div>
 
-          <div className="flex flex-wrap gap-2 mb-3">
-            <Button
-              size="sm"
-              variant={engineerFilter === "all" ? "default" : "outline"}
-              onClick={() => setEngineerFilter("all")}
-            >
-              All Engineers
-            </Button>
-            {engineerProfiles.map((engineer) => (
-              <Button
-                key={engineer.id}
-                size="sm"
-                variant={engineerFilter === engineer.id ? "default" : "outline"}
-                onClick={() => setEngineerFilter(engineer.id)}
-              >
-                {engineer.full_name}
-              </Button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-            <Card className="p-3">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Today</p>
-              <p className="text-xl font-bold mt-1">{teamTodayCount}</p>
-            </Card>
-            <Card className="p-3">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">In Progress</p>
-              <p className="text-xl font-bold text-blue-700 mt-1">{teamInProgressCount}</p>
-            </Card>
-            <Card className="p-3">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Follow-Up Risk</p>
-              <p className="text-xl font-bold text-orange-700 mt-1">{teamRiskCount}</p>
-            </Card>
-            <Card className="p-3">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Unassigned Queue</p>
-              <p className="text-xl font-bold text-rose-700 mt-1">{unassignedQueueCount}</p>
-            </Card>
-          </div>
-
           <div className="space-y-2">
-            {engineerWorkload.map((engineer) => (
+            {engineerWorkload.filter(engineer => engineerFilter === "all" || engineer.id === engineerFilter).map((engineer) => (
               <div key={engineer.id} className={`flex items-center justify-between rounded-lg border px-3 py-2 ${engineerFilter === engineer.id ? "border-primary/40 bg-primary/5" : "border-border"}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-medium truncate">{engineer.name}</p>
-                  <p className="text-xs text-muted-foreground">Today: {engineer.today} • 7 days: {engineer.weekTotal}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Today: {durationLabel(engineer.today.minutes)}{engineer.today.allDay > 0 && ` + ${engineer.today.allDay} all-day`} ·
+                    7 days: {durationLabel(engineer.week.minutes)}{engineer.week.allDay > 0 && ` + ${engineer.week.allDay} all-day`}
+                  </p>
                 </div>
-                <div className="text-xs font-medium text-orange-700">Risk: {engineer.risk}</div>
               </div>
             ))}
           </div>
-        </Card>
+        </details>
       )}
 
       {/* Follow-Ups */}
       {hasJobManagement && followUps.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Follow-up details ({followUps.length})</summary>
+          <div className="flex items-center justify-between my-3">
             <div>
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Package className="w-5 h-5 text-orange-500" />
@@ -652,58 +589,7 @@ export default function Dashboard() {
               );
             })}
           </div>
-        </div>
-      )}
-
-      {/* In Progress */}
-      {hasJobManagement && inProgressJobs.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <CalendarDays className="w-5 h-5 text-blue-700" />
-                In Progress
-                <span className="text-sm font-medium bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{inProgressJobs.length}</span>
-              </h2>
-              {multiEngineerMode && <p className="text-xs text-muted-foreground mt-0.5">Showing: {selectedEngineerName}</p>}
-            </div>
-            <Link href="/jobs?status=in_progress" className="text-sm text-primary hover:underline">View all</Link>
-          </div>
-          <div className="space-y-2">
-            {inProgressJobs.map(job => {
-              const dateStr = job.scheduled_date
-                ? new Date(job.scheduled_date as string).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
-                : null;
-              const jobTypeLabel = getJobTypeLabel(job);
-              const confirmationStatus = getJobConfirmationStatus(job);
-              return (
-                <Link key={job.id} href={`/jobs/${job.id}`}>
-                  <Card className="p-4 border border-blue-200 bg-blue-50/40 hover:border-blue-400 hover:shadow-sm transition-all cursor-pointer">
-                    <div className="flex items-center gap-3">
-                      <CalendarDays className="w-4 h-4 text-blue-700 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-sm truncate">{job.customer_name ?? "Unknown Customer"}</span>
-                          <AppointmentConfirmationBadge status={confirmationStatus} showPending={false} />
-                          {dateStr && <span className="text-xs text-muted-foreground shrink-0">{dateStr}</span>}
-                        </div>
-                        <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
-                          {job.property_address && (
-                            <span className="flex items-center gap-1 truncate">
-                              <MapPin className="w-3 h-3 shrink-0" />{job.property_address}
-                            </span>
-                          )}
-                          <span className="shrink-0">{jobTypeLabel}</span>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
+        </details>
       )}
 
       {/* Today's jobs */}
@@ -711,7 +597,8 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="text-lg font-semibold">Today's Jobs</h2>
+              <h2 className="text-lg font-semibold">{profile?.role === "technician" ? "My work today" : "Today's work"}</h2>
+              <p className="text-xs text-muted-foreground">Chronological appointments, with unfinished earlier jobs shown first.</p>
               {multiEngineerMode && <p className="text-xs text-muted-foreground mt-0.5">Showing: {selectedEngineerName}</p>}
             </div>
             <Link href="/schedule" className="text-sm text-primary hover:underline flex items-center gap-1">
@@ -719,12 +606,14 @@ export default function Dashboard() {
             </Link>
           </div>
 
-          {homepageLoading ? (
+          {homepageLoading && !teamCalendarData ? (
             <div className="space-y-2">
               {[1, 2].map(i => (
                 <div key={i} className="h-16 rounded-xl border border-border bg-card animate-pulse" />
               ))}
             </div>
+          ) : homepageError && !teamCalendarData ? (
+            <Card role="alert" className="p-6 text-sm text-destructive">Today&apos;s work is unavailable. Please retry loading the dashboard.</Card>
           ) : todaysJobs.length === 0 ? (
             <Card className="p-6 text-center text-muted-foreground">
               <CalendarDays className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -739,12 +628,12 @@ export default function Dashboard() {
             <div className="space-y-2">
               {todaysJobs.map(job => {
                 const sc = STATUS_CONFIG[job.status] ?? { label: job.status, className: "bg-slate-100 text-slate-600" };
-                const isAllDay = Boolean(job.all_day);
+                const isAllDay = isAllDayJob(job);
                 const time = isAllDay ? "All day" : (job.scheduled_time ? String(job.scheduled_time).slice(0, 5) : null);
                 const jobTypeLabel = getJobTypeLabel(job);
                 const confirmationStatus = getJobConfirmationStatus(job);
                 return (
-                  <Link key={job.id} href={`/jobs/${job.id}`}>
+                  <Link key={job.id} href={`/jobs/${job.job_id || job.id}`}>
                     <Card className="p-4 border border-border hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer">
                       <div className="flex items-center gap-3">
                         <div className="shrink-0 min-w-[56px] text-center">
@@ -755,6 +644,8 @@ export default function Dashboard() {
                             <span className="font-medium text-sm truncate">{job.customer_name ?? "Unknown Customer"}</span>
                             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${sc.className}`}>{sc.label}</span>
                             <AppointmentConfirmationBadge status={confirmationStatus} showPending={false} />
+                            {job.visit_id && <span className="text-xs text-muted-foreground">Additional visit</span>}
+                            {!occursOn(job, todayIso) && <span className="text-xs text-amber-700">Unfinished earlier job</span>}
                             {isAllDay && (
                               <span className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-800">All day</span>
                             )}
@@ -766,6 +657,8 @@ export default function Dashboard() {
                               </span>
                             )}
                             <span className="shrink-0">{jobTypeLabel}</span>
+                            {job.estimated_duration != null && <span className="shrink-0">{durationLabel(job.estimated_duration)}</span>}
+                            <span className="shrink-0">{job.technician_name || "Unassigned"}</span>
                           </div>
                         </div>
                         <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -779,6 +672,18 @@ export default function Dashboard() {
         </div>
       )}
 
+      {canCreateJobs && hasJobManagement && (
+        <details className="rounded-xl border border-border p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Business summary · company-wide</summary>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <Link href="/jobs">Today&apos;s jobs: {stats?.total_jobs_today ?? "—"}</Link>
+            <Link href="/jobs?status=completed">Completed · last 7 days: {stats?.completed_this_week ?? "—"}</Link>
+            <Link href="/appliances">Overdue services: {stats?.overdue_count ?? "—"}</Link>
+            {canCreateInvoices && <Link href="/invoices?unpaid=1">Unpaid invoices: {stats?.unpaid_invoices_count ?? "—"}</Link>}
+          </div>
+        </details>
+      )}
+
       {/* Upcoming jobs */}
       {hasJobManagement && upcomingJobs.length > 0 && (
         <div>
@@ -789,13 +694,13 @@ export default function Dashboard() {
           <div className="space-y-2">
             {upcomingJobs.map(job => {
               const sc = STATUS_CONFIG[job.status] ?? { label: job.status, className: "bg-slate-100 text-slate-600" };
-              const isAllDay = Boolean(job.all_day);
+              const isAllDay = isAllDayJob(job);
               const dateStr = job.scheduled_date
                 ? new Date(job.scheduled_date as string).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
                 : null;
               const confirmationStatus = getJobConfirmationStatus(job);
               return (
-                <Link key={job.id} href={`/jobs/${job.id}`}>
+                <Link key={job.id} href={`/jobs/${job.job_id || job.id}`}>
                   <Card className="p-4 border border-border hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer">
                     <div className="flex items-center gap-3">
                       {dateStr && (
@@ -808,6 +713,7 @@ export default function Dashboard() {
                           <span className="font-medium text-sm truncate">{job.customer_name ?? "Unknown Customer"}</span>
                           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${sc.className}`}>{sc.label}</span>
                           <AppointmentConfirmationBadge status={confirmationStatus} showPending={false} />
+                          {job.visit_id && <span className="text-xs text-muted-foreground">Additional visit</span>}
                           {isAllDay && (
                             <span className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-800">All day</span>
                           )}
@@ -817,6 +723,9 @@ export default function Dashboard() {
                             <MapPin className="w-3 h-3 shrink-0" />{job.property_address}
                           </span>
                         )}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {getJobTypeLabel(job)} · {isAllDay ? "All day" : job.scheduled_time?.slice(0, 5) || "Time not set"} · {job.technician_name || "Unassigned"}
+                        </p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                     </div>

@@ -22,7 +22,7 @@ const visits = [
   { id: "visit-dec05", job_id: jobId, scheduled_date: "2026-12-05", scheduled_time: null, all_day: true, estimated_duration: null, assigned_technician_id: engineerId },
 ];
 
-async function start(t: TestContext, options: { booking?: boolean; homepage?: boolean; tech?: boolean; fail?: boolean; extendedHours?: boolean } = {}) {
+async function start(t: TestContext, options: { booking?: boolean; homepage?: boolean; tech?: boolean; fail?: boolean; extendedHours?: boolean; queue?: boolean; failQueue?: boolean; failQueueVisits?: boolean; failHolidays?: boolean; dashboardCounts?: boolean; partial?: boolean } = {}) {
   if (options.booking) t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-01T12:00:00Z") });
   invalidateCalendarCache();
   invalidateHomepageCache();
@@ -35,12 +35,31 @@ async function start(t: TestContext, options: { booking?: boolean; homepage?: bo
     calls.push(url);
     const table = url.pathname.split("/").pop();
     let data: unknown = [];
+    if (options.dashboardCounts) {
+      let count: number | null = null;
+      if (table === "jobs" && init?.method === "HEAD") count = url.searchParams.has("external_invoice_id") ? 4 : 9;
+      if (table === "invoices") count = url.searchParams.get("status") === "eq.overdue" ? 3 : 8;
+      if (table === "follow_ups" && init?.method === "HEAD") count = 7;
+      if (count !== null) return new Response(null, { headers: { "content-range": `*/${count}` } });
+    }
     if (table === "jobs") {
+      if (url.searchParams.get("or") === "(scheduled_date.is.null,assigned_technician_id.is.null)") {
+        if (options.failQueue) return Response.json({ message: "Backlog unavailable" }, { status: 500 });
+        const queued = options.queue ? [
+          { ...primary, id: "unscheduled", scheduled_date: null, assigned_technician_id: engineerId },
+          { ...primary, id: "unassigned", scheduled_date: "2026-01-01", assigned_technician_id: null },
+        ].filter(row => !options.tech || row.assigned_technician_id === engineerId) : [];
+        return Response.json(queued, { headers: { "content-range": `0-${Math.max(0, queued.length - 1)}/${queued.length}` } });
+      }
       const to = url.searchParams.get("scheduled_date")?.slice(4) || "";
       const from = url.searchParams.get("or")?.split("scheduled_date.gte.")[1]?.slice(0, 10) || "";
       data = !options.homepage && primary.scheduled_date >= from && primary.scheduled_date <= to ? [primary] : [];
     } else if (table === "job_visits") {
       if (options.fail) return Response.json({ message: "Visit storage unavailable" }, { status: 500 });
+      if (url.searchParams.get("assigned_technician_id") === "is.null") {
+        if (options.failQueueVisits) return Response.json({ message: "Unassigned visits unavailable" }, { status: 500 });
+        return Response.json(options.queue ? [{ ...visits[0], id: "unassigned-visit", scheduled_date: "2027-01-01", assigned_technician_id: null, profiles: null, jobs: primary }] : []);
+      }
       const bounds = url.searchParams.getAll("scheduled_date");
       const from = bounds.find(v => v.startsWith("gte."))?.slice(4) || "";
       const to = bounds.find(v => v.startsWith("lte."))?.slice(4) || "";
@@ -55,7 +74,8 @@ async function start(t: TestContext, options: { booking?: boolean; homepage?: bo
         { ...visits[0], scheduled_date: addBusinessDays(businessToday(), 1) },
       ] : visits.filter(v => v.scheduled_date >= from && v.scheduled_date <= to);
       data = dates.map(v => ({ ...v, profiles: { full_name: "Visit Engineer" }, jobs: parent }));
-    } else if (table === "profiles") data = [{ id: engineerId, full_name: "Visit Engineer" }];
+    } else if (table === "calendar_holidays" && options.failHolidays) return Response.json({ message: "Leave unavailable" }, { status: 500 });
+    else if (table === "profiles") data = [{ id: engineerId, full_name: "Visit Engineer" }];
     else if (table === "booking_settings") data = {
       is_enabled: true, working_hours: Array.from({ length: 7 }, (_, day) => ({
         day, start: options.extendedHours ? "07:00" : "09:00", end: options.extendedHours ? "19:00" : "17:00",
@@ -67,7 +87,8 @@ async function start(t: TestContext, options: { booking?: boolean; homepage?: bo
       if (options.fail) return Response.json({ message: "Visit storage unavailable" }, { status: 500 });
       data = [{ ...visits[1], scheduled_end_date: null, status: "scheduled" }];
     }
-    return Response.json(data);
+    return Response.json(data, options.dashboardCounts && table === "appliances" ? { headers: { "content-range": "0-9/12" } } :
+      options.partial && table === "jobs" ? { headers: { "content-range": "0-0/501" } } : undefined);
   });
   const path = options.booking ? "/booking/slots" : options.homepage ? "/homepage" : "/calendar";
   const router = options.booking ? bookingRouter : options.homepage ? homepageRouter : calendarRouter;
@@ -129,6 +150,53 @@ test("Technician calendars filter visits by that visit's assigned engineer", asy
 test("Calendar fails visibly rather than silently omitting visits", async t => {
   const { url } = await start(t, { fail: true });
   assert.equal((await fetch(url)).status, 500);
+});
+
+test("Calendar planning queue includes unscheduled and unassigned jobs outside the displayed range", async t => {
+  const { url, calls } = await start(t, { queue: true });
+  const response = await fetch(`${url}?date_from=2026-12-01&date_to=2026-12-05`);
+  assert.equal(response.status, 200);
+  const body = await response.json() as { planning_queue: Array<{ id: string; scheduled_date: string | null }>; planning_queue_count: number };
+  assert.deepEqual(body.planning_queue.map(job => job.id), ["unscheduled", "unassigned", "unassigned-visit"]);
+  assert.equal(body.planning_queue_count, 3);
+  const queueQuery = calls.find(call => call.searchParams.get("or") === "(scheduled_date.is.null,assigned_technician_id.is.null)");
+  assert.equal(queueQuery?.searchParams.get("tenant_id"), `eq.${tenantId}`);
+  assert.equal(queueQuery?.searchParams.get("status"), "not.in.(completed,cancelled,invoiced,follow_up_scheduled)");
+});
+
+test("Technician planning queues cannot include another engineer's or unassigned work", async t => {
+  const { url, calls } = await start(t, { queue: true, tech: true });
+  const body = await (await fetch(url)).json() as { planning_queue: Array<{ id: string }> };
+  assert.deepEqual(body.planning_queue.map(job => job.id), ["unscheduled"]);
+  const queueQuery = calls.find(call => call.searchParams.get("or") === "(scheduled_date.is.null,assigned_technician_id.is.null)");
+  assert.equal(queueQuery?.searchParams.get("assigned_technician_id"), `eq.${engineerId}`);
+});
+
+test("Calendar cannot report an empty backlog or no leave conflicts when those sources fail", async t => {
+  for (const options of [{ failQueue: true }, { failQueueVisits: true }, { failHolidays: true }]) {
+    const { url } = await start(t, options);
+    assert.equal((await fetch(url)).status, 500);
+  }
+});
+
+test("Calendar identifies truncated data rather than implying complete workload and conflict checks", async t => {
+  const { url } = await start(t, { partial: true });
+  const body = await (await fetch(`${url}?date_from=2026-11-12&date_to=2026-12-05`)).json() as { is_partial: boolean };
+  assert.equal(body.is_partial, true);
+});
+
+test("Homepage attention metrics use exact tenant-scoped counts, including overdue services beyond the displayed ten", async t => {
+  const { url, calls } = await start(t, { homepage: true, dashboardCounts: true });
+  const response = await fetch(url);
+  assert.equal(response.status, 200);
+  const body = await response.json() as { dashboard: { stats: { awaiting_invoice_count: number; overdue_invoices_count: number; awaiting_parts_count: number; overdue_count: number } } };
+  assert.equal(body.dashboard.stats.awaiting_invoice_count, 4);
+  assert.equal(body.dashboard.stats.overdue_invoices_count, 3);
+  assert.equal(body.dashboard.stats.awaiting_parts_count, 7);
+  assert.equal(body.dashboard.stats.overdue_count, 12);
+  const finance = calls.filter(call => call.pathname.endsWith("/invoices") || call.searchParams.has("external_invoice_id"));
+  assert.ok(finance.length > 0);
+  assert.ok(finance.every(call => call.searchParams.get("tenant_id") === `eq.${tenantId}`));
 });
 
 test("Online booking reserves an all-day additional visit but leaves other dates available", async t => {

@@ -4,12 +4,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useInitData } from "@/hooks/use-init-data";
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { Button } from "@/components/ui/button";
-import { Plus, MessageSquarePlus, FileText, Receipt } from "lucide-react";
+import { Plus, MessageSquarePlus } from "lucide-react";
 import { QuickEnquiryDialog } from "@/components/quick-enquiry-dialog";
 
 const ScheduleCalendar = lazy(() => import("@/components/schedule-calendar"));
 const BookJobDialog = lazy(() => import("@/components/book-job-dialog").then(m => ({ default: m.BookJobDialog })));
-const QuickInvoiceDialog = lazy(() => import("@/components/quick-invoice-dialog").then(m => ({ default: m.QuickInvoiceDialog })));
 
 export default function SchedulePage() {
   const { profile } = useAuth();
@@ -18,7 +17,6 @@ export default function SchedulePage() {
   const [showQuickBook, setShowQuickBook] = useState(false);
   const [showAddEnquiry, setShowAddEnquiry] = useState(false);
   const [quickDate, setQuickDate] = useState<string | undefined>(undefined);
-  const [showQuickInvoice, setShowQuickInvoice] = useState<"invoice" | "quote" | null>(null);
   const { hasFeature } = usePlanFeatures();
   const hasJobManagement = hasFeature("job_management");
 
@@ -51,7 +49,6 @@ export default function SchedulePage() {
   }, [handleBookJob]);
 
   const canCreateJobs = hasJobManagement && (profile?.role === "admin" || profile?.role === "office_staff" || profile?.role === "super_admin");
-  const canCreateInvoices = profile?.role === "admin" || profile?.role === "office_staff" || profile?.role === "super_admin";
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -61,16 +58,6 @@ export default function SchedulePage() {
           <p className="text-muted-foreground mt-1">View and manage your job schedule.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canCreateInvoices && (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShowQuickInvoice("quote")}>
-              <FileText className="w-4 h-4" /> + Quote
-            </Button>
-          )}
-          {canCreateInvoices && (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShowQuickInvoice("invoice")}>
-              <Receipt className="w-4 h-4" /> + Invoice
-            </Button>
-          )}
           {canCreateJobs && (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { setQuickDate(undefined); setShowAddEnquiry(true); }}>
               <MessageSquarePlus className="w-4 h-4" /> Add Enquiry
@@ -99,11 +86,6 @@ export default function SchedulePage() {
       )}
       {hasJobManagement && showAddEnquiry && (
         <QuickEnquiryDialog open={showAddEnquiry} onOpenChange={setShowAddEnquiry} initialDate={quickDate} />
-      )}
-      {showQuickInvoice && (
-        <Suspense fallback={null}>
-          <QuickInvoiceDialog type={showQuickInvoice} onOpenChange={(v) => { if (!v) setShowQuickInvoice(null); }} />
-        </Suspense>
       )}
     </div>
   );

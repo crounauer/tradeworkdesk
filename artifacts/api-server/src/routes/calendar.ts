@@ -254,7 +254,8 @@ export function invalidateCalendarCache(tenantId?: string | null) {
  * GET /api/calendar
  * Returns jobs for the calendar view covering current month ± buffer.
  * Accepts optional ?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD to override range.
- * Also returns all active profiles (for technician workload display).
+ * Also returns active profiles and a date-independent planning queue, capped at
+ * 100 jobs and 100 additional visits. Counts and is_partial flag truncated data.
  */
 router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedRequest, res): Promise<void> => {
   const techFilter = req.userRole === "technician" ? req.userId : undefined;
@@ -288,7 +289,7 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
 
   let jobsQ = supabaseAdmin
     .from("jobs")
-    .select(CALENDAR_JOB_FIELDS)
+    .select(CALENDAR_JOB_FIELDS, { count: "exact" })
     .eq("is_active", true)
     .or(`scheduled_date.gte.${dateFrom},scheduled_end_date.gte.${dateFrom}`)
     .lte("scheduled_date", dateTo)
@@ -298,14 +299,30 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
   if (req.tenantId) jobsQ = jobsQ.eq("tenant_id", req.tenantId);
   if (techFilter) jobsQ = jobsQ.eq("assigned_technician_id", techFilter);
 
-  let visitsQ = supabaseAdmin.from("job_visits")
-    .select(`id, job_id, scheduled_date, scheduled_time, estimated_duration, all_day, assigned_technician_id, profiles(full_name), jobs!inner(${CALENDAR_JOB_FIELDS})`)
+  let queueQ = supabaseAdmin.from("jobs").select(CALENDAR_JOB_FIELDS, { count: "exact" })
+    .eq("is_active", true)
+    .not("status", "in", "(completed,cancelled,invoiced,follow_up_scheduled)")
+    .or("scheduled_date.is.null,assigned_technician_id.is.null")
+    .order("scheduled_date", { ascending: true, nullsFirst: true })
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (req.tenantId) queueQ = queueQ.eq("tenant_id", req.tenantId);
+  if (techFilter) queueQ = queueQ.eq("assigned_technician_id", techFilter);
+
+  const buildVisitsQuery = (count = false) => supabaseAdmin.from("job_visits")
+    .select(`id, job_id, scheduled_date, scheduled_time, estimated_duration, all_day, assigned_technician_id, profiles(full_name), jobs!inner(${CALENDAR_JOB_FIELDS})`, count ? { count: "exact" } : {})
     .eq("tenant_id", req.tenantId!)
     .eq("jobs.tenant_id", req.tenantId!)
-    .eq("jobs.is_active", true)
+    .eq("jobs.is_active", true);
+  let visitsQ = buildVisitsQuery(true)
     .gte("scheduled_date", dateFrom).lte("scheduled_date", dateTo)
     .order("scheduled_date");
   if (techFilter) visitsQ = visitsQ.eq("assigned_technician_id", techFilter);
+  const queueVisitsQ = techFilter ? Promise.resolve({ data: [], error: null, count: 0 }) : buildVisitsQuery(true)
+    .is("assigned_technician_id", null)
+    .not("jobs.status", "in", "(completed,cancelled,invoiced,follow_up_scheduled)")
+    .order("scheduled_date")
+    .limit(100);
 
   let profilesQ = supabaseAdmin
     .from("profiles")
@@ -320,7 +337,7 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
 
   let holidaysQ = supabaseAdmin
     .from("calendar_holidays")
-    .select("id, tenant_id, technician_id, name, start_date, end_date, start_time, end_time, allow_bookings, holiday_type, notes, source, created_at, updated_at")
+    .select("id, tenant_id, technician_id, name, start_date, end_date, start_time, end_time, allow_bookings, holiday_type, notes, source, created_at, updated_at", { count: "exact" })
     .eq("tenant_id", req.tenantId)
     .lte("start_date", dateTo)
     .gte("end_date", dateFrom)
@@ -332,16 +349,18 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
     holidaysQ = holidaysQ.or(`technician_id.is.null,technician_id.eq.${techFilter}`);
   }
 
-  const [jobsRes, visitsRes, profilesRes, serviceCatalogueRes, holidaysRes, tenantFeatures] = await Promise.all([
+  const [jobsRes, visitsRes, profilesRes, serviceCatalogueRes, holidaysRes, tenantFeatures, queueRes, queueVisitsRes] = await Promise.all([
     jobsQ,
     visitsQ,
     profilesQ,
     serviceCatalogueQ,
     holidaysQ,
     req.tenantId ? getTenantFeatures(req.tenantId) : Promise.resolve(null),
+    queueQ,
+    queueVisitsQ,
   ]);
-  if (jobsRes.error || visitsRes.error) {
-    throw new Error(`Unable to load schedule: ${jobsRes.error?.message || visitsRes.error?.message}`);
+  for (const result of [jobsRes, visitsRes, profilesRes, serviceCatalogueRes, holidaysRes, queueRes, queueVisitsRes]) {
+    if (result.error) throw new Error(`Unable to load schedule: ${result.error.message}`);
   }
 
   const hasGeoMapping = !!(tenantFeatures as Record<string, unknown> | null)?.geo_mapping;
@@ -354,18 +373,20 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
     estimated_duration: number | null; all_day: boolean; assigned_technician_id: string | null;
     profiles: { full_name: string } | null; jobs: CalendarJobRow;
   }> | null;
-  const entries: CalendarJobRow[] = [
-    ...(jobsRes.data as unknown as CalendarJobRow[] || []),
-    ...(visitRows || []).map(v => ({
+  type VisitRow = NonNullable<typeof visitRows>[number];
+  const mapVisit = (v: VisitRow): CalendarJobRow => ({
       ...v.jobs, id: v.id, visit_id: v.id, job_id: v.job_id,
       scheduled_date: v.scheduled_date, scheduled_end_date: null,
       scheduled_time: v.scheduled_time, estimated_duration: v.estimated_duration,
       all_day: v.all_day, assigned_technician_id: v.assigned_technician_id, profiles: v.profiles,
       customer_confirmation_status: null, customer_confirmed_at: null, customer_change_requested_at: null,
       arrival_time: null, departure_time: null,
-    })),
+    });
+  const entries: CalendarJobRow[] = [
+    ...(jobsRes.data as unknown as CalendarJobRow[] || []),
+    ...(visitRows || []).map(mapVisit),
   ];
-  const jobs = entries.map((j) => {
+  const mapCalendarJob = (j: Omit<CalendarJobRow, "scheduled_date"> & { scheduled_date: string | null }) => {
     const isAllDayJob = j.all_day === true || j.estimated_duration == null;
     const mappedDuration = j.service_catalogue_id ? (serviceDurationMap.get(j.service_catalogue_id) ?? null) : null;
     const estimatedDuration = isAllDayJob
@@ -393,7 +414,11 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
       profiles: undefined,
       properties: undefined,
     };
-  });
+  };
+  const jobs = entries.map(mapCalendarJob);
+  const planningQueue = (queueRes.data as unknown as Array<Omit<CalendarJobRow, "scheduled_date"> & { scheduled_date: string | null }> || [])
+    .map(mapCalendarJob);
+  const unassignedVisits = (queueVisitsRes.data as unknown as VisitRow[] || []).map(mapVisit).map(mapCalendarJob);
 
   const profileNameById = new Map(((profilesRes.data as Array<{ id: string; full_name: string }> | null) || []).map((p) => [p.id, p.full_name]));
   const holidays = ((holidaysRes.data as CalendarHolidayRow[] || [])).map((h) => ({
@@ -405,6 +430,9 @@ router.get("/calendar", requireAuth, requireTenant, async (req: AuthenticatedReq
     jobs,
     holidays,
     profiles: profilesRes.data || [],
+    planning_queue: [...planningQueue, ...unassignedVisits],
+    planning_queue_count: (queueRes.count ?? planningQueue.length) + (queueVisitsRes.count ?? unassignedVisits.length),
+    is_partial: [jobsRes, visitsRes, holidaysRes].some(result => result.count !== null && result.count > (result.data?.length || 0)),
     date_range: { date_from: dateFrom, date_to: dateTo },
   };
 

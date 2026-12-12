@@ -118,7 +118,7 @@ async function fetchAndCacheHomepageData(params: FetchParams): Promise<unknown> 
 
   const buildApplianceQuery = () => {
     let q = supabaseAdmin.from("appliances")
-      .select("id, manufacturer, model, serial_number, next_service_due, properties(id, address_line1, customer_id, customers(id, first_name, last_name))")
+      .select("id, manufacturer, model, serial_number, next_service_due, properties(id, address_line1, customer_id, customers(id, first_name, last_name))", { count: "exact" })
       .eq("is_active", true);
     if (tenantId) q = q.eq("tenant_id", tenantId);
     return q;
@@ -153,11 +153,11 @@ async function fetchAndCacheHomepageData(params: FetchParams): Promise<unknown> 
     return q;
   };
 
-  // ── Core queries (10 instead of 13 — storage is separate, overdue count derived from data) ──
+  // ── Core queries ──────────────────────────────────────────────────────────
   const [
     todaysRes, upcomingRes, recentRes, followUpRes, overdueRes,
     customerCountRes, todayCountRes, completedCountRes,
-    tenantFeatures, unpaidInvoicesRes, visitsRes,
+    tenantFeatures, unpaidInvoicesRes, visitsRes, awaitingInvoiceRes, overdueInvoicesRes, awaitingPartsRes, inProgressRes,
   ] = await Promise.all([
     buildJobQuery().or(activeToday).neq("status", "cancelled").order("scheduled_time").limit(20),
     buildJobQuery().gt("scheduled_date", today).lte("scheduled_date", weekAhead).eq("status", "scheduled").order("scheduled_date").limit(10),
@@ -183,8 +183,33 @@ async function fetchAndCacheHomepageData(params: FetchParams): Promise<unknown> 
     tenantId ? getTenantFeatures(tenantId) : Promise.resolve(null),
     buildUnpaidInvoicesCountQuery(),
     visitsQ,
+    (() => {
+      let q = supabaseAdmin.from("jobs").select("id", { count: "exact", head: true })
+        .eq("is_active", true).eq("status", "completed").is("external_invoice_id", null);
+      if (tenantId) q = q.eq("tenant_id", tenantId);
+      return techFilter ? Promise.resolve(null) : q;
+    })(),
+    (() => {
+      let q = supabaseAdmin.from("invoices").select("id", { count: "exact", head: true })
+        .eq("type", "invoice").eq("status", "overdue");
+      if (tenantId) q = q.eq("tenant_id", tenantId);
+      return techFilter ? Promise.resolve(null) : q;
+    })(),
+    (() => {
+      const relation = `original_job:jobs!follow_ups_original_job_id_fkey${techFilter ? "!inner" : ""}(assigned_technician_id)`;
+      let q = supabaseAdmin.from("follow_ups").select(`id, ${relation}`, { count: "exact", head: true })
+        .eq("status", "awaiting_parts");
+      if (tenantId) q = q.eq("tenant_id", tenantId);
+      if (techFilter) q = q.eq("original_job.assigned_technician_id", techFilter);
+      return q;
+    })(),
+    buildJobQuery().eq("status", "in_progress").order("scheduled_date").limit(50),
   ]);
-  if (visitsRes.error) throw new Error(`Unable to load scheduled visits: ${visitsRes.error.message}`);
+  for (const result of [todaysRes, upcomingRes, recentRes, followUpRes, overdueRes,
+    customerCountRes, todayCountRes, completedCountRes, unpaidInvoicesRes, visitsRes,
+    awaitingInvoiceRes, overdueInvoicesRes, awaitingPartsRes, inProgressRes]) {
+    if (result?.error) throw new Error(`Unable to load dashboard: ${result.error.message}`);
+  }
   const visits = (visitsRes.data || []) as unknown as Array<{
     scheduled_date: string; scheduled_time: string | null; estimated_duration: number | null;
     assigned_technician_id: string | null; profiles: { full_name: string } | null; jobs: DashboardJobRow;
@@ -267,12 +292,16 @@ async function fetchAndCacheHomepageData(params: FetchParams): Promise<unknown> 
     overdue_services: mappedOverdue,
     recent_completed: (recentRes.data as unknown as DashboardJobRow[] || []).map(mapDashboardJob),
     follow_up_required: mappedFollowUps,
+    in_progress_jobs: (inProgressRes.data as unknown as DashboardJobRow[] || []).map(mapDashboardJob),
     stats: {
       total_customers: customerCountRes.count || 0,
       total_jobs_today: (todayCountRes.count || 0) + additionalTodayIds.size,
-      overdue_count: overdueList.length,  // derived — no extra query needed
+      overdue_count: overdueRes.count ?? undefined,
       completed_this_week: completedCountRes.count || 0,
       unpaid_invoices_count: unpaidInvoicesRes.count || 0,
+      awaiting_invoice_count: awaitingInvoiceRes?.count ?? undefined,
+      overdue_invoices_count: overdueInvoicesRes?.count ?? undefined,
+      awaiting_parts_count: awaitingPartsRes.count ?? undefined,
     },
   });
 

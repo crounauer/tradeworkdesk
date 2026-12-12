@@ -9,6 +9,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useCalendarData } from "@/hooks/use-calendar-data";
 import { AppointmentConfirmationBadge } from "@/components/appointment-confirmation-badge";
+import { BUSINESS_DAY_START_MINUTES, BUSINESS_DAY_END_MINUTES, BUSINESS_DAY_DURATION_MINUTES,
+  durationLabel, getJobDurationMinutes, isAllDayJob, parseHourMinute, getBookedWork,
+  getScheduleWarnings, isActiveAppointment } from "@/lib/schedule";
 
 type CalendarJob = {
   id: string;
@@ -46,6 +49,7 @@ type CalendarHoliday = {
   end_time?: string | null;
   holiday_type: "technician_leave" | "technician_away" | "technician_sick" | "public_holiday" | "bank_holiday";
   notes?: string | null;
+  allow_bookings?: boolean;
 };
 
 type ViewMode = "day" | "week" | "month";
@@ -111,32 +115,6 @@ function isTimedSingleDayHoliday(holiday: CalendarHoliday, dateStr: string): boo
 function holidayTimeRangeLabel(holiday: CalendarHoliday): string {
   if (!holiday.start_time || !holiday.end_time) return "All day";
   return `${formatTime(holiday.start_time)}-${formatTime(holiday.end_time)}`;
-}
-
-function parseHourMinute(value: string): { hour: number; minute: number } | null {
-  const match = String(value).match(/^(\d{2}):(\d{2})/);
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
-  return { hour, minute };
-}
-
-const BUSINESS_DAY_START_MINUTES = 9 * 60;
-const BUSINESS_DAY_END_MINUTES = 17 * 60;
-const BUSINESS_DAY_DURATION_MINUTES = BUSINESS_DAY_END_MINUTES - BUSINESS_DAY_START_MINUTES;
-
-function durationLabel(minutes: number): string {
-  if (minutes <= 0) return "";
-  if (minutes % 60 === 0) return `${minutes / 60}h`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-function getJobDurationMinutes(job: CalendarJob): number {
-  if (job.all_day === true || job.estimated_duration == null) return BUSINESS_DAY_DURATION_MINUTES;
-  const parsed = Number(job.estimated_duration ?? 60);
-  if (!Number.isFinite(parsed) || parsed <= 0) return 60;
-  return parsed;
 }
 
 function formatTimeFromMinutes(totalMinutes: number): string {
@@ -254,12 +232,6 @@ const HOLIDAY_STYLES: Record<CalendarHoliday["holiday_type"], string> = {
   bank_holiday: "bg-violet-100 text-violet-700 border-violet-200",
 };
 
-function getWorkloadColor(count: number): string {
-  if (count <= 2) return "bg-emerald-500";
-  if (count <= 4) return "bg-amber-500";
-  return "bg-red-500";
-}
-
 function getInitials(name: string): string {
   return name
     .split(" ")
@@ -296,17 +268,13 @@ function getJobTypeDisplay(job: CalendarJob): { label: string; intent: "standard
   return { label, intent: explicitIntent || inferredIntent };
 }
 
-function isAllDayJob(job: CalendarJob): boolean {
-  return Boolean(job.all_day) || job.estimated_duration == null;
-}
-
 function getCompactJobTimeLabel(job: CalendarJob): string {
   if (isAllDayJob(job)) return "All day";
   if (!job.scheduled_time) return "No time";
-  return formatTime(job.scheduled_time);
+  return getJobTimeRangeLabel(job);
 }
 
-function CompactJobCardContent({ job, timeLabel }: { job: CalendarJob; timeLabel: string }) {
+function CompactJobCardContent({ job, timeLabel, warnings }: { job: CalendarJob; timeLabel: string; warnings?: Set<string> }) {
   const allDay = isAllDayJob(job);
   const durationText = allDay ? null : durationLabel(getJobDurationMinutes(job));
   return (
@@ -320,7 +288,11 @@ function CompactJobCardContent({ job, timeLabel }: { job: CalendarJob; timeLabel
       </div>
       <div className="ml-3.5 flex flex-wrap items-center gap-1">
         <AppointmentConfirmationBadge status={job.customer_confirmation_status} showPending={false} />
+        <span className="text-[10px] font-medium">{STATUS_LABELS[job.status] || job.status}</span>
       </div>
+      <div className="ml-3.5 text-xs truncate">{getJobTypeDisplay(job).label}</div>
+      <div className="ml-3.5 text-[10px] font-medium">{job.technician_name || "Unassigned"}{job.visit_id ? " · Additional visit" : ""}</div>
+      {warnings && warnings.size > 0 && <p className="ml-3.5 text-xs font-semibold text-red-700" title={[...warnings].join("; ")}>Scheduling warning</p>}
       {allDay && (
         <div className="ml-3.5">
           <span className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-100 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-800">All-day</span>
@@ -362,6 +334,8 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
   const popoverRef = useRef<HTMLDivElement>(null);
   const [dayViewLayout, setDayViewLayout] = useState<"timeline" | "lanes">("timeline");
   const [daySlotMinutes, setDaySlotMinutes] = useState<DaySlotMinutes>(DEFAULT_DAY_SLOT_MINUTES);
+  const [engineerFilter, setEngineerFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -446,10 +420,25 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
 
   const rawCalendarJobs = (calendarData?.jobs ?? []) as CalendarJob[];
   const calendarHolidays = (calendarData?.holidays ?? []) as CalendarHoliday[];
-  const calendarJobs = useMemo(
+  const allCalendarJobs = useMemo(
     () => rawCalendarJobs.map((j) => localOverrides[j.id] ? { ...j, ...localOverrides[j.id] } : j),
     [rawCalendarJobs, localOverrides]
   );
+  const calendarJobs = useMemo(() => allCalendarJobs.filter(job =>
+    (engineerFilter === "all" || (engineerFilter === "unassigned" ? !job.assigned_technician_id : job.assigned_technician_id === engineerFilter)) &&
+    (statusFilter === "all" || (statusFilter === "active" ? isActiveAppointment(job) : job.status === statusFilter))),
+  [allCalendarJobs, engineerFilter, statusFilter]);
+  const warnings = useMemo(() => getScheduleWarnings(allCalendarJobs, calendarHolidays, days.map(toDateStr)),
+    [allCalendarJobs, calendarHolidays, days]);
+  const planningQueue = useMemo(() => {
+    const queue = new Map([
+      ...(calendarData?.planning_queue || []),
+      ...allCalendarJobs.filter(job => !job.assigned_technician_id && isActiveAppointment(job)),
+    ].map(job => [job.id, job]));
+    return [...queue.values()].filter(job =>
+      (engineerFilter === "all" || (engineerFilter === "unassigned" ? !job.assigned_technician_id : job.assigned_technician_id === engineerFilter)) &&
+      (statusFilter === "all" || (statusFilter === "active" ? isActiveAppointment(job) : job.status === statusFilter)));
+  }, [calendarData?.planning_queue, allCalendarJobs, engineerFilter, statusFilter]);
 
   // Clear overrides only once server data has caught up — avoids stale-cache snap-back
   useEffect(() => {
@@ -726,8 +715,8 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
     if (profile?.role === "technician") {
       return technicians.filter((t) => t.id === profile.id);
     }
-    return technicians;
-  }, [technicians, profile]);
+    return engineerFilter === "all" ? technicians : technicians.filter(tech => tech.id === engineerFilter);
+  }, [technicians, profile, engineerFilter]);
 
   const canViewEngineerLanes = profile?.role !== "technician" && visibleTechs.length > 0;
   const engineerLanes = useMemo(
@@ -817,6 +806,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
 
   return (
     <Card className="p-6 border-0 shadow-sm">
+      {calendarData?.is_partial && <p role="alert" className="mb-4 text-sm text-destructive">Only part of this date range could be loaded. Narrow the dates; booked hours and conflict checks may be incomplete.</p>}
       {calendarError && (
         <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 space-y-2">
           <p className="text-sm text-red-700">
@@ -828,7 +818,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
         </div>
       )}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-        <h2 className="text-xl font-display font-bold flex-1">Schedule</h2>
+        <h2 className="text-xl font-display font-bold flex-1">{profile?.role === "technician" ? "My appointments" : "Appointments"}</h2>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex bg-muted rounded-lg p-0.5">
@@ -937,6 +927,58 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
         </span>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+          {canDrag && <label className="text-sm">Engineer
+            <select aria-label="Filter by engineer" value={engineerFilter} onChange={event => setEngineerFilter(event.target.value)} className="ml-2 rounded-lg border border-border bg-background px-3 py-2">
+              <option value="all">All engineers</option><option value="unassigned">Unassigned</option>
+              {technicians.map(tech => <option key={tech.id} value={tech.id}>{tech.full_name}</option>)}
+            </select>
+          </label>}
+          <label className="text-sm">Status
+            <select aria-label="Filter by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="ml-2 rounded-lg border border-border bg-background px-3 py-2">
+              <option value="all">All statuses</option><option value="active">Active appointments</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <details className="mb-4 rounded-lg border border-border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Unassigned / unscheduled work ({calendarData ? planningQueue.length : "—"})</summary>
+          <p className="my-2 text-xs text-muted-foreground">Open a job to schedule or assign it. Backlog jobs are not restricted to the displayed dates.</p>
+          {(calendarData?.planning_queue_count || 0) > (calendarData?.planning_queue?.length || 0) &&
+            <p className="mb-2 text-xs text-muted-foreground">Showing {calendarData?.planning_queue?.length} of {calendarData?.planning_queue_count} backlog entries before filters.</p>}
+          {calendarData && !calendarData.planning_queue && <p role="alert" className="mb-2 text-sm text-destructive">Unscheduled backlog is unavailable. Only loaded unassigned appointments are shown.</p>}
+          {planningQueue.length === 0 ? <p className="text-sm text-muted-foreground">{calendarError ? "Work queue unavailable." : !calendarData ? "Loading work queue..." : !calendarData.planning_queue ? "Unscheduled work could not be loaded." : "No matching work needs scheduling or assignment."}</p> :
+            <div className="max-h-64 space-y-2 overflow-y-auto">{planningQueue.map(job => (
+              <button type="button" key={job.id} onClick={() => navigate(`/jobs/${job.job_id || job.id}`)} className="block w-full rounded-lg border border-border p-3 text-left text-sm hover:bg-muted">
+                <span className="font-medium">{job.customer_name || "Unknown customer"}</span> · {job.job_type_name || job.job_type.replace(/_/g, " ")}
+                <p className="text-xs text-muted-foreground">{job.property_address} · {job.scheduled_date ? String(job.scheduled_date).slice(0, 10) : "Unscheduled"} · {job.technician_name || "Unassigned"}{job.visit_id ? " · Additional visit" : ""}</p>
+              </button>
+            ))}</div>}
+        </details>
+
+        {calendarJobs.some(job => warnings.has(job.id)) && (
+          <details className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-red-800">Scheduling warnings ({calendarJobs.filter(job => warnings.has(job.id)).length} appointments)</summary>
+            <p className="my-2 text-xs text-red-700">Warnings include clashes with hidden appointments. All-day bookings reserve 09:00–17:00; travel is not included.</p>
+            {calendarJobs.filter(job => warnings.has(job.id)).map(job => (
+              <button key={job.id} type="button" className="block py-1 text-left text-sm text-red-800 underline" onClick={() => navigate(`/jobs/${job.job_id || job.id}`)}>
+                {job.customer_name || "Unknown customer"}: {[...warnings.get(job.id)!].join("; ")}
+              </button>
+            ))}
+          </details>
+        )}
+
+        {visibleTechs.length > 0 && <div className="mb-4 flex flex-wrap gap-2">
+          <p className="w-full text-xs text-muted-foreground">Booked hours for active appointments. All-day blocks are shown separately; travel is not included.</p>
+          {visibleTechs.map(tech => {
+            const booked = getBookedWork(calendarJobs, days.map(toDateStr), tech.id);
+            return <span key={tech.id} className="rounded-lg border border-border px-3 py-2 text-xs">
+              {tech.full_name}: {durationLabel(booked.minutes)} booked{booked.allDay > 0 ? ` + ${booked.allDay} all-day` : ""}
+            </span>;
+          })}
+        </div>}
+
       <div className="sm:hidden text-sm font-medium text-muted-foreground mb-3">
         {headerTitle}
       </div>
@@ -1043,7 +1085,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                           onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                           className={`px-3 py-2 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-cyan-50 shadow-sm transition-all cursor-pointer ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-md`}
                         >
-                          <CompactJobCardContent job={job} timeLabel="All day" />
+                          <CompactJobCardContent job={job} timeLabel="All day" warnings={warnings.get(job.id)} />
                         </div>
                       ))}
                     </div>
@@ -1098,7 +1140,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                               onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                               className={`px-3 py-2 rounded-lg border transition-all cursor-pointer ${STATUS_COLORS[job.status] || "bg-gray-50 text-gray-700 border-gray-200"} ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-sm`}
                             >
-                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} />
+                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} warnings={warnings.get(job.id)} />
                             </div>
                           ))}
                         </div>
@@ -1165,7 +1207,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                         onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                         className={`px-3 py-2 rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-cyan-50 shadow-sm transition-all cursor-pointer ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-md`}
                       >
-                        <CompactJobCardContent job={job} timeLabel="All day" />
+                        <CompactJobCardContent job={job} timeLabel="All day" warnings={warnings.get(job.id)} />
                       </div>
                     ))}
                   </div>
@@ -1254,7 +1296,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                               onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                               className={`px-3 py-2 rounded-lg border transition-all cursor-pointer min-w-0 ${STATUS_COLORS[job.status] || "bg-gray-50 text-gray-700 border-gray-200"} ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-sm`}
                             >
-                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} />
+                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} warnings={warnings.get(job.id)} />
                             </div>
                             ) : (
                               <div
@@ -1281,7 +1323,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                                 <div className="text-[11px] opacity-70 mt-1 ml-4 truncate">
                                   {getJobTimeRangeLabel(job)}
                                 </div>
-                                  <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} />
+                                  <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} warnings={warnings.get(job.id)} />
                               </div>
                             )
                           ))}
@@ -1322,7 +1364,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                           onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                           className={`px-3 py-2 rounded-lg border transition-all cursor-pointer ${STATUS_COLORS[job.status] || "bg-gray-50 text-gray-700 border-gray-200"} ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-sm`}
                         >
-                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} />
+                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} warnings={warnings.get(job.id)} />
                         </div>
                       ))}
                     </div>
@@ -1339,7 +1381,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                   if (count === 0) return null;
                   return (
                     <div key={tech.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className={`w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ${getWorkloadColor(count)}`}>
+                      <span className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center bg-slate-500">
                         {getInitials(tech.full_name || "?")}
                       </span>
                       <span>{tech.full_name}: {count} job{count > 1 ? "s" : ""}</span>
@@ -1425,7 +1467,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                               onKeyDown={(e) => { if (e.key === "Enter") navigate(`/jobs/${job.job_id || job.id}`); }}
                               className={`px-1.5 py-1 rounded border transition-all cursor-pointer ${STATUS_COLORS[job.status] || "bg-gray-50 text-gray-700 border-gray-200"} ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""} ${dragJobId === job.id ? "opacity-50" : ""} hover:shadow-sm`}
                             >
-                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} />
+                              <CompactJobCardContent job={job} timeLabel={getJobTimeRangeLabel(job)} warnings={warnings.get(job.id)} />
                             </div>
                           ))}
                         </div>
@@ -1547,7 +1589,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                         dragJobId === job.id ? "opacity-50" : ""
                       } hover:shadow-sm`}
                     >
-                      <CompactJobCardContent job={job} timeLabel={getCompactJobTimeLabel(job)} />
+                      <CompactJobCardContent job={job} timeLabel={getCompactJobTimeLabel(job)} warnings={warnings.get(job.id)} />
                     </div>
                   ))}
                   {dayJobs.length > (viewMode === "month" ? 3 : viewMode === "week" ? dayJobs.length : 6) && (
@@ -1574,7 +1616,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                           title={`${tech.full_name}: ${count} job${count > 1 ? "s" : ""}`}
                         >
                           <span
-                            className={`w-4 h-4 rounded-full text-[8px] font-bold text-white flex items-center justify-center ${getWorkloadColor(count)}`}
+                            className="w-4 h-4 rounded-full text-[8px] font-bold text-white flex items-center justify-center bg-slate-500"
                           >
                             {getInitials(tech.full_name || "?")}
                           </span>
@@ -1718,7 +1760,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                         STATUS_COLORS[job.status] || "bg-gray-50 text-gray-700 border-gray-200"
                       } ${canDrag ? "hover:cursor-grab active:cursor-grabbing" : ""}`}
                     >
-                      <CompactJobCardContent job={job} timeLabel={getCompactJobTimeLabel(job)} />
+                      <CompactJobCardContent job={job} timeLabel={getCompactJobTimeLabel(job)} warnings={warnings.get(job.id)} />
                     </div>
                   ))}
                 </div>
@@ -1735,7 +1777,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
                         className="flex items-center gap-1 text-xs text-muted-foreground"
                       >
                         <span
-                          className={`w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ${getWorkloadColor(count)}`}
+                          className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center bg-slate-500"
                         >
                           {getInitials(tech.full_name || "?")}
                         </span>
