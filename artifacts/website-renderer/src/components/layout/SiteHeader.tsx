@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import type { SitePage } from "@/lib/api";
 import Link from "next/link";
 import { ensureAccessibleTextColor } from "@/lib/theme";
@@ -103,11 +103,12 @@ export default function SiteHeader({ siteName, logoUrl, pages, theme, headerCont
 
   const homeHref = basePath ? (previewToken ? `${basePath}?token=${previewToken}` : basePath) : "/";
   const contactPage = pages.find((p) => p.page_type === "contact" || p.slug?.includes("contact"));
-  const ctaHref = contactPage ? pageHref(contactPage) : (basePath ? `${basePath}?page=contact` : "/contact");
+  const ctaHref = contactPage ? pageHref(contactPage) : (basePath ? `${basePath}?page=contact${previewToken ? `&token=${previewToken}` : ""}` : "/contact");
   const headerLogoText = readHeaderString(headerContent, ["logoText", "logo_text"], siteName);
   const headerPhone = readHeaderString(headerContent, ["phone", "header_phone"], company?.phone || "");
   const headerCtaLabel = readHeaderString(headerContent, ["ctaLabel", "cta_label"], "Call Now");
-  const headerCtaHref = readHeaderString(headerContent, ["ctaHref", "cta_url", "cta_href"], ctaHref);
+  const configuredHeaderCtaHref = readHeaderString(headerContent, ["ctaHref", "cta_url", "cta_href"], ctaHref);
+  const headerCtaHref = configuredHeaderCtaHref === "#contact" ? ctaHref : configuredHeaderCtaHref;
   const hasHeaderCta = Boolean(headerCtaLabel && headerCtaHref);
   const topBarScheduleText = readHeaderString(headerContent, ["scheduleText", "schedule_text"], "");
   const topBarLocationText = readHeaderString(headerContent, ["locationText", "location_text"], "");
