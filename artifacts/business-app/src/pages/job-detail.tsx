@@ -819,6 +819,19 @@ export default function JobDetail() {
     }] : []),
   ];
 
+  const scheduledVisits = (
+    <JobVisits
+      job={{
+        id: job.id, status: job.status, scheduled_date: String(job.scheduled_date),
+        scheduled_time: job.scheduled_time, estimated_duration: job.estimated_duration,
+        scheduled_end_date: typeof job.scheduled_end_date === "string" ? job.scheduled_end_date : null,
+        assigned_technician_id: job.assigned_technician_id,
+        all_day: job.estimated_duration == null,
+      }}
+      canManage={isOfficeOrAdmin}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-4 md:gap-6 animate-in fade-in pb-40 md:pb-20 max-w-full min-w-0">
       {(showCompleteAction || showJobInvoiceAction) && createPortal(
@@ -1167,18 +1180,7 @@ export default function JobDetail() {
         />
       )}
 
-      <div className="order-last md:order-none">
-        <JobVisits
-          job={{
-            id: job.id, status: job.status, scheduled_date: String(job.scheduled_date),
-            scheduled_time: job.scheduled_time, estimated_duration: job.estimated_duration,
-            scheduled_end_date: typeof job.scheduled_end_date === "string" ? job.scheduled_end_date : null,
-            assigned_technician_id: job.assigned_technician_id,
-            all_day: job.estimated_duration == null,
-          }}
-          canManage={isOfficeOrAdmin}
-        />
-      </div>
+      {editing && <div className="order-last md:order-none">{scheduledVisits}</div>}
 
       {editing ? (
         <EditJobForm
@@ -1286,6 +1288,8 @@ export default function JobDetail() {
                 />
               )}
             </Card>
+
+            {scheduledVisits}
 
             {hasFollowUpScheduled && followUpJobId ? (
               <div role="note" className="rounded-lg border border-teal-200 bg-teal-50 p-4 space-y-2">
