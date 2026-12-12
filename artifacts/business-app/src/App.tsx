@@ -144,6 +144,7 @@ const PlatformAnalytics = lazyRetry(() => import("@/pages/platform-analytics"));
 const PlatformMarketingAnalytics = lazyRetry(() => import("@/pages/platform-marketing-analytics"));
 const PlatformWebsiteAnalytics = lazyRetry(() => import("@/pages/platform-website-analytics"));
 const PlatformTenants = lazyRetry(() => import("@/pages/platform-tenants"));
+const PlatformCompaniesHouse = lazyRetry(() => import("@/pages/platform-companies-house"));
 const PlatformTenantDetail = lazyRetry(() => import("@/pages/platform-tenant-detail"));
 const PlatformAnnouncements = lazyRetry(() => import("@/pages/platform-announcements"));
 const PlatformAuditLog = lazyRetry(() => import("@/pages/platform-audit-log"));
@@ -623,6 +624,7 @@ const PlatformMarketingAnalyticsRoute = protect(PlatformMarketingAnalytics, ["su
 const PlatformWebsiteAnalyticsRoute = protect(PlatformWebsiteAnalytics, ["super_admin"]);
 const PlatformTenantDetailRoute = protect(PlatformTenantDetail, ["super_admin"]);
 const PlatformTenantsRoute = protect(PlatformTenants, ["super_admin"]);
+const PlatformCompaniesHouseRoute = protect(PlatformCompaniesHouse, ["super_admin"]);
 const PlatformAddonsRoute = protect(PlatformAddons, ["super_admin"]);
 const PlatformPartnerProductsRoute = protect(PlatformPartnerProducts, ["super_admin"]);
 const PlatformPlansRoute = protect(PlatformPlans, ["super_admin"]);
@@ -897,6 +899,7 @@ function AppRouter() {
         <Route path="/platform" component={PlatformDashboardRoute} />
         <Route path="/platform/tenants/:id" component={PlatformTenantDetailRoute} />
         <Route path="/platform/tenants" component={PlatformTenantsRoute} />
+        <Route path="/platform/companies-house" component={PlatformCompaniesHouseRoute} />
         <Route path="/platform/addons" component={PlatformAddonsRoute} />
         <Route path="/platform/partner-products" component={PlatformPartnerProductsRoute} />
         <Route path="/platform/plans" component={PlatformPlansRoute} />

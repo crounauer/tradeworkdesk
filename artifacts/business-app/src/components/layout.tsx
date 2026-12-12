@@ -181,6 +181,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { href: "/platform", label: "Overview", icon: Globe },
     ...(hasFeature("social_media") ? [{ href: "/admin/social", label: "Social Media", icon: Share2 }] : []),
     { href: "/platform/tenants", label: "Companies", icon: Building2 },
+    { href: "/platform/companies-house", label: "Companies House", icon: Database },
     { href: "/platform/community", label: "Community", icon: MessageSquarePlus },
     { href: "/platform/addons", label: "Add-ons", icon: Zap },
     { href: "/platform/partner-products", label: "Partner Products", icon: Handshake },
