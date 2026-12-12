@@ -204,7 +204,9 @@ router.delete("/appliances/:id", requireAuth, requireTenant, requireRole("admin"
 
   let q = supabaseAdmin.from("appliances").update({ is_active: false }).eq("id", params.data.id);
   if (req.tenantId) q = q.eq("tenant_id", req.tenantId);
-  await q;
+  const { data, error } = await q.select("id").maybeSingle();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  if (!data) { res.status(404).json({ error: "Appliance not found" }); return; }
   res.sendStatus(204);
 });
 

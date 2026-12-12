@@ -103,6 +103,8 @@ export default function ApplianceDetail() {
     try {
       await deleteAppliance.mutateAsync({ id: appliance.id });
       qc.invalidateQueries({ queryKey: ["/api/appliances"] });
+      qc.invalidateQueries({ queryKey: [`/api/appliances/${appliance.id}`] });
+      qc.invalidateQueries({ predicate: (query) => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith("/api/jobs/") });
       if (appliance.property_id) {
         qc.invalidateQueries({ queryKey: [`/api/properties/${appliance.property_id}`] });
       }

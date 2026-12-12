@@ -200,6 +200,7 @@ interface JobService {
 
 interface JobApplianceAssignment {
   id: string;
+  is_active?: boolean;
   manufacturer?: string | null;
   model?: string | null;
   serial_number?: string | null;
@@ -618,10 +619,11 @@ export default function JobDetail() {
 
   const customerId = typeof jobRecord.customer_id === "string" ? jobRecord.customer_id : "";
   const propertyId = typeof jobRecord.property_id === "string" ? jobRecord.property_id : "";
-  const { data: jobAppliances = [] } = useQuery<JobApplianceAssignment[]>({
+  const { data: jobAppliances = [], isSuccess: jobAppliancesLoaded } = useQuery<JobApplianceAssignment[]>({
     queryKey: [`/api/jobs/${job?.id ?? id}/appliances`],
     enabled: !!job?.id && !!propertyId,
     queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/jobs/${job!.id}/appliances`) as Promise<JobApplianceAssignment[]>,
+    select: (appliances) => appliances.filter((appliance) => appliance.is_active !== false),
   });
   const { data: propertyAppliances = [] } = useListAppliances(
     { property_id: propertyId || undefined },
@@ -745,11 +747,13 @@ export default function JobDetail() {
 
   if (!job) return <div>Job not found{!isOnline ? " — this job hasn't been cached for offline viewing." : ""}</div>;
 
-  const appliancesForDisplay = propertyAppliances.length > 0
-    ? (jobAppliances.length > 0 ? jobAppliances.filter((appliance) => appliance.assigned) : propertyAppliances)
-    : job.appliance
-      ? [job.appliance]
-      : [];
+  const appliancesForDisplay = jobAppliancesLoaded
+    ? jobAppliances.filter((appliance) => appliance.assigned)
+    : propertyAppliances.length > 0
+      ? propertyAppliances
+      : job.appliance && job.appliance.is_active !== false
+        ? [job.appliance]
+        : [];
 
   const onAddAppliance = async (data: ApplianceCreateData) => {
     if (!propertyId) {
@@ -1759,7 +1763,7 @@ export default function JobDetail() {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-bold flex items-center gap-2"><Flame className="w-5 h-5 text-orange-500" /> Appliance</h3>
                   <div className="flex items-center gap-2">
-                    {job.appliance && (
+                    {job.appliance && job.appliance.is_active !== false && (
                       <Link href={`/appliances/${job.appliance.id}?edit=1`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">
                         <Edit className="w-3 h-3" /> Edit
                       </Link>

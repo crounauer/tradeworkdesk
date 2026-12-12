@@ -71,3 +71,42 @@ test("moves only between the same customer's properties and rejects stale moves"
   assert.equal((await move()).status, 409);
   assert.equal(writes, 1);
 });
+
+test("appliance deletion reports database failures and missing appliances", async (t) => {
+  const tenant = "11111111-1111-4111-8111-111111111111";
+  const appliance = "22222222-2222-4222-8222-222222222222";
+  let outcome: "success" | "missing" | "failure" = "success";
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.equal(url.pathname, "/rest/v1/appliances");
+    assert.equal(url.searchParams.get("tenant_id"), `eq.${tenant}`);
+    assert.equal(url.searchParams.get("id"), `eq.${appliance}`);
+    assert.equal(init?.method, "PATCH");
+    assert.deepEqual(JSON.parse(String(init.body)), { is_active: false });
+    if (outcome === "failure") return Response.json({ message: "Database update failed" }, { status: 500 });
+    return Response.json(outcome === "missing" ? null : { id: appliance });
+  });
+  const route = router.stack.find((layer) => layer.route?.path === "/appliances/:id" && layer.route.stack.some((handler) => handler.method === "delete"))?.route;
+  assert.ok(route);
+  const app = express();
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: tenant });
+    next();
+  });
+  app.delete("/appliances/:id", ...route.stack.slice(3).map((layer) => layer.handle));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const remove = () => fetch(`http://127.0.0.1:${address.port}/appliances/${appliance}`, { method: "DELETE" });
+  assert.equal((await remove()).status, 204);
+  outcome = "missing";
+  assert.equal((await remove()).status, 404);
+  outcome = "failure";
+  const failure = await remove();
+  assert.equal(failure.status, 500);
+  assert.deepEqual(await failure.json(), { error: "Database update failed" });
+});
