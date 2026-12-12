@@ -22,6 +22,7 @@ const APPLIANCE_BOILER_TYPE_OPTIONS = [
   { value: "water_heater", label: "Water Heater" },
   { value: "stove", label: "Stove" },
   { value: "fire", label: "Fire" },
+  { value: "aga", label: "AGA" },
   { value: "other", label: "Other" },
 ];
 

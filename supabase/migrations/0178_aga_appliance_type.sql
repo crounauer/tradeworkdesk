@@ -1,0 +1,1 @@
+ALTER TYPE boiler_type ADD VALUE IF NOT EXISTS 'aga';

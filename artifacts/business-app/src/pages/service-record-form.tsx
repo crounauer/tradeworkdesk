@@ -1,5 +1,6 @@
 import { useForm } from "react-hook-form";
 import { useEffect, useMemo , useRef, useState } from "react";
+import { format } from "date-fns";
 import { useCreateServiceRecord, useUpdateServiceRecord, useGetJob, useListAppliances, customFetch, getListAppliancesQueryKey, type Appliance, type CreateServiceRecordBody, type ServiceRecord } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation, useSearch } from "wouter";
@@ -152,7 +153,9 @@ export default function ServiceRecordForm() {
   const createMutation = useCreateServiceRecord();
   const updateMutation = useUpdateServiceRecord();
 
-  const { register, handleSubmit, reset, watch, setValue, getValues } = useForm<ServiceRecordFormData>();
+  const { register, handleSubmit, reset, watch, setValue, getValues } = useForm<ServiceRecordFormData>({
+    defaultValues: { service_date: format(new Date(), "yyyy-MM-dd") },
+  });
   const populatedAt = useRef(0);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -803,7 +806,7 @@ export default function ServiceRecordForm() {
                   type="button"
                   variant="outline"
                   className="shrink-0"
-                  onClick={() => setValue("service_date", new Date().toISOString().slice(0, 10))}
+                  onClick={() => setValue("service_date", format(new Date(), "yyyy-MM-dd"))}
                 >
                   Today
                 </Button>

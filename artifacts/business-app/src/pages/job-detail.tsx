@@ -147,12 +147,14 @@ type ApplianceCreateData = {
   system_type: string;
   location: string;
   installation_date: string;
-  next_service_due: string;
-  warranty_expiry: string;
+  burner_make: string;
+  burner_model: string;
   nozzle_size: string;
   pump_pressure: string;
   notes: string;
 };
+
+type ApplianceCategory = "" | "aga" | "oil_boiler" | "gas_boiler" | "gas_fire" | "other";
 
 function getJobTypeDisplay(job: JobLike): { label: string; isEstimate: boolean } {
   const label = String(job.job_type_name ?? job.job_type ?? "").replace(/_/g, " ").trim() || "Job";
@@ -260,19 +262,20 @@ export default function JobDetail() {
   const [showExtraForms, setShowExtraForms] = useState(false);
   const [downloadingCp12, setDownloadingCp12] = useState(false);
   const [showAddAppliance, setShowAddAppliance] = useState(false);
+  const [applianceCategory, setApplianceCategory] = useState<ApplianceCategory>("");
   const createAppliance = useCreateAppliance();
   const { register: registerAppliance, handleSubmit: handleSubmitAppliance, reset: resetAppliance, watch: watchAppliance, setValue: setApplianceValue } = useForm<ApplianceCreateData>({
     defaultValues: {
       manufacturer: "",
       model: "",
       serial_number: "",
-      boiler_type: "regular",
-      fuel_type: "gas",
+      boiler_type: "",
+      fuel_type: "",
       system_type: "",
       location: "",
       installation_date: "",
-      next_service_due: "",
-      warranty_expiry: "",
+      burner_make: "",
+      burner_model: "",
       nozzle_size: "",
       pump_pressure: "",
       notes: "",
@@ -285,6 +288,8 @@ export default function JobDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
+  const isOilBoiler = applianceCategory === "oil_boiler" ||
+    (applianceCategory === "other" && applianceFuelTypeValue === "oil" && [...BOILER_SPECIFIC_TYPES, "boiler"].includes(applianceBoilerTypeValue));
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue) && applianceNozzleValue !== "Custom...") {
@@ -763,10 +768,10 @@ export default function JobDetail() {
           system_type: data.system_type || undefined,
           location: data.location.trim() || undefined,
           installation_date: data.installation_date || undefined,
-          next_service_due: data.next_service_due || undefined,
-          warranty_expiry: data.warranty_expiry || undefined,
-          nozzle_size: data.nozzle_size || undefined,
-          pump_pressure: data.pump_pressure.trim() || undefined,
+          burner_make: isOilBoiler ? data.burner_make.trim() || undefined : undefined,
+          burner_model: isOilBoiler ? data.burner_model.trim() || undefined : undefined,
+          nozzle_size: isOilBoiler ? data.nozzle_size || undefined : undefined,
+          pump_pressure: isOilBoiler ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
         },
       });
@@ -777,10 +782,13 @@ export default function JobDetail() {
       });
 
       qc.invalidateQueries({ queryKey: [`/api/jobs/${job.id}`] });
+      qc.invalidateQueries({ queryKey: [`/api/jobs/${job.id}/appliances`] });
       qc.invalidateQueries({ queryKey: [`/api/properties/${propertyId}`] });
       qc.invalidateQueries({ queryKey: ["/api/appliances"] });
       setShowAddAppliance(false);
       resetAppliance();
+      setApplianceCategory("");
+      setCustomApplianceNozzle("");
       toast({ title: "Appliance added", description: "The appliance has been created and linked to this job." });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Failed to add appliance";
@@ -1755,8 +1763,8 @@ export default function JobDetail() {
                         <Edit className="w-3 h-3" /> Edit
                       </Link>
                     )}
-                    <Button size="sm" variant="secondary" onClick={() => setShowAddAppliance((v) => !v)}>
-                      {showAddAppliance ? <><X className="w-4 h-4 mr-2" /> Cancel</> : <><Plus className="w-4 h-4 mr-2" /> Add Appliance</>}
+                    <Button size="sm" variant="secondary" onClick={() => setShowAddAppliance(true)}>
+                      <Plus className="w-4 h-4 mr-2" /> Add Appliance
                     </Button>
                   </div>
                 </div>
@@ -1797,8 +1805,44 @@ export default function JobDetail() {
                   </div>
                 )}
 
-                {showAddAppliance && (
-                  <form onSubmit={handleSubmitAppliance(onAddAppliance)} className="space-y-4 mb-4">
+                <Dialog open={showAddAppliance} onOpenChange={(open) => {
+                  setShowAddAppliance(open);
+                  if (!open) {
+                    resetAppliance();
+                    setApplianceCategory("");
+                    setCustomApplianceNozzle("");
+                  }
+                }}>
+                  <DialogContent className="block h-[100dvh] w-screen max-w-none overflow-y-auto rounded-none p-6 sm:max-w-none sm:rounded-none">
+                    <div className="mx-auto max-w-4xl space-y-6">
+                      <DialogHeader>
+                        <DialogTitle>Add Appliance</DialogTitle>
+                        <DialogDescription>Choose an appliance and enter its details.</DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleSubmitAppliance(onAddAppliance)} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="appliance-category">Which appliance are you adding?</Label>
+                      <select
+                        id="appliance-category"
+                        required
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+                        value={applianceCategory}
+                        onChange={(event) => {
+                          const category = event.target.value as ApplianceCategory;
+                          setApplianceCategory(category);
+                          setApplianceValue("boiler_type", category === "aga" ? "aga" : category === "gas_fire" ? "fire" : category === "oil_boiler" || category === "gas_boiler" ? "boiler" : "");
+                          setApplianceValue("fuel_type", category === "oil_boiler" ? "oil" : category === "gas_boiler" || category === "gas_fire" ? "gas" : "");
+                        }}
+                      >
+                        <option value="">Select an appliance...</option>
+                        <option value="aga">AGA</option>
+                        <option value="oil_boiler">Oil boiler</option>
+                        <option value="gas_boiler">Gas boiler</option>
+                        <option value="gas_fire">Gas fire</option>
+                        <option value="other">Other appliance</option>
+                      </select>
+                    </div>
+                    {applianceCategory && <>
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label>Manufacturer</Label>
@@ -1812,24 +1856,24 @@ export default function JobDetail() {
                         <Label>Serial Number</Label>
                         <Input placeholder="Optional" {...registerAppliance("serial_number")} />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label>Appliance Type</Label>
-                        <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("boiler_type")}>
+                      {(applianceCategory === "oil_boiler" || applianceCategory === "gas_boiler" || applianceCategory === "other") && <div className="space-y-1.5">
+                        <Label>{applianceCategory === "other" ? "Appliance Type" : "Boiler Type"}</Label>
+                        <select required={applianceCategory !== "other"} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("boiler_type")}>
                           <option value="">Select...</option>
-                          {visibleBoilerTypeOptions.map((opt) => (
+                          {(applianceCategory === "other" ? visibleBoilerTypeOptions : APPLIANCE_BOILER_TYPE_OPTIONS.filter((opt) => [...BOILER_SPECIFIC_TYPES, "boiler"].includes(opt.value))).map((opt) => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
                           ))}
                         </select>
-                      </div>
-                      <div className="space-y-1.5">
+                      </div>}
+                      {(applianceCategory === "aga" || applianceCategory === "other") && <div className="space-y-1.5">
                         <Label>Fuel Type</Label>
-                        <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("fuel_type")}>
+                        <select required={applianceCategory === "aga"} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("fuel_type")}>
                           <option value="">Select...</option>
                           {APPLIANCE_FUEL_TYPE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
                           ))}
                         </select>
-                      </div>
+                      </div>}
                       <div className="space-y-1.5">
                         <Label>System Type</Label>
                         <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("system_type")}>
@@ -1847,16 +1891,16 @@ export default function JobDetail() {
                         <Label>Installation Date</Label>
                         <Input type="date" {...registerAppliance("installation_date")} />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label>Next Service Due</Label>
-                        <Input type="date" {...registerAppliance("next_service_due")} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Warranty Expiry</Label>
-                        <Input type="date" {...registerAppliance("warranty_expiry")} />
-                      </div>
                     </div>
-                    <div className="grid sm:grid-cols-2 gap-3">
+                    {isOilBoiler && <div className="grid sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label>Burner Make</Label>
+                        <Input {...registerAppliance("burner_make")} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Burner Model</Label>
+                        <Input {...registerAppliance("burner_model")} />
+                      </div>
                       <div className="space-y-1.5">
                         <Label>Nozzle Size</Label>
                         <select
@@ -1895,7 +1939,7 @@ export default function JobDetail() {
                         <Label>Pump Pressure</Label>
                         <Input placeholder="e.g. 10 bar" {...registerAppliance("pump_pressure")} />
                       </div>
-                    </div>
+                    </div>}
                     <div className="space-y-1.5">
                       <Label>Notes</Label>
                       <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[60px]" {...registerAppliance("notes")} />
@@ -1904,12 +1948,15 @@ export default function JobDetail() {
                       <Button type="submit" disabled={createAppliance.isPending}>
                         <Check className="w-4 h-4 mr-2" /> {createAppliance.isPending ? "Adding..." : "Add Appliance"}
                       </Button>
-                      <Button type="button" variant="outline" onClick={() => { setShowAddAppliance(false); resetAppliance(); }}>
+                      <Button type="button" variant="outline" onClick={() => { setShowAddAppliance(false); resetAppliance(); setApplianceCategory(""); setCustomApplianceNozzle(""); }}>
                         Cancel
                       </Button>
                     </div>
-                  </form>
-                )}
+                    </>}
+                      </form>
+                    </div>
+                  </DialogContent>
+                </Dialog>
 
                 {appliancesForDisplay.length > 0 ? (
                   <div className="grid gap-3 sm:grid-cols-2">
