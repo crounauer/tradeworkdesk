@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Home, MapPin, Briefcase, X, Edit, Check, Trash2, Flame, Plus, Mail, MessageSquare } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { hasOilBurnerDetails } from "@/lib/appliance";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -67,8 +68,8 @@ type ApplianceCreateData = {
   system_type: string;
   location: string;
   installation_date: string;
-  next_service_due: string;
-  warranty_expiry: string;
+  burner_make: string;
+  burner_model: string;
   nozzle_size: string;
   pump_pressure: string;
   notes: string;
@@ -155,8 +156,8 @@ export default function PropertyDetail() {
       system_type: "",
       location: "",
       installation_date: "",
-      next_service_due: "",
-      warranty_expiry: "",
+      burner_make: "",
+      burner_model: "",
       nozzle_size: "",
       pump_pressure: "",
       notes: "",
@@ -169,6 +170,7 @@ export default function PropertyDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
+  const showOilBurnerDetails = hasOilBurnerDetails(applianceFuelTypeValue, applianceBoilerTypeValue);
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue)) {
@@ -225,8 +227,8 @@ export default function PropertyDetail() {
           system_type: data.system_type || undefined,
           location: data.location.trim() || undefined,
           installation_date: data.installation_date || undefined,
-          next_service_due: data.next_service_due || undefined,
-          warranty_expiry: data.warranty_expiry || undefined,
+          burner_make: showOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
+          burner_model: showOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
           nozzle_size: data.nozzle_size || undefined,
           pump_pressure: data.pump_pressure.trim() || undefined,
           notes: data.notes.trim() || undefined,
@@ -476,16 +478,18 @@ export default function PropertyDetail() {
                         <Label>Installation Date</Label>
                         <Input type="date" {...registerAppliance("installation_date")} />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label>Next Service Due</Label>
-                        <Input type="date" {...registerAppliance("next_service_due")} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Warranty Expiry</Label>
-                        <Input type="date" {...registerAppliance("warranty_expiry")} />
-                      </div>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-3">
+                      {showOilBurnerDetails && <>
+                        <div className="space-y-1.5">
+                          <Label>Burner Make</Label>
+                          <Input {...registerAppliance("burner_make")} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Burner Model</Label>
+                          <Input {...registerAppliance("burner_model")} />
+                        </div>
+                      </>}
                       <div className="space-y-1.5">
                         <Label>Nozzle Size</Label>
                         <select

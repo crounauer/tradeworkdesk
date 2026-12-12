@@ -18,6 +18,7 @@ import {
 import { useOffline } from "@/contexts/offline-context";
 import { cacheJob, getCachedJob } from "@/lib/offline-db";
 import { formatDateTime, formatDate } from "@/lib/utils";
+import { hasOilBurnerDetails } from "@/lib/appliance";
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from "react";
 import { createPortal } from "react-dom";
 const PropertyMapPreview = lazy(() => import("@/components/property-map-preview"));
@@ -288,9 +289,8 @@ export default function JobDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
-  const hasOilBurnerDetails = applianceCategory === "oil_boiler" ||
-    (applianceCategory === "aga" && applianceFuelTypeValue === "oil") ||
-    (applianceCategory === "other" && applianceFuelTypeValue === "oil" && [...BOILER_SPECIFIC_TYPES, "boiler"].includes(applianceBoilerTypeValue));
+  const showOilBurnerDetails = applianceCategory === "oil_boiler" ||
+    ((applianceCategory === "aga" || applianceCategory === "other") && hasOilBurnerDetails(applianceFuelTypeValue, applianceBoilerTypeValue));
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue) && applianceNozzleValue !== "Custom...") {
@@ -769,10 +769,10 @@ export default function JobDetail() {
           system_type: data.system_type || undefined,
           location: data.location.trim() || undefined,
           installation_date: data.installation_date || undefined,
-          burner_make: hasOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
-          burner_model: hasOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
-          nozzle_size: hasOilBurnerDetails ? data.nozzle_size || undefined : undefined,
-          pump_pressure: hasOilBurnerDetails ? data.pump_pressure.trim() || undefined : undefined,
+          burner_make: showOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
+          burner_model: showOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
+          nozzle_size: showOilBurnerDetails ? data.nozzle_size || undefined : undefined,
+          pump_pressure: showOilBurnerDetails ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
         },
       });
@@ -1894,7 +1894,7 @@ export default function JobDetail() {
                         <Input type="date" {...registerAppliance("installation_date")} />
                       </div>
                     </div>
-                    {hasOilBurnerDetails && <div className="grid sm:grid-cols-2 gap-3">
+                    {showOilBurnerDetails && <div className="grid sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label>Burner Make</Label>
                         <Input {...registerAppliance("burner_make")} />

@@ -120,7 +120,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "How do I add an appliance (boiler) to a property?",
-        a: "Open the property, scroll down to the Appliances section, and click Add Appliance. You can set the make, model, serial number, and the Next Service Due date — this drives the overdue service reminders on the dashboard.",
+        a: "Open the property, scroll down to the Appliances section, and click Add Appliance. You can set the make, model and serial number. To set the Next Service Due date, open the appliance and edit it; this date drives overdue service reminders on the dashboard.",
       },
       {
         q: "Can I see a customer's full history?",
