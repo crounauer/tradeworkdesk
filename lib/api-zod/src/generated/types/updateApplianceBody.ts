@@ -31,6 +31,7 @@ export interface UpdateApplianceBody {
   burner_make?: string | null;
   /** @nullable */
   burner_model?: string | null;
+  burner_stage?: "single" | "two" | "fully_modulating" | null;
   /** @nullable */
   nozzle_size?: string | null;
   /** @nullable */

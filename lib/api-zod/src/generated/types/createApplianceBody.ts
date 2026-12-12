@@ -19,6 +19,7 @@ export interface CreateApplianceBody {
   warranty_expiry?: Date;
   burner_make?: string;
   burner_model?: string;
+  burner_stage?: "single" | "two" | "fully_modulating";
   nozzle_size?: string;
   pump_pressure?: string;
   controls?: string;

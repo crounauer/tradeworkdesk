@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Home, MapPin, Briefcase, X, Edit, Check, Trash2, Flame, Plus, Mail, MessageSquare } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { BURNER_STAGE_OPTIONS, hasOilBoilerBurnerStage, type BurnerStage } from "@/lib/appliance";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -70,6 +71,7 @@ type ApplianceCreateData = {
   installation_date: string;
   burner_make: string;
   burner_model: string;
+  burner_stage: BurnerStage | "";
   nozzle_size: string;
   pump_pressure: string;
   notes: string;
@@ -159,6 +161,7 @@ export default function PropertyDetail() {
       installation_date: "",
       burner_make: "",
       burner_model: "",
+      burner_stage: "",
       nozzle_size: "",
       pump_pressure: "",
       notes: "",
@@ -172,6 +175,7 @@ export default function PropertyDetail() {
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
   const showBurnerDetails = ["gas", "oil", "lpg"].includes(applianceFuelTypeValue);
+  const showBurnerStage = hasOilBoilerBurnerStage(applianceFuelTypeValue, applianceBoilerTypeValue);
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue)) {
@@ -230,6 +234,7 @@ export default function PropertyDetail() {
           installation_date: data.installation_date || undefined,
           burner_make: showBurnerDetails ? data.burner_make.trim() || undefined : undefined,
           burner_model: showBurnerDetails ? data.burner_model.trim() || undefined : undefined,
+          burner_stage: showBurnerStage ? data.burner_stage || undefined : undefined,
           nozzle_size: applianceFuelTypeValue === "oil" ? data.nozzle_size || undefined : undefined,
           pump_pressure: applianceFuelTypeValue === "oil" ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
@@ -499,6 +504,13 @@ export default function PropertyDetail() {
                           <Label>Burner Model</Label>
                           <Input {...registerAppliance("burner_model")} />
                         </div>
+                        {showBurnerStage && <div className="space-y-1.5">
+                          <Label htmlFor="property-burner-stage">Burner Stage</Label>
+                          <select id="property-burner-stage" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("burner_stage")}>
+                            <option value="">Select...</option>
+                            {BURNER_STAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                          </select>
+                        </div>}
                       {applianceFuelTypeValue === "oil" && <>
                       <div className="space-y-1.5">
                         <Label>Nozzle Size</Label>
@@ -578,6 +590,7 @@ export default function PropertyDetail() {
                           {(appliance.fuel_type === "oil" || appliance.burner_make || appliance.burner_model) && (
                             <p className="text-muted-foreground">Burner: <span className="text-foreground">{[appliance.burner_make, appliance.burner_model].filter(Boolean).join(" ") || "Not recorded"}</span></p>
                           )}
+                          {appliance.burner_stage && <p className="text-muted-foreground">Burner Stage: <span className="text-foreground">{BURNER_STAGE_OPTIONS.find((option) => option.value === appliance.burner_stage)?.label}</span></p>}
                           {appliance.serial_number && (
                             <p className="text-muted-foreground">Serial: <span className="text-foreground font-mono">{appliance.serial_number}</span></p>
                           )}

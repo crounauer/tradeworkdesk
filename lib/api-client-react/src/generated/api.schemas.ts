@@ -196,6 +196,7 @@ export interface Appliance {
   burner_make?: string | null;
   /** @nullable */
   burner_model?: string | null;
+  burner_stage?: "single" | "two" | "fully_modulating" | null;
   /** @nullable */
   nozzle_size?: string | null;
   /** @nullable */
@@ -411,6 +412,7 @@ export interface CreateApplianceBody {
   warranty_expiry?: string;
   burner_make?: string;
   burner_model?: string;
+  burner_stage?: "single" | "two" | "fully_modulating";
   nozzle_size?: string;
   pump_pressure?: string;
   controls?: string;
@@ -446,6 +448,7 @@ export interface UpdateApplianceBody {
   burner_make?: string | null;
   /** @nullable */
   burner_model?: string | null;
+  burner_stage?: "single" | "two" | "fully_modulating" | null;
   /** @nullable */
   nozzle_size?: string | null;
   /** @nullable */

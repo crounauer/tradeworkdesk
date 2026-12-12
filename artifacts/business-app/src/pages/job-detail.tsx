@@ -18,7 +18,7 @@ import {
 import { useOffline } from "@/contexts/offline-context";
 import { cacheJob, getCachedJob } from "@/lib/offline-db";
 import { formatDateTime, formatDate } from "@/lib/utils";
-import { hasOilBurnerDetails } from "@/lib/appliance";
+import { BURNER_STAGE_OPTIONS, hasOilBoilerBurnerStage, hasOilBurnerDetails, type BurnerStage } from "@/lib/appliance";
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from "react";
 import { createPortal } from "react-dom";
 const PropertyMapPreview = lazy(() => import("@/components/property-map-preview"));
@@ -150,6 +150,7 @@ type ApplianceCreateData = {
   installation_date: string;
   burner_make: string;
   burner_model: string;
+  burner_stage: BurnerStage | "";
   nozzle_size: string;
   pump_pressure: string;
   notes: string;
@@ -278,6 +279,7 @@ export default function JobDetail() {
       installation_date: "",
       burner_make: "",
       burner_model: "",
+      burner_stage: "",
       nozzle_size: "",
       pump_pressure: "",
       notes: "",
@@ -292,6 +294,7 @@ export default function JobDetail() {
   );
   const showOilBurnerDetails = applianceCategory === "oil_boiler" ||
     ((applianceCategory === "aga" || applianceCategory === "other") && hasOilBurnerDetails(applianceFuelTypeValue, applianceBoilerTypeValue));
+  const showBurnerStage = hasOilBoilerBurnerStage(applianceFuelTypeValue, applianceBoilerTypeValue);
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue) && applianceNozzleValue !== "Custom...") {
@@ -775,6 +778,7 @@ export default function JobDetail() {
           installation_date: data.installation_date || undefined,
           burner_make: showOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
           burner_model: showOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
+          burner_stage: showBurnerStage ? data.burner_stage || undefined : undefined,
           nozzle_size: showOilBurnerDetails ? data.nozzle_size || undefined : undefined,
           pump_pressure: showOilBurnerDetails ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
@@ -1907,6 +1911,13 @@ export default function JobDetail() {
                         <Label>Burner Model</Label>
                         <Input {...registerAppliance("burner_model")} />
                       </div>
+                      {showBurnerStage && <div className="space-y-1.5">
+                        <Label htmlFor="job-burner-stage">Burner Stage</Label>
+                        <select id="job-burner-stage" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("burner_stage")}>
+                          <option value="">Select...</option>
+                          {BURNER_STAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </select>
+                      </div>}
                       <div className="space-y-1.5">
                         <Label>Nozzle Size</Label>
                         <select

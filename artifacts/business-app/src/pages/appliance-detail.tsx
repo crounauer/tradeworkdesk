@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Flame, Briefcase, Edit, X, Check, Trash2, Camera, ImagePlus } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { BURNER_STAGE_OPTIONS, hasOilBoilerBurnerStage, type BurnerStage } from "@/lib/appliance";
 import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -77,6 +78,7 @@ type ApplianceEditData = {
   next_service_due?: string;
   burner_make?: string;
   burner_model?: string;
+  burner_stage?: BurnerStage | "";
   nozzle_size?: string;
   pump_pressure?: string;
   notes?: string;
@@ -170,6 +172,7 @@ export default function ApplianceDetail() {
               <div><span className="text-muted-foreground">Fuel:</span> <span className="font-medium capitalize">{appliance.fuel_type || "N/A"}</span></div>
               {appliance.system_type && <div><span className="text-muted-foreground">System:</span> <span className="font-medium capitalize">{appliance.system_type.replace('_', ' ')}</span></div>}
               {appliance.burner_make && <div><span className="text-muted-foreground">Burner:</span> <span className="font-medium">{appliance.burner_make} {appliance.burner_model}</span></div>}
+              {appliance.burner_stage && <div><span className="text-muted-foreground">Burner Stage:</span> <span className="font-medium">{BURNER_STAGE_OPTIONS.find((option) => option.value === appliance.burner_stage)?.label}</span></div>}
               {appliance.nozzle_size && <div><span className="text-muted-foreground">Nozzle:</span> <span className="font-medium">{appliance.nozzle_size}</span></div>}
               {appliance.pump_pressure && <div><span className="text-muted-foreground">Pump Pressure:</span> <span className="font-medium">{appliance.pump_pressure}</span></div>}
               {appliance.installation_date && <div><span className="text-muted-foreground">Installed:</span> <span className="font-medium">{formatDate(appliance.installation_date)}</span></div>}
@@ -320,7 +323,7 @@ function AppliancePhotos({ applianceId }: { applianceId: string }) {
   );
 }
 
-function EditApplianceForm({ appliance, onClose }: { appliance: { id: string; manufacturer?: string | null; model?: string | null; serial_number?: string | null; boiler_type?: string | null; fuel_type?: string | null; system_type?: string | null; location?: string | null; installation_date?: string | null; warranty_expiry?: string | null; next_service_due?: string | null; burner_make?: string | null; burner_model?: string | null; nozzle_size?: string | null; pump_pressure?: string | null; notes?: string | null }; onClose: () => void }) {
+function EditApplianceForm({ appliance, onClose }: { appliance: { id: string; manufacturer?: string | null; model?: string | null; serial_number?: string | null; boiler_type?: string | null; fuel_type?: string | null; system_type?: string | null; location?: string | null; installation_date?: string | null; warranty_expiry?: string | null; next_service_due?: string | null; burner_make?: string | null; burner_model?: string | null; burner_stage?: BurnerStage | null; nozzle_size?: string | null; pump_pressure?: string | null; notes?: string | null }; onClose: () => void }) {
   const qc = useQueryClient();
   const update = useUpdateAppliance();
   const { toast } = useToast();
@@ -361,6 +364,7 @@ function EditApplianceForm({ appliance, onClose }: { appliance: { id: string; ma
       next_service_due: appliance.next_service_due ? String(appliance.next_service_due).slice(0, 10) : "",
       burner_make: appliance.burner_make || "",
       burner_model: appliance.burner_model || "",
+      burner_stage: appliance.burner_stage || "",
       nozzle_size: appliance.nozzle_size || "",
       pump_pressure: appliance.pump_pressure || "",
       notes: appliance.notes || "",
@@ -384,6 +388,7 @@ function EditApplianceForm({ appliance, onClose }: { appliance: { id: string; ma
           next_service_due: data.next_service_due || undefined,
           burner_make: data.burner_make || undefined,
           burner_model: data.burner_model || undefined,
+          burner_stage: hasOilBoilerBurnerStage(data.fuel_type || "", data.boiler_type || "") ? data.burner_stage || null : null,
           nozzle_size: data.nozzle_size || undefined,
           pump_pressure: data.pump_pressure || undefined,
           notes: data.notes || undefined,
@@ -470,6 +475,13 @@ function EditApplianceForm({ appliance, onClose }: { appliance: { id: string; ma
             <Label>Burner Model</Label>
             <Input {...register("burner_model")} />
           </div>
+          {hasOilBoilerBurnerStage(fuelTypeValue, boilerTypeValue) && <div className="space-y-2">
+            <Label htmlFor="edit-burner-stage">Burner Stage</Label>
+            <select id="edit-burner-stage" className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...register("burner_stage")}>
+              <option value="">Select...</option>
+              {BURNER_STAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>}
           <div className="space-y-2">
             <Label>Nozzle Size</Label>
             <select

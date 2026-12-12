@@ -110,3 +110,47 @@ test("appliance deletion reports database failures and missing appliances", asyn
   assert.equal(failure.status, 500);
   assert.deepEqual(await failure.json(), { error: "Database update failed" });
 });
+
+test("creating appliances saves each burner stage and rejects invalid stages", async (t) => {
+  const tenant = "11111111-1111-4111-8111-111111111111";
+  const property = "22222222-2222-4222-8222-222222222222";
+  const stages: string[] = [];
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    if (url.pathname === "/rest/v1/properties") return Response.json({ tenant_id: tenant });
+    assert.equal(url.pathname, "/rest/v1/appliances");
+    assert.equal(init?.method, "POST");
+    const body = JSON.parse(String(init.body)) as { burner_stage: string; tenant_id: string };
+    assert.equal(body.tenant_id, tenant);
+    stages.push(body.burner_stage);
+    return Response.json(body);
+  });
+  const route = router.stack.find((layer) => layer.route?.path === "/appliances" && layer.route.stack.some((handler) => handler.method === "post"))?.route;
+  assert.ok(route);
+  const app = express();
+  app.use(express.json(), (req, _res, next) => {
+    Object.assign(req, { tenantId: tenant });
+    next();
+  });
+  app.post("/appliances", ...route.stack.slice(2).map((layer) => layer.handle));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const create = (stage: string) => fetch(`http://127.0.0.1:${address.port}/appliances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ property_id: property, fuel_type: "oil", boiler_type: "boiler", burner_stage: stage }),
+  });
+  for (const stage of ["single", "two", "fully_modulating"]) {
+    const response = await create(stage);
+    assert.equal(response.status, 201);
+    const saved = await response.json() as { burner_stage: string };
+    assert.equal(saved.burner_stage, stage);
+  }
+  assert.equal((await create("invalid")).status, 400);
+  assert.deepEqual(stages, ["single", "two", "fully_modulating"]);
+});

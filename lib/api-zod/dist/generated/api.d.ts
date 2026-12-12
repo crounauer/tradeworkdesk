@@ -1532,6 +1532,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
         burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
         nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -1562,6 +1563,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -1586,6 +1588,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -1694,6 +1697,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -1760,6 +1764,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -1975,6 +1980,7 @@ export declare const ListAppliancesResponseItem: zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
     burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
     nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2005,6 +2011,7 @@ export declare const ListAppliancesResponseItem: zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2029,6 +2036,7 @@ export declare const ListAppliancesResponseItem: zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2048,6 +2056,7 @@ export declare const ListAppliancesResponse: zod.ZodArray<zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
     burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
     nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2078,6 +2087,7 @@ export declare const ListAppliancesResponse: zod.ZodArray<zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2102,6 +2112,7 @@ export declare const ListAppliancesResponse: zod.ZodArray<zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2123,6 +2134,7 @@ export declare const CreateApplianceBody: zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodDate>;
     burner_make: zod.ZodOptional<zod.ZodString>;
     burner_model: zod.ZodOptional<zod.ZodString>;
+    burner_stage: zod.ZodOptional<zod.ZodEnum<["single", "two", "fully_modulating"]>>;
     nozzle_size: zod.ZodOptional<zod.ZodString>;
     pump_pressure: zod.ZodOptional<zod.ZodString>;
     controls: zod.ZodOptional<zod.ZodString>;
@@ -2144,6 +2156,7 @@ export declare const CreateApplianceBody: zod.ZodObject<{
     warranty_expiry?: Date | undefined;
     burner_make?: string | undefined;
     burner_model?: string | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | undefined;
     nozzle_size?: string | undefined;
     pump_pressure?: string | undefined;
     controls?: string | undefined;
@@ -2163,6 +2176,7 @@ export declare const CreateApplianceBody: zod.ZodObject<{
     warranty_expiry?: Date | undefined;
     burner_make?: string | undefined;
     burner_model?: string | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | undefined;
     nozzle_size?: string | undefined;
     pump_pressure?: string | undefined;
     controls?: string | undefined;
@@ -2192,6 +2206,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
     burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
     nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2222,6 +2237,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2246,6 +2262,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2575,6 +2592,7 @@ export declare const UpdateApplianceBody: zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
     nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2599,6 +2617,7 @@ export declare const UpdateApplianceBody: zod.ZodObject<{
     warranty_expiry?: string | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2620,6 +2639,7 @@ export declare const UpdateApplianceBody: zod.ZodObject<{
     warranty_expiry?: string | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2639,6 +2659,7 @@ export declare const UpdateApplianceResponse: zod.ZodObject<{
     warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
     burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
     nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2669,6 +2690,7 @@ export declare const UpdateApplianceResponse: zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -2693,6 +2715,7 @@ export declare const UpdateApplianceResponse: zod.ZodObject<{
     warranty_expiry?: Date | null | undefined;
     burner_make?: string | null | undefined;
     burner_model?: string | null | undefined;
+    burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
     nozzle_size?: string | null | undefined;
     pump_pressure?: string | null | undefined;
     controls?: string | null | undefined;
@@ -3195,6 +3218,7 @@ export declare const GetJobResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
         burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
         nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -3225,6 +3249,7 @@ export declare const GetJobResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -3249,6 +3274,7 @@ export declare const GetJobResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -3830,6 +3856,7 @@ export declare const GetJobResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -4066,6 +4093,7 @@ export declare const GetJobResponse: zod.ZodIntersection<zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -9552,6 +9580,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         warranty_expiry: zod.ZodOptional<zod.ZodNullable<zod.ZodDate>>;
         burner_make: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         burner_model: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        burner_stage: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<["single", "two", "fully_modulating"]>>>;
         nozzle_size: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         pump_pressure: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         controls: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -9581,6 +9610,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -9604,6 +9634,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -9714,6 +9745,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;
@@ -9800,6 +9832,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         warranty_expiry?: Date | null | undefined;
         burner_make?: string | null | undefined;
         burner_model?: string | null | undefined;
+        burner_stage?: "single" | "two" | "fully_modulating" | null | undefined;
         nozzle_size?: string | null | undefined;
         pump_pressure?: string | null | undefined;
         controls?: string | null | undefined;

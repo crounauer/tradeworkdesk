@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fuel: "",
+  boilerType: "",
   appliances: [] as Array<Record<string, string>>,
   submit: undefined as ((data: Record<string, string>) => Promise<void>) | undefined,
   create: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock("react-hook-form", () => ({
       return vi.fn();
     },
     reset: vi.fn(),
-    watch: (name: string) => name === "fuel_type" ? mocks.fuel : "",
+    watch: (name: string) => name === "fuel_type" ? mocks.fuel : name === "boiler_type" ? mocks.boilerType : "",
     setValue: vi.fn(),
   }),
   useFieldArray: vi.fn(),
@@ -51,6 +52,7 @@ import PropertyDetail from "./property-detail";
 describe("property appliance burner details", () => {
   beforeEach(() => {
     mocks.fuel = "";
+    mocks.boilerType = "";
     mocks.appliances = [];
     mocks.submit = undefined;
     mocks.create.mockReset().mockResolvedValue({});
@@ -87,15 +89,35 @@ describe("property appliance burner details", () => {
     await mocks.submit!({
       manufacturer: "", model: "", serial_number: "", boiler_type: "regular",
       fuel_type: "gas", system_type: "", location: "", installation_date: "",
-      burner_make: "Riello", burner_model: "RDB", nozzle_size: "0.5",
+      burner_make: "Riello", burner_model: "RDB", burner_stage: "two", nozzle_size: "0.5",
       pump_pressure: "10", notes: "",
     });
     expect(mocks.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        fuel_type: "gas", burner_make: "Riello", burner_model: "RDB",
+        fuel_type: "gas", burner_make: "Riello", burner_model: "RDB", burner_stage: undefined,
         nozzle_size: undefined, pump_pressure: undefined,
       }),
     });
   });
 
+  it("offers and saves burner stages only for oil boilers", async () => {
+    mocks.fuel = "oil";
+    mocks.boilerType = "regular";
+    const html = renderToStaticMarkup(<PropertyDetail />);
+    expect(html).toContain("Single stage");
+    expect(html).toContain("Twin stage");
+    expect(html).toContain("Modulating");
+    await mocks.submit!({
+      manufacturer: "", model: "", serial_number: "", boiler_type: "regular",
+      fuel_type: "oil", system_type: "", location: "", installation_date: "",
+      burner_make: "", burner_model: "", burner_stage: "fully_modulating",
+      nozzle_size: "", pump_pressure: "", notes: "",
+    });
+    expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ burner_stage: "fully_modulating" }) });
+    for (const [fuel, type] of [["gas", "regular"], ["oil", "aga"], ["electric", "heat_pump"], ["oil", "fire"]]) {
+      mocks.fuel = fuel;
+      mocks.boilerType = type;
+      expect(renderToStaticMarkup(<PropertyDetail />)).not.toContain('id="property-burner-stage"');
+    }
+  });
 });
