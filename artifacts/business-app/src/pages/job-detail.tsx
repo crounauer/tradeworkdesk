@@ -154,7 +154,7 @@ type ApplianceCreateData = {
   notes: string;
 };
 
-type ApplianceCategory = "" | "aga" | "oil_boiler" | "gas_boiler" | "gas_fire" | "other";
+type ApplianceCategory = "" | "aga" | "oil_boiler" | "gas_boiler" | "gas_fire" | "heat_pump" | "other";
 
 function getJobTypeDisplay(job: JobLike): { label: string; isEstimate: boolean } {
   const label = String(job.job_type_name ?? job.job_type ?? "").replace(/_/g, " ").trim() || "Job";
@@ -288,7 +288,8 @@ export default function JobDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
-  const isOilBoiler = applianceCategory === "oil_boiler" ||
+  const hasOilBurnerDetails = applianceCategory === "oil_boiler" ||
+    (applianceCategory === "aga" && applianceFuelTypeValue === "oil") ||
     (applianceCategory === "other" && applianceFuelTypeValue === "oil" && [...BOILER_SPECIFIC_TYPES, "boiler"].includes(applianceBoilerTypeValue));
 
   useEffect(() => {
@@ -768,10 +769,10 @@ export default function JobDetail() {
           system_type: data.system_type || undefined,
           location: data.location.trim() || undefined,
           installation_date: data.installation_date || undefined,
-          burner_make: isOilBoiler ? data.burner_make.trim() || undefined : undefined,
-          burner_model: isOilBoiler ? data.burner_model.trim() || undefined : undefined,
-          nozzle_size: isOilBoiler ? data.nozzle_size || undefined : undefined,
-          pump_pressure: isOilBoiler ? data.pump_pressure.trim() || undefined : undefined,
+          burner_make: hasOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
+          burner_model: hasOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
+          nozzle_size: hasOilBurnerDetails ? data.nozzle_size || undefined : undefined,
+          pump_pressure: hasOilBurnerDetails ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
         },
       });
@@ -1830,7 +1831,7 @@ export default function JobDetail() {
                         onChange={(event) => {
                           const category = event.target.value as ApplianceCategory;
                           setApplianceCategory(category);
-                          setApplianceValue("boiler_type", category === "aga" ? "aga" : category === "gas_fire" ? "fire" : category === "oil_boiler" || category === "gas_boiler" ? "boiler" : "");
+                          setApplianceValue("boiler_type", category === "aga" || category === "heat_pump" ? category : category === "gas_fire" ? "fire" : category === "oil_boiler" || category === "gas_boiler" ? "boiler" : "");
                           setApplianceValue("fuel_type", category === "oil_boiler" ? "oil" : category === "gas_boiler" || category === "gas_fire" ? "gas" : "");
                         }}
                       >
@@ -1839,6 +1840,7 @@ export default function JobDetail() {
                         <option value="oil_boiler">Oil boiler</option>
                         <option value="gas_boiler">Gas boiler</option>
                         <option value="gas_fire">Gas fire</option>
+                        <option value="heat_pump">Heat pump</option>
                         <option value="other">Other appliance</option>
                       </select>
                     </div>
@@ -1865,9 +1867,9 @@ export default function JobDetail() {
                           ))}
                         </select>
                       </div>}
-                      {(applianceCategory === "aga" || applianceCategory === "other") && <div className="space-y-1.5">
+                      {(applianceCategory === "aga" || applianceCategory === "heat_pump" || applianceCategory === "other") && <div className="space-y-1.5">
                         <Label>Fuel Type</Label>
-                        <select required={applianceCategory === "aga"} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("fuel_type")}>
+                        <select required={applianceCategory !== "other"} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...registerAppliance("fuel_type")}>
                           <option value="">Select...</option>
                           {APPLIANCE_FUEL_TYPE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1892,7 +1894,7 @@ export default function JobDetail() {
                         <Input type="date" {...registerAppliance("installation_date")} />
                       </div>
                     </div>
-                    {isOilBoiler && <div className="grid sm:grid-cols-2 gap-3">
+                    {hasOilBurnerDetails && <div className="grid sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label>Burner Make</Label>
                         <Input {...registerAppliance("burner_make")} />
