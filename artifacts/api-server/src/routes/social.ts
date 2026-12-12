@@ -3414,10 +3414,16 @@ router.post(
     let imageUrl: string | null = null;
 
     if (includeImage) {
-      imageUrl = await generateSocialImage(String(prompt).trim(), {
-        tenantId: tenantId || undefined,
-        userId: req.userId || undefined,
-      });
+      try {
+        imageUrl = await generateSocialImage(String(prompt).trim(), {
+          tenantId: tenantId || undefined,
+          userId: req.userId || undefined,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("[social] AI helper image generation failed:", message);
+        // Still return the generated content — the image is optional.
+      }
     }
 
     res.json({
