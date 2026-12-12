@@ -171,7 +171,7 @@ export default function PropertyDetail() {
   const visibleBoilerTypeOptions = APPLIANCE_BOILER_TYPE_OPTIONS.filter(
     (opt) => !BOILER_SPECIFIC_TYPES.includes(opt.value) || applianceFuelTypeValue === "gas" || applianceFuelTypeValue === "oil"
   );
-  const showOilBurnerDetails = applianceFuelTypeValue === "oil";
+  const showBurnerDetails = ["gas", "oil", "lpg"].includes(applianceFuelTypeValue);
 
   useEffect(() => {
     if (applianceNozzleValue && !APPLIANCE_NOZZLE_SIZE_OPTIONS.includes(applianceNozzleValue)) {
@@ -228,10 +228,10 @@ export default function PropertyDetail() {
           system_type: data.system_type || undefined,
           location: data.location.trim() || undefined,
           installation_date: data.installation_date || undefined,
-          burner_make: showOilBurnerDetails ? data.burner_make.trim() || undefined : undefined,
-          burner_model: showOilBurnerDetails ? data.burner_model.trim() || undefined : undefined,
-          nozzle_size: data.nozzle_size || undefined,
-          pump_pressure: data.pump_pressure.trim() || undefined,
+          burner_make: showBurnerDetails ? data.burner_make.trim() || undefined : undefined,
+          burner_model: showBurnerDetails ? data.burner_model.trim() || undefined : undefined,
+          nozzle_size: applianceFuelTypeValue === "oil" ? data.nozzle_size || undefined : undefined,
+          pump_pressure: applianceFuelTypeValue === "oil" ? data.pump_pressure.trim() || undefined : undefined,
           notes: data.notes.trim() || undefined,
         },
       });
@@ -425,13 +425,14 @@ export default function PropertyDetail() {
                 setShowAddAppliance(open);
                 if (!open) resetAppliance();
               }}>
-                <DialogContent className="w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none sm:rounded-none overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>Add Appliance</DialogTitle>
-                    <DialogDescription>Add an appliance to {property.address_line1}. Select oil as the fuel type to enter burner details.</DialogDescription>
+                <DialogContent className="block h-[100dvh] w-screen max-w-none overflow-y-auto rounded-none p-6 sm:max-w-none sm:rounded-none">
+                  <DialogHeader className="mx-auto max-w-4xl">
+                    <DialogTitle className="font-display text-2xl">Add Appliance</DialogTitle>
+                    <DialogDescription>Add an appliance to {property.address_line1}.</DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={handleSubmitAppliance(onAddAppliance)} className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-3">
+                  <form onSubmit={handleSubmitAppliance(onAddAppliance)} className="mx-auto mt-6 max-w-4xl space-y-6">
+                    <Card className="grid gap-3 p-5 sm:grid-cols-2">
+                      <h3 className="font-bold sm:col-span-2">Appliance Details</h3>
                       <div className="space-y-1.5">
                         <Label>Manufacturer</Label>
                         <Input placeholder="e.g. Worcester Bosch" {...registerAppliance("manufacturer")} />
@@ -486,18 +487,19 @@ export default function PropertyDetail() {
                         <Label>Installation Date</Label>
                         <Input type="date" {...registerAppliance("installation_date")} />
                       </div>
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      {showOilBurnerDetails && <>
+                    </Card>
+                    {showBurnerDetails && (
+                    <Card className="grid gap-3 p-5 sm:grid-cols-2">
+                      <h3 className="font-bold sm:col-span-2">Burner Details</h3>
                         <div className="space-y-1.5">
                           <Label>Burner Make</Label>
-                          <Input {...registerAppliance("burner_make")} />
+                          <Input placeholder="e.g. Riello" {...registerAppliance("burner_make")} />
                         </div>
                         <div className="space-y-1.5">
                           <Label>Burner Model</Label>
                           <Input {...registerAppliance("burner_model")} />
                         </div>
-                      </>}
+                      {applianceFuelTypeValue === "oil" && <>
                       <div className="space-y-1.5">
                         <Label>Nozzle Size</Label>
                         <select
@@ -536,11 +538,13 @@ export default function PropertyDetail() {
                         <Label>Pump Pressure</Label>
                         <Input placeholder="e.g. 10 bar" {...registerAppliance("pump_pressure")} />
                       </div>
-                    </div>
-                    <div className="space-y-1.5">
+                      </>}
+                    </Card>
+                    )}
+                    <Card className="p-5 space-y-1.5">
                       <Label>Notes</Label>
                       <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[60px]" {...registerAppliance("notes")} />
-                    </div>
+                    </Card>
                     <div className="flex gap-2">
                       <Button type="submit" disabled={createAppliance.isPending}>
                         <Check className="w-4 h-4 mr-2" /> {createAppliance.isPending ? "Adding..." : "Add Appliance"}
