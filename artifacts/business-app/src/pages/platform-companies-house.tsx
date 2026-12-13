@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import PlatformCompanyEnrichment from "./platform-company-enrichment";
 
 interface Business {
   company_number: string;
@@ -78,6 +79,8 @@ export default function PlatformCompaniesHouse() {
         </p>
         <p className="text-sm text-muted-foreground">These records are private and are not published in the directory.</p>
       </div>
+
+      <PlatformCompanyEnrichment />
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

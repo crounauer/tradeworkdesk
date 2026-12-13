@@ -11,6 +11,7 @@ import { startEmailHealthcheckScheduler } from "./lib/email-healthcheck";
 import { startEmailOpsMonitorScheduler } from "./lib/email-ops-monitor";
 import { startDomainReconcileCron } from "./lib/domain-reconcile-cron";
 import { startTechnicianDailySummaryScheduler } from "./lib/technician-daily-summary";
+import { startCompanyEnrichmentWorker } from "./lib/company-enrichment";
 
 const rawPort = process.env["PORT"] ?? "3001";
 
@@ -46,6 +47,7 @@ if (Number.isNaN(port) || port <= 0) {
       startEmailOpsMonitorScheduler();
       startDomainReconcileCron();
       startTechnicianDailySummaryScheduler();
+      startCompanyEnrichmentWorker();
       runStartupMigrations().catch((err) =>
         console.error("[migrations] Startup check failed:", err)
       );
