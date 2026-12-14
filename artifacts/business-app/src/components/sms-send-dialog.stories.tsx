@@ -42,6 +42,45 @@ export const SelectTemplate: Story = {
   },
 };
 
+export const RetryTemplateLoading: Story = {
+  beforeEach: () => {
+    const originalFetch = globalThis.fetch;
+    let attempts = 0;
+    globalThis.fetch = async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input), location.origin).pathname;
+      if (path === "/api/sms/templates" && attempts++ === 0) {
+        return new Response(null, { status: 503 });
+      }
+      return originalFetch(input, init);
+    };
+    return () => { globalThis.fetch = originalFetch; };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("Unable to load templates. Request failed (503).");
+    await expect(canvas.queryByText(/No templates yet/)).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+    await userEvent.selectOptions(await canvas.findByRole("combobox", { name: "Use a template" }), "arrival");
+    await expect(canvas.getByLabelText("Message")).toHaveValue("We are on our way.");
+  },
+};
+
+export const NoTemplates: Story = {
+  beforeEach: () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : String(input), location.origin).pathname;
+      if (path === "/api/sms/templates") return Response.json([]);
+      return originalFetch(input, init);
+    };
+    return () => { globalThis.fetch = originalFetch; };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText(/No templates yet/)).toBeVisible();
+  },
+};
+
 export const SendInvoice: Story = {
   args: {
     invoiceOptions: [{ id: "invoice-1", invoice_number: "INV-1", status: "draft" }],

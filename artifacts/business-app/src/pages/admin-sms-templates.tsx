@@ -81,7 +81,7 @@ export default function AdminSmsTemplates() {
   const [content, setContent] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: templates = [], isLoading } = useQuery<SmsTemplate[]>({
+  const { data: templates = [], isLoading, isError, error, refetch } = useQuery<SmsTemplate[]>({
     queryKey: ["sms-templates"],
     queryFn: () => apiFetch("api/sms/templates") as Promise<SmsTemplate[]>,
   });
@@ -217,6 +217,11 @@ export default function AdminSmsTemplates() {
       {isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : isError ? (
+        <div role="alert" className="text-sm text-destructive">
+          Unable to load templates. {error.message}{" "}
+          <button type="button" className="underline" onClick={() => void refetch()}>Try again</button>
         </div>
       ) : templates.length === 0 ? (
         <Card className="border border-dashed">

@@ -41,7 +41,10 @@ export function SmsSendDialog({ open, onOpenChange, destination = "", initialCon
   const [content, setContent] = useState(initialContent);
   const [invoiceId, setInvoiceId] = useState(initialInvoiceId);
   const [sending, setSending] = useState(false);
-  const [templates, setTemplates] = useState<SmsTemplate[]>([]);
+  const [templateState, setTemplateState] = useState<
+    { status: "loading" } | { status: "error"; message: string } | { status: "success"; templates: SmsTemplate[] }
+  >({ status: "loading" });
+  const [templateRetry, setTemplateRetry] = useState(0);
   const [defaultSender, setDefaultSender] = useState("TradeWork");
   const [lowCredits, setLowCredits] = useState<{ remaining: number; bundleSize: number } | null>(null);
   const [, navigate] = useLocation();
@@ -66,13 +69,29 @@ export function SmsSendDialog({ open, onOpenChange, destination = "", initialCon
   // Fetch templates each time dialog opens
   useEffect(() => {
     if (!open) return;
+    const controller = new AbortController();
+    setTemplateState({ status: "loading" });
     (async () => {
       try {
-        const tmpl = await fetch(`${import.meta.env.BASE_URL}api/sms/templates`, { credentials: "include" }).then(r => r.ok ? r.json() : []) as SmsTemplate[];
-        setTemplates(tmpl);
-      } catch { /* ignore */ }
+        const response = await fetch(`${import.meta.env.BASE_URL}api/sms/templates`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+        const templates = await response.json() as SmsTemplate[];
+        if (!Array.isArray(templates)) throw new Error("Unexpected response from the server.");
+        if (!controller.signal.aborted) setTemplateState({ status: "success", templates });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setTemplateState({
+            status: "error",
+            message: error instanceof Error ? error.message : "Unexpected error.",
+          });
+        }
+      }
     })();
-  }, [open]);
+    return () => controller.abort();
+  }, [open, templateRetry]);
 
   // Reset fields when dialog opens
   const handleOpenChange = (v: boolean) => {
@@ -215,7 +234,14 @@ export function SmsSendDialog({ open, onOpenChange, destination = "", initialCon
                 Edit templates
               </Button>
             </div>
-            {templates.length > 0 ? (
+            {templateState.status === "loading" ? (
+              <p className="text-xs text-muted-foreground">Loading templates…</p>
+            ) : templateState.status === "error" ? (
+              <div role="alert" className="text-xs text-destructive">
+                Unable to load templates. {templateState.message}{" "}
+                <button type="button" className="underline" onClick={() => setTemplateRetry(n => n + 1)}>Try again</button>
+              </div>
+            ) : templateState.templates.length > 0 ? (
               <div className="relative">
                 <FileText className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <select
@@ -223,12 +249,12 @@ export function SmsSendDialog({ open, onOpenChange, destination = "", initialCon
                   defaultValue=""
                   className="h-9 w-full appearance-none rounded-md border border-input bg-background pl-9 pr-9 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   onChange={e => {
-                    const tmpl = templates.find(t => t.id === e.target.value);
+                    const tmpl = templateState.templates.find(t => t.id === e.target.value);
                     if (tmpl) setContent(tmpl.content);
                   }}
                 >
                   <option value="" disabled>Select a template…</option>
-                  {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {templateState.templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" aria-hidden="true" />
               </div>
