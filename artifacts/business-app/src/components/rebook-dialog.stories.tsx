@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RebookDialog } from "./rebook-dialog";
 
@@ -11,6 +11,10 @@ let smsAvailable = false;
 let availabilityFails = false;
 let allDay = false;
 let mobile: string | null = "07700900000";
+let clash = false;
+let confirmClash = false;
+let leave = false;
+let attempts: Array<Record<string, unknown>> = [];
 
 function QueryProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
@@ -37,11 +41,31 @@ const meta = {
     availabilityFails = false;
     allDay = false;
     mobile = "07700900000";
+    clash = false;
+    confirmClash = false;
+    leave = false;
+    attempts = [];
     const originalFetch = globalThis.fetch;
+    const originalConfirm = window.confirm;
+    window.confirm = () => confirmClash;
     globalThis.fetch = async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : String(input), location.origin).pathname;
       if (path === "/api/calendar") return Response.json({ jobs: [] });
-      if (path === "/api/jobs/job-1/duplicate") return Response.json({ id: "job-2", job_ref: "JOB-2" });
+      if (path === "/api/jobs/job-1/duplicate") {
+        const body = JSON.parse(String(init?.body));
+        attempts.push(body);
+        if (leave) return Response.json({ code: "TECHNICIAN_LEAVE_CONFLICT", conflict: {
+          technician_id: "engineer-1", technician_name: "Test", holiday_type: "technician_leave",
+          holiday_name: "Annual leave", start_date: "2027-11-16", end_date: "2027-11-16",
+        } }, { status: 409 });
+        if (clash && body.allow_job_clash !== true) return Response.json({
+          code: "TECHNICIAN_JOB_CLASH", conflict: {
+            existing_job_id: "job-99", existing_job_ref: "JOB-99", scheduled_date: "2027-11-16",
+            scheduled_time: "09:00", estimated_duration: 60,
+          },
+        }, { status: 409 });
+        return Response.json({ id: "job-2", job_ref: "JOB-2" });
+      }
       if (path === "/api/jobs/job-2") return Response.json({
         id: "job-2", customer_id: "customer-1", scheduled_date: "2027-11-16", scheduled_time: "09:00",
         all_day: allDay, customer: { first_name: "Test", email, mobile },
@@ -61,12 +85,44 @@ const meta = {
       }
       return originalFetch(input, init);
     };
-    return () => { globalThis.fetch = originalFetch; };
+    return () => { globalThis.fetch = originalFetch; window.confirm = originalConfirm; };
   },
 } satisfies Meta<typeof RebookDialog>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const ConfirmClashingRebook: Story = {
+  beforeEach: () => { clash = true; confirmClash = true; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Confirm Rebook" }));
+    await expect(await canvas.findByText(/JOB-2 booked for/)).toBeVisible();
+    await expect(attempts).toHaveLength(2);
+    await expect(attempts[1]).toEqual({ ...attempts[0], allow_job_clash: true });
+  },
+};
+
+export const CancelClashingRebook: Story = {
+  beforeEach: () => { clash = true; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Confirm Rebook" }));
+    await waitFor(() => expect(attempts).toHaveLength(1));
+    await expect(canvas.getByRole("button", { name: "Confirm Rebook" })).toBeVisible();
+    await expect(canvas.queryByText(/JOB-2 booked for/)).not.toBeInTheDocument();
+  },
+};
+
+export const LeaveStillBlocksRebook: Story = {
+  beforeEach: () => { leave = true; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Confirm Rebook" }));
+    await expect(await canvas.findByText("Assigned technician is on leave")).toBeVisible();
+    await expect(attempts).toHaveLength(1);
+  },
+};
 
 export const NoCustomerEmail: Story = {
   beforeEach: () => { email = "  "; },

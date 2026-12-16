@@ -16,6 +16,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { createJobType } from "@/lib/create-job-type";
 import type { InvoiceLineItem } from "@/hooks/use-invoices";
 import { BookingConfirmationPanel } from "@/components/booking-confirmation-panel";
+import { customFetch } from "@workspace/api-client-react";
+import { confirmJobClash } from "@/lib/job-clash";
 
 interface JobType {
   id: string;
@@ -98,12 +100,16 @@ export function CreateJobFromQuoteDialog({
   });
 
   // Fetch technicians
-  const { data: technicians = [] } = useQuery<Array<{ id: string; full_name: string }>>({
+  const { data: technicians = [], isLoading: loadingTechnicians, error: techniciansError, refetch: refetchTechnicians } = useQuery<Array<{ id: string; full_name: string }>>({
     queryKey: ["/api/admin/assignable-users"],
-    queryFn: () =>
-      fetch(`${import.meta.env.BASE_URL}api/admin/assignable-users`).then(r => r.json()),
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/admin/assignable-users`);
+      if (!res.ok) throw new Error("Failed to load technicians. Please try again.");
+      return res.json();
+    },
     enabled: open,
   });
+  const soleTechnician = !techniciansError && technicians.length === 1 ? technicians[0] : undefined;
 
   // Fetch job types
   const { data: jobTypes = [] } = useQuery<JobType[]>({
@@ -167,22 +173,18 @@ export function CreateJobFromQuoteDialog({
       };
       if (data.scheduled_time) body.scheduled_time = data.scheduled_time;
       if (data.job_type_id) body.service_catalogue_id = data.job_type_id;
-      if (data.assigned_technician_id) body.assigned_technician_id = data.assigned_technician_id;
+      const technicianId = soleTechnician?.id ?? data.assigned_technician_id;
+      if (technicianId) body.assigned_technician_id = technicianId;
       if (data.description?.trim()) body.description = data.description.trim();
 
-      const res = await fetch(`${import.meta.env.BASE_URL}api/invoices/${quoteId}/create-job`, {
+      const saved = await confirmJobClash((allowJobClash) => customFetch<{ job_id: string; job_ref?: string }>(`${import.meta.env.BASE_URL}api/invoices/${quoteId}/create-job`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, allow_job_clash: allowJobClash }),
         credentials: "include",
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to create job");
-      }
-
-      const result = await res.json() as { job_id: string; job_ref?: string };
+      }));
+      if (!saved.saved) return;
+      const result = saved.value;
 
       // Invalidate invoice + jobs queries so both lists refresh
       await Promise.all([
@@ -363,17 +365,22 @@ export function CreateJobFromQuoteDialog({
           {technicians.length > 0 && (
             <div className="space-y-1.5">
               <Label>Assign Technician</Label>
-              <select
-                className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
-                {...register("assigned_technician_id")}
-              >
-                <option value="">— Auto-assign —</option>
-                {technicians.map(t => (
-                  <option key={t.id} value={t.id}>{t.full_name}</option>
-                ))}
-              </select>
+              {soleTechnician ? (
+                <Input value={soleTechnician.full_name} readOnly aria-label="Assign Technician" />
+              ) : (
+                <select
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+                  {...register("assigned_technician_id")}
+                >
+                  <option value="">— Auto-assign —</option>
+                  {technicians.map(t => (
+                    <option key={t.id} value={t.id}>{t.full_name}</option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
+          {techniciansError && <p role="alert" className="text-sm text-destructive">{techniciansError.message} <button type="button" className="underline" onClick={() => void refetchTechnicians()}>Retry</button></p>}
 
           {/* Description */}
           <div className="space-y-1.5">
@@ -426,7 +433,7 @@ export function CreateJobFromQuoteDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting || !selectedPropertyId}>
+            <Button type="submit" disabled={submitting || !selectedPropertyId || loadingTechnicians || Boolean(techniciansError)}>
               {submitting ? (
                 <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating…</>
               ) : (

@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Clock, MapPin, User, Loader2, CalendarCheck, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { BookingConfirmationPanel } from "@/components/booking-confirmation-panel";
+import { confirmJobClash } from "@/lib/job-clash";
 
 interface CalendarJob {
   id: string;
@@ -43,6 +44,16 @@ type LeaveConflict = {
   start_date: string;
   end_date: string;
 };
+
+function isLeaveConflict(value: unknown): value is LeaveConflict {
+  if (!value || typeof value !== "object") return false;
+  return "technician_id" in value && typeof value.technician_id === "string"
+    && "technician_name" in value && (typeof value.technician_name === "string" || value.technician_name === null)
+    && "holiday_type" in value && (value.holiday_type === "technician_leave" || value.holiday_type === "technician_away" || value.holiday_type === "technician_sick")
+    && "holiday_name" in value && typeof value.holiday_name === "string"
+    && "start_date" in value && typeof value.start_date === "string"
+    && "end_date" in value && typeof value.end_date === "string";
+}
 
 function addOneYear(dateStr: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
@@ -161,24 +172,18 @@ export function RebookDialog({ open, onOpenChange, jobId, originalDate, original
     setConfirming(true);
     setLeaveConflict(null);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/jobs/${jobId}/duplicate`, {
+      const saved = await confirmJobClash((allowJobClash) => customFetch<{ id: string; job_ref?: string | null }>(`${import.meta.env.BASE_URL}api/jobs/${jobId}/duplicate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
           scheduled_date: selectedDate,
           ...(selectedTime ? { scheduled_time: selectedTime + ":00" } : {}),
+          allow_job_clash: allowJobClash,
         }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { error?: string; code?: string; conflict?: LeaveConflict };
-        if (body.code === "TECHNICIAN_LEAVE_CONFLICT" && body.conflict) {
-          setLeaveConflict(body.conflict);
-          return;
-        }
-        throw new Error(body.error || "Failed to rebook job");
-      }
-      const created = await res.json();
+      }));
+      if (!saved.saved) return;
+      const created = saved.value;
       qc.invalidateQueries({ queryKey: ["/api/jobs"] });
       // Move to email prompt step
       setNewJob(created);
@@ -186,6 +191,12 @@ export function RebookDialog({ open, onOpenChange, jobId, originalDate, original
         onRebooked?.(String(created.id));
       }
     } catch (err) {
+      if (err && typeof err === "object" && "status" in err && err.status === 409 && "data" in err &&
+          err.data && typeof err.data === "object" && "code" in err.data && err.data.code === "TECHNICIAN_LEAVE_CONFLICT" &&
+          "conflict" in err.data && isLeaveConflict(err.data.conflict)) {
+        setLeaveConflict(err.data.conflict);
+        return;
+      }
       toast({
         title: "Error",
         description: err instanceof Error ? err.message : "Failed to rebook job",

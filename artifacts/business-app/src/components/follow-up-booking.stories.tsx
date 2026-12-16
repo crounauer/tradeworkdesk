@@ -11,6 +11,8 @@ let warning = "";
 let originalTechnician: string | null = "tech-1";
 let techniciansAvailable = true;
 let techniciansFail = false;
+let includeSecond = true;
+let includeThird = false;
 
 function TestPage() {
   const [client] = useState(() => {
@@ -34,6 +36,8 @@ const meta = {
     originalTechnician = "tech-1";
     techniciansAvailable = true;
     techniciansFail = false;
+    includeSecond = true;
+    includeThird = false;
     const originalFetch = globalThis.fetch;
     const originalConfirm = window.confirm;
     window.confirm = (message) => { warning = message ?? ""; return confirmClash; };
@@ -51,7 +55,8 @@ const meta = {
         if (techniciansFail) return Response.json({ error: "Unavailable" }, { status: 500 });
         return Response.json([
           ...(techniciansAvailable ? [{ id: "tech-1", full_name: "Test Engineer" }] : []),
-          { id: "tech-2", full_name: "Other Engineer" },
+          ...(includeSecond ? [{ id: "tech-2", full_name: "Other Engineer" }] : []),
+          ...(includeThird ? [{ id: "tech-3", full_name: "Third Engineer" }] : []),
         ]);
       }
       if (path === "/api/follow-ups/follow-up-1/convert-to-job") {
@@ -149,7 +154,7 @@ export const UnassignedOriginal: Story = {
 };
 
 export const OriginalTechnicianUnavailable: Story = {
-  beforeEach: () => { techniciansAvailable = false; },
+  beforeEach: () => { techniciansAvailable = false; includeThird = true; },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await within(canvasElement).findByRole("button", { name: "Book Job" }));
@@ -158,6 +163,34 @@ export const OriginalTechnicianUnavailable: Story = {
     await expect(dialog.getByRole("button", { name: "Book Job" })).toBeDisabled();
     await userEvent.selectOptions(dialog.getByLabelText("Technician"), "");
     await expect(dialog.getByRole("button", { name: "Book Job" })).toBeEnabled();
+    await userEvent.click(dialog.getByRole("button", { name: "Book Job" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await expect(requests[0].assigned_technician_id).toBeNull();
+  },
+};
+
+export const SoleTechnician: Story = {
+  beforeEach: () => { originalTechnician = null; includeSecond = false; },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Book Job" }));
+    const dialog = within(await body.findByRole("dialog"));
+    await waitFor(() => expect(dialog.getByLabelText("Technician")).toHaveValue("Test Engineer"));
+    await expect(dialog.queryByRole("option", { name: "Leave unassigned" })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Book Job" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await expect(requests[0].assigned_technician_id).toBe("tech-1");
+    await expect(warning).toContain("JOB-123");
+  },
+};
+
+export const NoEligibleTechnicians: Story = {
+  beforeEach: () => { originalTechnician = null; techniciansAvailable = false; includeSecond = false; },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Book Job" }));
+    const dialog = within(await body.findByRole("dialog"));
+    await dialog.findByRole("option", { name: "Leave unassigned" });
     await userEvent.click(dialog.getByRole("button", { name: "Book Job" }));
     await waitFor(() => expect(requests).toHaveLength(1));
     await expect(requests[0].assigned_technician_id).toBeNull();

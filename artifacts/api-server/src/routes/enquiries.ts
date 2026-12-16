@@ -879,7 +879,7 @@ router.post("/enquiries/:id/convert", requireAuth, requireTenant, requirePlanFea
       scheduledTime: scheduled_time || null,
       estimatedDuration,
     });
-    if (clash) {
+    if (clash && req.body.allow_job_clash !== true) {
       sendTechnicianJobClash(res, clash);
       return;
     }

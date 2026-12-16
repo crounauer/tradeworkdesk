@@ -67,7 +67,7 @@ async function withConversionEndpoint(t: TestContext, foreignEngineer = false, c
   assert.ok(address && typeof address !== "string");
   return {
     writes,
-    convert: (assignedTechnicianId?: string) => fetch(`http://127.0.0.1:${address.port}/enquiries/${enquiryId}/convert`, {
+    convert: (assignedTechnicianId?: string, allowJobClash?: boolean | string) => fetch(`http://127.0.0.1:${address.port}/enquiries/${enquiryId}/convert`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -77,6 +77,7 @@ async function withConversionEndpoint(t: TestContext, foreignEngineer = false, c
         scheduled_date: "2026-10-26",
         scheduled_time: "09:00",
         assigned_technician_id: assignedTechnicianId,
+        allow_job_clash: allowJobClash,
       }),
     }),
   };
@@ -92,8 +93,17 @@ test("Enquiry conversion persists the selected engineer on the new job", async t
     customer_id: "customer-1",
     property_id: "property-1",
   });
+
   assert.equal(writes.find(write => write.table === "jobs")?.body.assigned_technician_id, engineerId);
   assert.equal(writes.find(write => write.table === "enquiries")?.body.linked_job_id, jobId);
+});
+
+test("Enquiry conversion requires an explicit boolean to accept a clash", async t => {
+  const { convert, writes } = await withConversionEndpoint(t, false, true);
+  assert.equal((await convert(engineerId, "true")).status, 409);
+  assert.equal(writes.length, 0);
+  assert.equal((await convert(engineerId, true)).status, 201);
+  assert.equal(writes.find(write => write.table === "jobs")?.body.allow_job_clash, undefined);
 });
 
 test("Enquiry conversion can still create an unassigned job", async t => {

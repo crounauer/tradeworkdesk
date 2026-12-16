@@ -177,11 +177,16 @@ export function BookJobDialog({
   const { data: onlineProperties } = useListProperties(undefined, {
     query: { queryKey: getListPropertiesQueryKey(), enabled: isOnline },
   });
-  const { data: onlineTechnicians } = useQuery<{ id: string; full_name: string; role: string }[]>({
+  const { data: onlineTechnicians, isLoading: loadingTechnicians, error: techniciansError, refetch: refetchTechnicians } = useQuery<{ id: string; full_name: string; role: string }[]>({
     queryKey: ["/api/admin/assignable-users"],
-    queryFn: () => fetch(`${import.meta.env.BASE_URL}api/admin/assignable-users`).then(r => r.json()),
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/admin/assignable-users`);
+      if (!res.ok) throw new Error("Failed to load technicians. Please try again.");
+      return res.json();
+    },
     enabled: isOnline,
   });
+  const soleTechnician = isOnline && !techniciansError && onlineTechnicians?.length === 1 ? onlineTechnicians[0] : undefined;
 
   const [cachedCustomers, setCachedCustomers] = useState<Array<Record<string, unknown>>>([]);
   const [cachedProperties, setCachedProperties] = useState<Array<Record<string, unknown>>>([]);
@@ -615,9 +620,9 @@ export function BookJobDialog({
       const estimatedDuration = Number.isFinite(resolvedDuration) && resolvedDuration > 0
         ? Math.round(resolvedDuration)
         : undefined;
-      const technicianId = autoAssign && profile?.id
+      const technicianId = soleTechnician?.id ?? (!isOnline && autoAssign && profile?.id
         ? profile.id
-        : (isAdminOrOffice ? data.assigned_technician_id || undefined : undefined);
+        : (isAdminOrOffice ? data.assigned_technician_id || undefined : undefined));
 
       const jobPayload = {
         customer_id: customerId,
@@ -1215,17 +1220,22 @@ export function BookJobDialog({
                       </p>
                     )}
                   </div>
-                  {isAdminOrOffice && !autoAssign && (
+                  {isAdminOrOffice && (isOnline || !autoAssign) && (
                     <div className="space-y-1.5">
                       <Label>Assign Technician</Label>
-                      <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" {...register("assigned_technician_id")}>
-                        <option value="">Unassigned</option>
-                        {onlineTechnicians?.map(t => (
-                          <option key={t.id} value={t.id}>{t.full_name}{t.role === "admin" ? " (Admin)" : ""}</option>
-                        ))}
-                      </select>
+                      {soleTechnician ? (
+                        <Input value={soleTechnician.full_name} readOnly aria-label="Assign Technician" />
+                      ) : (
+                        <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" disabled={isOnline && (loadingTechnicians || Boolean(techniciansError))} {...register("assigned_technician_id")}>
+                          <option value="">Unassigned</option>
+                          {onlineTechnicians?.map(t => (
+                            <option key={t.id} value={t.id}>{t.full_name}{t.role === "admin" ? " (Admin)" : ""}</option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   )}
+                  {isOnline && techniciansError && <p role="alert" className="text-sm text-destructive">{techniciansError.message} <button type="button" className="underline" onClick={() => void refetchTechnicians()}>Retry</button></p>}
                 </div>
                 <label className="flex items-center gap-2 text-sm cursor-pointer select-none pt-1">
                   <input
@@ -1246,7 +1256,7 @@ export function BookJobDialog({
               </div>
 
               <div className="flex gap-3 pt-2">
-                <Button type="submit" disabled={submitting} className="flex-1">
+                <Button type="submit" disabled={submitting || (isOnline && (loadingTechnicians || Boolean(techniciansError)))} className="flex-1">
                   {submitting ? "Booking..." : "Book Job"}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

@@ -23,6 +23,9 @@ import { calculateInvoiceTotals } from "@workspace/api-zod/invoice-totals";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { parseInvoiceSmsToken, verifyInvoiceSmsToken } from "../lib/invoice-sms-token";
+import { resolveJobTechnician } from "../lib/assignable-technician";
+import { findTechnicianLeaveConflict, sendTechnicianLeaveConflict } from "../lib/technician-leave-conflicts";
+import { findTechnicianJobClash, sendTechnicianJobClash } from "../lib/technician-job-clashes";
 
 const router: IRouter = Router();
 const invoiceLinkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -2177,18 +2180,27 @@ router.post("/invoices/:id/create-job", ...protect, async (req: AuthenticatedReq
     }
   }
 
-  // Auto-assign when tenant has only one active user
-  let finalTechnicianId = assigned_technician_id || null;
-  if (req.tenantId) {
-    const countResult = await supabaseAdmin
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("tenant_id", req.tenantId)
-      .eq("is_active", true);
-    if ((countResult.count ?? 0) <= 1) {
-      finalTechnicianId = req.userId!;
-    }
-  }
+  const { technicianId: finalTechnicianId, error: technicianError } = await resolveJobTechnician(req.tenantId!, assigned_technician_id);
+  if (technicianError) { res.status(500).json({ error: technicianError.message }); return; }
+
+  const leaveConflict = await findTechnicianLeaveConflict({
+    tenantId: req.tenantId!,
+    technicianId: finalTechnicianId,
+    scheduledDate: scheduled_date,
+    scheduledEndDate: null,
+    scheduledTime: scheduled_time || null,
+    durationMinutes: estimatedDuration,
+  });
+  if (leaveConflict) { sendTechnicianLeaveConflict(res, leaveConflict); return; }
+  const jobClash = await findTechnicianJobClash({
+    tenantId: req.tenantId!,
+    technicianId: finalTechnicianId,
+    scheduledDate: scheduled_date,
+    scheduledTime: scheduled_time || null,
+    allDay: !scheduled_time,
+    estimatedDuration,
+  });
+  if (jobClash && req.body.allow_job_clash !== true) { sendTechnicianJobClash(res, jobClash); return; }
 
   // Generate job ref number
   let jobRef: string | undefined;

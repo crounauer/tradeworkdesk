@@ -33,6 +33,7 @@ import { useAutoAssign } from "@/hooks/use-auto-assign";
 import { SmsSendDialog } from "@/components/sms-send-dialog";
 import { EmailAttachmentPicker, encodeEmailAttachments } from "@/components/email-attachment-picker";
 import { RebookDialog } from "@/components/rebook-dialog";
+import { confirmJobClash } from "@/lib/job-clash";
 import { JobVisits } from "@/components/job-visits";
 import { EmailConfirmationPanel } from "@/components/email-confirmation-panel";
 import { PartsSection } from "@/components/line-items/parts-section";
@@ -3496,7 +3497,6 @@ function CommentsSection({ jobId }: { jobId: string }) {
 }
 
 function ReturnVisitForm({ job, onClose, onScheduled }: { job: { id: string; status: string; scheduled_date: string }; onClose: () => void; onScheduled: () => void }) {
-  const update = useUpdateJob();
   const createNote = useCreateJobNote();
   const { toast } = useToast();
   const { isOnline, queueJobUpdate, queueJobNote } = useOffline();
@@ -3533,18 +3533,24 @@ function ReturnVisitForm({ job, onClose, onScheduled }: { job: { id: string; sta
         return;
       }
 
-      await createNote.mutateAsync({
-        jobId: job.id,
-        data: { content: noteContent },
-      });
-      await update.mutateAsync({
-        id: job.id,
-        data: {
-          status: "scheduled" as "scheduled" | "in_progress" | "completed" | "cancelled" | "requires_follow_up" | "awaiting_parts" | "invoiced" | "follow_up_scheduled",
+      const result = await confirmJobClash((allowJobClash) => customFetch(`${import.meta.env.BASE_URL}api/jobs/${job.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "scheduled",
           scheduled_date: returnDate,
           scheduled_time: returnTime || undefined,
-        },
-      });
+          allow_job_clash: allowJobClash,
+        }),
+      }));
+      if (!result.saved) return;
+      try {
+        await createNote.mutateAsync({ jobId: job.id, data: { content: noteContent } });
+      } catch (error) {
+        toast({ title: "Return visit scheduled, but note not saved", description: error instanceof Error ? error.message : "Please add the note manually.", variant: "destructive" });
+        onScheduled();
+        return;
+      }
       toast({ title: "Return visit scheduled", description: `Job rescheduled for ${returnDate}${returnTime ? ` at ${returnTime}` : ""}.` });
       onScheduled();
     } catch (e: unknown) {
@@ -3591,7 +3597,7 @@ function ReturnVisitForm({ job, onClose, onScheduled }: { job: { id: string; sta
   );
 }
 
-function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: JobLike; onClose: () => void; onEmailSent?: () => void; onFollowUpRequested?: () => void }) {
+export function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: JobLike; onClose: () => void; onEmailSent?: () => void; onFollowUpRequested?: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -3628,6 +3634,7 @@ function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: 
     },
     enabled: canAssignTechnician && isOnline,
   });
+  const soleTechnician = canAssignTechnician && isOnline && !techniciansError && technicians.length === 1 ? technicians[0] : undefined;
 
   const handleJobTypeChange = (jobTypeId: string) => {
     setSelectedJobTypeId(jobTypeId);
@@ -3715,8 +3722,9 @@ function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: 
     if (selectedFuelCategory) {
       updatePayload.fuel_category = selectedFuelCategory;
     }
-    if (canAssignTechnician && typeof data.assigned_technician_id === "string" && data.assigned_technician_id !== (job.assigned_technician_id || "")) {
-      updatePayload.assigned_technician_id = data.assigned_technician_id || null;
+    const assignedTechnicianId = soleTechnician?.id ?? data.assigned_technician_id;
+    if (canAssignTechnician && typeof assignedTechnicianId === "string" && assignedTechnicianId !== (job.assigned_technician_id || "")) {
+      updatePayload.assigned_technician_id = assignedTechnicianId || null;
     }
 
     setSaving(true);
@@ -3728,11 +3736,12 @@ function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: 
         return;
       }
 
-      await customFetch(`${import.meta.env.BASE_URL}api/jobs/${job.id}`, {
+      const result = await confirmJobClash((allowJobClash) => customFetch(`${import.meta.env.BASE_URL}api/jobs/${job.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updatePayload),
-      });
+        body: JSON.stringify({ ...updatePayload, allow_job_clash: allowJobClash }),
+      }));
+      if (!result.saved) return;
       qc.invalidateQueries({ queryKey: [`/api/jobs/${job.id}`] });
       qc.invalidateQueries({ queryKey: ["/api/jobs"] });
       qc.invalidateQueries({ queryKey: [`/api/jobs/${job.id}/schedule-history`] });
@@ -3850,18 +3859,22 @@ function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: 
           {canAssignTechnician && (
             <div className="space-y-2">
               <Label htmlFor="edit-job-technician">Assign Technician</Label>
-              <select
-                id="edit-job-technician"
-                className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
-                disabled={!isOnline || loadingTechnicians || Boolean(techniciansError)}
-                {...register("assigned_technician_id")}
-              >
-                <option value="">Unassigned</option>
-                {job.assigned_technician_id && !technicians.some(t => t.id === job.assigned_technician_id) && (
-                  <option value={job.assigned_technician_id}>{job.technician?.full_name || "Current technician"}</option>
-                )}
-                {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
-              </select>
+              {soleTechnician ? (
+                <Input id="edit-job-technician" value={soleTechnician.full_name} readOnly />
+              ) : (
+                <select
+                  id="edit-job-technician"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+                  disabled={!isOnline || loadingTechnicians || Boolean(techniciansError)}
+                  {...register("assigned_technician_id")}
+                >
+                  <option value="">Unassigned</option>
+                  {job.assigned_technician_id && !technicians.some(t => t.id === job.assigned_technician_id) && (
+                    <option value={job.assigned_technician_id}>{job.technician?.full_name || "Current technician"}</option>
+                  )}
+                  {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                </select>
+              )}
               {loadingTechnicians && <p className="text-xs text-muted-foreground">Loading technicians...</p>}
               {!isOnline && <p className="text-xs text-muted-foreground">Connect to the internet to change technician.</p>}
               {techniciansError && (
@@ -3903,7 +3916,7 @@ function EditJobForm({ job, onClose, onEmailSent, onFollowUpRequested }: { job: 
           <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background min-h-[80px]" {...register("description")} />
         </div>
         <div className="flex gap-3">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || (canAssignTechnician && isOnline && loadingTechnicians)}>
             <Check className="w-4 h-4 mr-2" /> {saving ? "Saving..." : "Save Changes"}
           </Button>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

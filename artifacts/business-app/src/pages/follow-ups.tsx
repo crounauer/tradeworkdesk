@@ -551,7 +551,8 @@ function BookJobDialog({
     enabled: open,
     staleTime: 60_000,
   });
-  const technicianUnavailable = !loadingTechnicians && !technicianError && Boolean(assignedTechnicianId) && !technicians.some(tech => tech.id === assignedTechnicianId);
+  const soleTechnician = !technicianError && technicians.length === 1 ? technicians[0] : undefined;
+  const technicianUnavailable = !soleTechnician && !loadingTechnicians && !technicianError && Boolean(assignedTechnicianId) && !technicians.some(tech => tech.id === assignedTechnicianId);
   const propertiesQuery = useQuery<{ properties?: Array<{ id: string; address_line1: string; postcode?: string | null }> }>({
     queryKey: ["/api/customers", followUp.customer_id],
     queryFn: async () => {
@@ -590,7 +591,7 @@ function BookJobDialog({
         scheduled_date: scheduledDate,
         scheduled_time: scheduledTime || null,
         property_id: followUp.property_id || propertyId,
-        assigned_technician_id: assignedTechnicianId || null,
+        assigned_technician_id: soleTechnician?.id ?? (assignedTechnicianId || null),
         carry_forward_parts: true,
         carry_forward_services: canCarryOriginal && carryForwardServices,
         carry_forward_time_entries: canCarryOriginal && carryForwardTimeEntries,
@@ -690,21 +691,25 @@ function BookJobDialog({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="booking-technician">Technician</Label>
-                <select
-                  id="booking-technician"
-                  value={assignedTechnicianId}
-                  onChange={(e) => setAssignedTechnicianId(e.target.value)}
-                  disabled={loadingTechnicians || technicianError}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                >
-                  <option value="">Leave unassigned</option>
-                  {assignedTechnicianId && !technicians.some(tech => tech.id === assignedTechnicianId) && (
-                    <option value={assignedTechnicianId} disabled>Previously assigned technician</option>
-                  )}
-                  {technicians.map((tech) => (
-                    <option key={tech.id} value={tech.id}>{tech.full_name}</option>
-                  ))}
-                </select>
+                {soleTechnician ? (
+                  <Input id="booking-technician" value={soleTechnician.full_name} readOnly />
+                ) : (
+                  <select
+                    id="booking-technician"
+                    value={assignedTechnicianId}
+                    onChange={(e) => setAssignedTechnicianId(e.target.value)}
+                    disabled={loadingTechnicians || technicianError}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">Leave unassigned</option>
+                    {assignedTechnicianId && !technicians.some(tech => tech.id === assignedTechnicianId) && (
+                      <option value={assignedTechnicianId} disabled>Previously assigned technician</option>
+                    )}
+                    {technicians.map((tech) => (
+                      <option key={tech.id} value={tech.id}>{tech.full_name}</option>
+                    ))}
+                  </select>
+                )}
                 {technicianError && <p role="alert" className="text-sm text-destructive">Unable to load technicians. <button type="button" className="underline" onClick={() => void refetchTechnicians()}>Retry</button></p>}
                 {technicianUnavailable && <p role="alert" className="text-sm text-destructive">The previously assigned technician is no longer available. Choose another technician or leave the job unassigned.</p>}
               </div>

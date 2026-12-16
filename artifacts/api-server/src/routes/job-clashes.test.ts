@@ -31,7 +31,9 @@ async function requestClashingBooking(
     let data: unknown = [];
     if (table === "tenants") data = { status: "active", plans: { max_users: 2 } };
     else if (table === "profiles" || table === "customers" || table === "properties") {
-      data = table === "profiles" && url.searchParams.get("select")?.includes("full_name") ? [] : { tenant_id: tenantId };
+      data = table === "profiles" && url.searchParams.has("can_be_assigned_jobs")
+        ? [{ id: engineerId }, { id: customerId }]
+        : table === "profiles" && url.searchParams.get("select")?.includes("full_name") ? [] : { tenant_id: tenantId };
     }
     else if (table === "company_settings") {
       if (init?.method === "PATCH") numberWrites++;
@@ -64,6 +66,15 @@ async function requestClashingBooking(
           scheduled_time: options.existingAllDay ? null : "09:00:00",
           all_day: options.existingAllDay === true, estimated_duration: 180, status: "scheduled",
         }];
+      } else if (init?.method === "PATCH") {
+        const updated = JSON.parse(String(init.body));
+        assert.equal("allow_job_clash" in updated, false);
+        data = {
+          id: jobId, customer_id: customerId, property_id: propertyId, job_type: "service",
+          status: "scheduled", priority: "medium", scheduled_date: "2026-10-25",
+          scheduled_time: "09:00:00", is_active: true,
+          created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+        };
       } else if (init?.method === "POST") {
         const inserted = JSON.parse(String(init.body));
         assert.equal("allow_job_clash" in inserted, false);
@@ -118,10 +129,10 @@ async function requestClashingBooking(
       }),
     }),
   });
-  if ((action === "create" || action === "follow-up") && options.allowJobClash === true && !options.leave && !options.expectLeaveWarning) {
-    assert.equal(response.status, 201, await response.clone().text());
+  if (options.allowJobClash === true && !options.leave && !options.expectLeaveWarning) {
+    assert.equal(response.status, action === "reschedule" ? 200 : 201, await response.clone().text());
     const body = await response.json() as { id?: string; job_id?: string };
-    assert.equal(action === "create" ? body.id : body.job_id, jobId);
+    assert.equal(action === "follow-up" ? body.job_id : body.id, jobId);
     assert.equal(clashChecks, 1);
     assert.equal(jobWrites, 1);
     if (action === "follow-up") assert.equal(numberWrites, 1);
@@ -207,8 +218,20 @@ test("A job clash override does not bypass technician leave", async t => {
   await requestClashingBooking(t, "create", { allowJobClash: true, leave: true });
 });
 
-test("A new-booking override cannot bypass rescheduling protection", async t => {
-  await requestClashingBooking(t, "reschedule", { allowJobClash: true });
+test("A rescheduling override cannot bypass technician leave", async t => {
+  await requestClashingBooking(t, "reschedule", { allowJobClash: true, leave: true });
+});
+
+test("Explicit confirmation permits rescheduling and rebooking over a job", async t => {
+  for (const action of ["reschedule", "rebook"] as const) {
+    await t.test(action, test => requestClashingBooking(test, action, { allowJobClash: true }));
+  }
+});
+
+test("Rescheduling and rebooking reject non-boolean overrides", async t => {
+  for (const action of ["reschedule", "rebook"] as const) {
+    await t.test(action, test => requestClashingBooking(test, action, { allowJobClash: "true" }));
+  }
 });
 
 test("Book Job warns before saving over all-day or overlapping timed leave that allows bookings", async t => {

@@ -21,6 +21,9 @@ const existing: Visit = {
 let visits: Visit[] = [];
 let writes: Array<{ method: string; body?: Record<string, unknown> }> = [];
 let clash = false;
+let confirmClash = false;
+let warning = "";
+let technicians = [technician];
 
 function QueryProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
@@ -36,16 +39,25 @@ const meta = {
     visits = [];
     writes = [];
     clash = false;
+    confirmClash = false;
+    warning = "";
+    technicians = [technician];
     const originalFetch = globalThis.fetch;
+    const originalConfirm = window.confirm;
+    window.confirm = (message) => { warning = message ?? ""; return confirmClash; };
     globalThis.fetch = async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : String(input), location.origin).pathname;
-      if (path === "/api/admin/assignable-users") return Response.json([technician]);
+      if (path === "/api/admin/assignable-users") return Response.json(technicians);
       if (path === "/api/jobs/job-1/visits" || path.startsWith("/api/jobs/job-1/visits/")) {
         const method = init?.method || "GET";
         if (method === "GET") return Response.json(visits);
         const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
         writes.push({ method, body });
-        if (clash) return Response.json({ error: "This technician already has job JOB-99 booked all day on 2026-11-16." }, { status: 409 });
+        if (clash && body?.allow_job_clash !== true) return Response.json({
+          error: "This technician already has job JOB-99 booked all day on 2026-11-16.",
+          code: "TECHNICIAN_JOB_CLASH",
+          conflict: { existing_job_id: "job-99", existing_job_ref: "JOB-99", scheduled_date: "2026-11-16", scheduled_time: null, estimated_duration: 60 },
+        }, { status: 409 });
         if (method === "DELETE") {
           visits = visits.filter(v => !path.endsWith(`/${v.id}`));
           return new Response(null, { status: 204 });
@@ -56,7 +68,7 @@ const meta = {
       }
       throw new Error(`Unexpected request: ${path}`);
     };
-    return () => { globalThis.fetch = originalFetch; };
+    return () => { globalThis.fetch = originalFetch; window.confirm = originalConfirm; };
   },
 } satisfies Meta<typeof JobVisits>;
 
@@ -89,7 +101,7 @@ export const SeparateDatesOnOneJob: Story = {
 };
 
 export const EditOneVisit: Story = {
-  beforeEach: () => { visits = [existing]; },
+  beforeEach: () => { visits = [existing]; technicians = [technician, { id: "engineer-2", full_name: "Other Engineer" }]; },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Edit visit" }));
@@ -103,6 +115,19 @@ export const EditOneVisit: Story = {
   },
 };
 
+export const AssignSoleTechnicianToUnassignedVisit: Story = {
+  beforeEach: () => { visits = [{ ...existing, assigned_technician_id: null }]; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Edit visit" }));
+    await waitFor(() => expect(canvas.getByLabelText("Technician")).toHaveValue("Test Engineer"));
+    await expect(canvas.queryByRole("option", { name: "Unassigned" })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Save Visit" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await expect(writes[0].body?.assigned_technician_id).toBe(technician.id);
+  },
+};
+
 export const RemoveOnlyOneVisit: Story = {
   beforeEach: () => { visits = [existing]; },
   play: async ({ canvasElement }) => {
@@ -112,6 +137,7 @@ export const RemoveOnlyOneVisit: Story = {
     await userEvent.click(dialog.getByRole("button", { name: "Remove visit" }));
     await waitFor(() => expect(canvas.queryByRole("button", { name: "Remove visit" })).not.toBeInTheDocument());
     await expect(writes).toEqual([{ method: "DELETE", body: undefined }]);
+    if (!canvasElement.querySelector("details")?.open) await userEvent.click(canvas.getByText("Scheduled Visits"));
     await expect(canvas.getByText(/Primary visit:/)).toBeVisible();
   },
 };
@@ -122,9 +148,24 @@ export const ClashKeepsFormOpen: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Edit visit" }));
     await userEvent.click(canvas.getByRole("button", { name: "Save Visit" }));
-    await expect(await within(canvasElement.ownerDocument.body).findByText(/This technician already has job JOB-99/)).toBeVisible();
+    await waitFor(() => expect(warning).toContain("JOB-99"));
+    await expect(writes).toHaveLength(1);
     await expect(canvas.getByLabelText("Visit date")).toHaveValue("2026-11-16");
     await expect(canvas.getByRole("button", { name: "Save Visit" })).toBeEnabled();
+  },
+};
+
+export const ConfirmClashingVisit: Story = {
+  beforeEach: () => { visits = [existing]; clash = true; confirmClash = true; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Edit visit" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Save Visit" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    await expect(warning).toContain("double-book");
+    await expect(writes[0].body?.allow_job_clash).toBe(false);
+    await expect(writes[1].body).toEqual({ ...writes[0].body, allow_job_clash: true });
+    await waitFor(() => expect(canvas.queryByRole("button", { name: "Save Visit" })).not.toBeInTheDocument());
   },
 };
 
@@ -133,6 +174,7 @@ export const TechnicianReadOnly: Story = {
   beforeEach: () => { visits = [existing]; },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Scheduled Visits"));
     await expect(await canvas.findByText("Continue work")).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Add Visit" })).not.toBeInTheDocument();
     await expect(canvas.queryByRole("button", { name: "Edit visit" })).not.toBeInTheDocument();

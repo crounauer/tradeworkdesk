@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect, DragEvent, MouseEvent } from "react";
-import { customFetch, useUpdateJob } from "@workspace/api-client-react";
+import { customFetch } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useCalendarData } from "@/hooks/use-calendar-data";
 import { AppointmentConfirmationBadge } from "@/components/appointment-confirmation-badge";
+import { confirmJobClash } from "@/lib/job-clash";
 import { BUSINESS_DAY_START_MINUTES, BUSINESS_DAY_END_MINUTES, BUSINESS_DAY_DURATION_MINUTES,
   durationLabel, getJobDurationMinutes, isAllDayJob, parseHourMinute, getBookedWork,
   getScheduleWarnings, isActiveAppointment } from "@/lib/schedule";
@@ -320,7 +321,6 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
   const { profile } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const updateJob = useUpdateJob();
 
   const [, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
@@ -655,23 +655,30 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
       setLocalOverrides((prev) => ({ ...prev, [jobId]: override }));
 
       try {
-        if (job.visit_id && job.job_id) {
-          await customFetch(`/api/jobs/${job.job_id}/visits/${job.visit_id}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              scheduled_date: updateData.scheduled_date || oldDateStr,
-              scheduled_time: (newTime !== undefined ? newTime : oldTime)?.slice(0, 5) || null,
-              all_day: newTime === undefined ? job.all_day === true : newTime === null,
-              estimated_duration: newTime ? job.estimated_duration || 60 : job.estimated_duration,
-              assigned_technician_id: job.assigned_technician_id || null,
-            }),
-          });
-          qc.invalidateQueries({ queryKey: ["/api/jobs", job.job_id, "visits"] });
-        } else {
-          await updateJob.mutateAsync({
-            id: jobId,
-            data: updateData as { scheduled_date: string },
-          });
+        const result = await confirmJobClash(async (allowJobClash) => {
+          if (job.visit_id && job.job_id) {
+            await customFetch(`/api/jobs/${job.job_id}/visits/${job.visit_id}`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                scheduled_date: updateData.scheduled_date || oldDateStr,
+                scheduled_time: (newTime !== undefined ? newTime : oldTime)?.slice(0, 5) || null,
+                all_day: newTime === undefined ? job.all_day === true : newTime === null,
+                estimated_duration: newTime ? job.estimated_duration || 60 : job.estimated_duration,
+                assigned_technician_id: job.assigned_technician_id || null,
+                allow_job_clash: allowJobClash,
+              }),
+            });
+            qc.invalidateQueries({ queryKey: ["/api/jobs", job.job_id, "visits"] });
+          } else {
+            await customFetch(`/api/jobs/${jobId}`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...updateData, allow_job_clash: allowJobClash }),
+            });
+          }
+        });
+        if (!result.saved) {
+          setLocalOverrides((prev) => { const n = { ...prev }; delete n[jobId]; return n; });
+          return;
         }
         qc.invalidateQueries({ queryKey: ["api/jobs"] });
         qc.invalidateQueries({ queryKey: ["/api/calendar"] });
@@ -701,7 +708,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
         });
       }
     },
-    [canDrag, calendarJobs, updateJob, qc, toast]
+    [canDrag, calendarJobs, qc, toast]
   );
 
   const headerTitle =
@@ -766,22 +773,29 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
       setLocalOverrides((prev) => ({ ...prev, [jobId]: override }));
 
       try {
-        if (job.visit_id && job.job_id) {
-          await customFetch(`/api/jobs/${job.job_id}/visits/${job.visit_id}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              scheduled_date: updateData.scheduled_date || oldDateStr,
-              scheduled_time: job.scheduled_time?.slice(0, 5) || null, all_day: job.all_day === true,
-              estimated_duration: job.estimated_duration,
-              assigned_technician_id: technicianId,
-            }),
-          });
-          qc.invalidateQueries({ queryKey: ["/api/jobs", job.job_id, "visits"] });
-        } else {
-          await updateJob.mutateAsync({
-            id: jobId,
-            data: updateData as unknown as { scheduled_date: string },
-          });
+        const result = await confirmJobClash(async (allowJobClash) => {
+          if (job.visit_id && job.job_id) {
+            await customFetch(`/api/jobs/${job.job_id}/visits/${job.visit_id}`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                scheduled_date: updateData.scheduled_date || oldDateStr,
+                scheduled_time: job.scheduled_time?.slice(0, 5) || null, all_day: job.all_day === true,
+                estimated_duration: job.estimated_duration,
+                assigned_technician_id: technicianId,
+                allow_job_clash: allowJobClash,
+              }),
+            });
+            qc.invalidateQueries({ queryKey: ["/api/jobs", job.job_id, "visits"] });
+          } else {
+            await customFetch(`/api/jobs/${jobId}`, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...updateData, allow_job_clash: allowJobClash }),
+            });
+          }
+        });
+        if (!result.saved) {
+          setLocalOverrides((prev) => { const n = { ...prev }; delete n[jobId]; return n; });
+          return;
         }
         qc.invalidateQueries({ queryKey: ["api/jobs"] });
         qc.invalidateQueries({ queryKey: ["/api/calendar"] });
@@ -801,7 +815,7 @@ export default function ScheduleCalendar({ onDayAction }: ScheduleCalendarProps 
         });
       }
     },
-    [canDrag, calendarJobs, visibleTechs, updateJob, qc, toast]
+    [canDrag, calendarJobs, visibleTechs, qc, toast]
   );
 
   return (

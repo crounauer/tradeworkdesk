@@ -18,6 +18,7 @@ export const jobVisitBody = z.object({
   estimated_duration: z.number().int().positive().max(1440).nullable(),
   assigned_technician_id: z.string().uuid().nullable(),
   notes: z.string().trim().max(4000).nullable().optional(),
+  allow_job_clash: z.boolean().optional(),
 }).strict().superRefine((value, ctx) => {
   if (!value.all_day && (!value.scheduled_time || !value.estimated_duration)) {
     ctx.addIssue({ code: "custom", message: "Timed visits require a start time and duration." });
@@ -68,8 +69,9 @@ async function saveVisit(req: AuthenticatedRequest, res: Parameters<typeof sendT
     if (error) throw new Error(`Unable to load visit: ${error.message}`);
     if (!data) { res.status(404).json({ error: "Visit not found." }); return; }
   }
+  const { allow_job_clash, ...visitData } = body.data;
   const payload = {
-    ...body.data,
+    ...visitData,
     scheduled_time: body.data.all_day ? null : body.data.scheduled_time,
     estimated_duration: body.data.all_day ? null : body.data.estimated_duration,
   };
@@ -92,7 +94,7 @@ async function saveVisit(req: AuthenticatedRequest, res: Parameters<typeof sendT
     allDay: payload.all_day, estimatedDuration: payload.estimated_duration,
     excludeJobId: visitId ?? undefined,
   });
-  if (clash) { sendTechnicianJobClash(res, clash); return; }
+  if (clash && allow_job_clash !== true) { sendTechnicianJobClash(res, clash); return; }
   const query = visitId
     ? supabaseAdmin.from("job_visits").update({ ...payload, updated_at: new Date().toISOString() })
       .eq("tenant_id", req.tenantId!).eq("job_id", job.id).eq("id", visitId)

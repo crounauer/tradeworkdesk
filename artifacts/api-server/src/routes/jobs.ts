@@ -43,6 +43,7 @@ import { generateInvoicePdf } from "../lib/invoice-pdf";
 import { buildPdfData } from "../lib/invoice-pdf-data";
 import { getPropertyTenantContacts } from "../lib/property-tenants";
 import { getFormFuelType } from "../lib/service-record-pdf-fuel";
+import { resolveJobTechnician } from "../lib/assignable-technician";
 
 const router: IRouter = Router();
 const requireEditableBilling = jobBillingLock(supabaseAdmin);
@@ -912,18 +913,8 @@ router.post("/jobs", requireAuth, requireTenant, requireRole("admin", "office_st
   const parsedEstimatedDuration = Number((jobCoreData as { estimated_duration?: unknown }).estimated_duration ?? 0);
   const hasEstimatedDuration = Number.isFinite(parsedEstimatedDuration) && parsedEstimatedDuration > 0;
 
-  let autoAssignedTechnicianId = jobCoreData.assigned_technician_id;
-  if (req.tenantId) {
-    // Auto-assign to the creator when there is only one active user.
-    const { count } = await supabaseAdmin
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("tenant_id", req.tenantId)
-      .eq("is_active", true);
-    if ((count ?? 0) <= 1) {
-      autoAssignedTechnicianId = req.userId!;
-    }
-  }
+  const { technicianId: autoAssignedTechnicianId, error: technicianError } = await resolveJobTechnician(req.tenantId!, jobCoreData.assigned_technician_id);
+  if (technicianError) { res.status(500).json({ error: technicianError.message }); return; }
 
   let generatedJobRef: string | undefined;
   if (req.tenantId) {
@@ -1342,6 +1333,33 @@ router.post("/jobs/:id/duplicate", requireAuth, requireTenant, requireRole("admi
     return addOneYear(original.scheduled_end_date);
   })();
 
+  const duplicateConflict = await findTechnicianLeaveConflict({
+    tenantId: req.tenantId!,
+    technicianId: original.assigned_technician_id ?? null,
+    scheduledDate: newScheduledDate,
+    scheduledEndDate: newScheduledEndDate,
+    scheduledTime: overrideTime ?? original.scheduled_time ?? null,
+    durationMinutes: original.estimated_duration ?? null,
+  });
+  if (duplicateConflict) {
+    sendTechnicianLeaveConflict(res, duplicateConflict);
+    return;
+  }
+
+  const duplicateJobClash = await findTechnicianJobClash({
+    tenantId: req.tenantId!,
+    technicianId: original.assigned_technician_id ?? null,
+    scheduledDate: newScheduledDate,
+    scheduledEndDate: newScheduledEndDate,
+    allDay: original.all_day,
+    scheduledTime: overrideTime ?? original.scheduled_time ?? null,
+    estimatedDuration: original.estimated_duration ?? null,
+  });
+  if (duplicateJobClash && req.body?.allow_job_clash !== true) {
+    sendTechnicianJobClash(res, duplicateJobClash);
+    return;
+  }
+
   // Generate new job_ref using same counter logic as create
   let newJobRef: string | undefined;
   if (req.tenantId) {
@@ -1379,33 +1397,6 @@ router.post("/jobs/:id/duplicate", requireAuth, requireTenant, requireRole("admi
         .eq("tenant_id", req.tenantId)
         .eq("singleton_id", SINGLETON_ID);
     }
-  }
-
-  const duplicateConflict = await findTechnicianLeaveConflict({
-    tenantId: req.tenantId!,
-    technicianId: original.assigned_technician_id ?? null,
-    scheduledDate: newScheduledDate,
-    scheduledEndDate: newScheduledEndDate,
-    scheduledTime: overrideTime ?? original.scheduled_time ?? null,
-    durationMinutes: original.estimated_duration ?? null,
-  });
-  if (duplicateConflict) {
-    sendTechnicianLeaveConflict(res, duplicateConflict);
-    return;
-  }
-
-  const duplicateJobClash = await findTechnicianJobClash({
-    tenantId: req.tenantId!,
-    technicianId: original.assigned_technician_id ?? null,
-    scheduledDate: newScheduledDate,
-    scheduledEndDate: newScheduledEndDate,
-    allDay: original.all_day,
-    scheduledTime: overrideTime ?? original.scheduled_time ?? null,
-    estimatedDuration: original.estimated_duration ?? null,
-  });
-  if (duplicateJobClash) {
-    sendTechnicianJobClash(res, duplicateJobClash);
-    return;
   }
 
   const { data: newJob, error: insertErr } = await supabaseAdmin
@@ -1764,7 +1755,7 @@ router.patch("/jobs/:id", requireAuth, requireTenant, requirePlanFeature("job_ma
       estimatedDuration: effectiveEstimatedDuration,
       excludeJobId: params.data.id,
     });
-    if (updateJobClash) {
+    if (updateJobClash && req.body?.allow_job_clash !== true) {
       sendTechnicianJobClash(res, updateJobClash);
       return;
     }

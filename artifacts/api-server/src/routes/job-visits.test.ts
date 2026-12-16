@@ -125,6 +125,26 @@ test("Clashing visits on the same job are rejected", async t => {
   assert.equal(writes.length, 0);
 });
 
+test("A confirmed visit clash saves without persisting the override", async t => {
+  for (const method of ["post", "patch"] as const) {
+    await t.test(method, async t => {
+      const { response, writes } = await request(t, { method, clash: true, body: { ...payload, allow_job_clash: true } });
+      assert.equal(response.status, method === "post" ? 201 : 200);
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].body?.allow_job_clash, undefined);
+    });
+  }
+});
+
+test("A visit clash override does not bypass leave or a failed availability check", async t => {
+  for (const options of [{ leave: true }, { failAvailability: true }]) {
+    await t.test(options.leave ? "leave" : "availability failure", async t => {
+      const { response, writes } = await request(t, { ...options, clash: true, body: { ...payload, allow_job_clash: true } });
+      assert.equal(response.status, options.leave ? 409 : 500);
+      assert.equal(writes.length, 0);
+    });
+  }
+});
 test("Engineer leave blocks additional visits", async t => {
   const { response, writes } = await request(t, { leave: true });
   assert.equal(response.status, 409);

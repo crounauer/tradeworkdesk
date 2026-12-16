@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useListCustomers, useListProperties } from "@workspace/api-client-react";
+import { customFetch, useListCustomers, useListProperties } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { SmsSendDialog } from "@/components/sms-send-dialog";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { createJobType } from "@/lib/create-job-type";
 import { BookingConfirmationPanel } from "@/components/booking-confirmation-panel";
+import { confirmJobClash } from "@/lib/job-clash";
 import {
   ArrowLeft, Phone, Mail, MapPin, MessageSquare, Send,
   Briefcase, Clock, Edit, Check, X, Trash2,
@@ -1539,6 +1540,7 @@ function ConvertToJobDialog({ open, onOpenChange, enquiry, onConverted }: {
     },
     enabled: open,
   });
+  const soleTechnician = !techniciansError && technicians.length === 1 ? technicians[0] : undefined;
   const { data: customers } = useListCustomers();
   const { data: properties } = useListProperties();
   const { data: jobTypes = [] } = useQuery<JobType[]>({
@@ -1588,7 +1590,7 @@ function ConvertToJobDialog({ open, onOpenChange, enquiry, onConverted }: {
         priority,
         scheduled_date: scheduledDate,
         scheduled_time: scheduledTime || undefined,
-        assigned_technician_id: assignedTechnicianId || undefined,
+        assigned_technician_id: soleTechnician?.id ?? (assignedTechnicianId || undefined),
         description: description || undefined,
       };
 
@@ -1638,19 +1640,15 @@ function ConvertToJobDialog({ open, onOpenChange, enquiry, onConverted }: {
         }
       }
 
-      const res = await fetch(`/api/enquiries/${enquiry.id}/convert`, {
+      const saved = await confirmJobClash((allowJobClash) => customFetch<{ job_id: string }>(`/api/enquiries/${enquiry.id}/convert`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Conversion failed");
-      }
-      const result = await res.json();
+        body: JSON.stringify({ ...body, allow_job_clash: allowJobClash }),
+      }));
+      if (!saved.saved) return;
       toast({ title: "Converted!", description: "Enquiry converted to a job." });
 
-      setEmailPrompt({ jobId: result.job_id });
+      setEmailPrompt({ jobId: saved.value.job_id });
     } catch (err) {
       toast({ title: "Error", description: err instanceof Error ? err.message : "Something went wrong", variant: "destructive" });
     } finally {
@@ -1854,16 +1852,20 @@ function ConvertToJobDialog({ open, onOpenChange, enquiry, onConverted }: {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="convert-assigned-engineer">Assign Engineer</Label>
-              <select
-                id="convert-assigned-engineer"
-                className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
-                value={assignedTechnicianId}
-                onChange={e => setAssignedTechnicianId(e.target.value)}
-                disabled={loadingTechnicians || !!techniciansError}
-              >
-                <option value="">{loadingTechnicians ? "Loading engineers..." : "Unassigned"}</option>
-                {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
-              </select>
+              {soleTechnician ? (
+                <Input id="convert-assigned-engineer" value={soleTechnician.full_name} readOnly />
+              ) : (
+                <select
+                  id="convert-assigned-engineer"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+                  value={assignedTechnicianId}
+                  onChange={e => setAssignedTechnicianId(e.target.value)}
+                  disabled={loadingTechnicians || !!techniciansError}
+                >
+                  <option value="">{loadingTechnicians ? "Loading engineers..." : "Unassigned"}</option>
+                  {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                </select>
+              )}
               {techniciansError && <p role="alert" className="text-sm text-destructive">{techniciansError.message}</p>}
             </div>
             <div className="space-y-1.5">
@@ -1873,7 +1875,7 @@ function ConvertToJobDialog({ open, onOpenChange, enquiry, onConverted }: {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <Button type="submit" disabled={submitting} className="flex-1 bg-emerald-600 hover:bg-emerald-700">
+            <Button type="submit" disabled={submitting || loadingTechnicians || Boolean(techniciansError)} className="flex-1 bg-emerald-600 hover:bg-emerald-700">
               {submitting ? "Converting..." : "Convert to Job"}
             </Button>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

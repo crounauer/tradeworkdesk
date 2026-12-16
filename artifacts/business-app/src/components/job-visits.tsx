@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
+import { confirmJobClash } from "@/lib/job-clash";
 import { ChevronDown } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -49,6 +50,7 @@ export function JobVisits({ job, canManage }: { job: JobSchedule; canManage: boo
     queryKey: ["/api/admin/assignable-users"],
     queryFn: () => customFetch("/api/admin/assignable-users"),
   });
+  const soleTechnician = !staffError && technicians.length === 1 ? technicians[0] : undefined;
   const canSchedule = canManage && !["completed", "cancelled", "invoiced"].includes(job.status);
   const technicianName = (id: string | null | undefined) => id
     ? technicians.find(t => t.id === id)?.full_name || "Assigned technician" : "Unassigned";
@@ -75,15 +77,17 @@ export function JobVisits({ job, canManage }: { job: JobSchedule; canManage: boo
     event.preventDefault();
     setSaving(true);
     try {
-      await customFetch(`/api/jobs/${job.id}/visits${editing === "new" ? "" : `/${editing}`}`, {
+      const result = await confirmJobClash((allowJobClash) => customFetch(`/api/jobs/${job.id}/visits${editing === "new" ? "" : `/${editing}`}`, {
         method: editing === "new" ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           scheduled_date: form.date, scheduled_time: form.allDay ? null : form.time,
           estimated_duration: form.allDay ? null : Number(form.duration), all_day: form.allDay,
-          assigned_technician_id: form.technician || null, notes: form.notes.trim() || null,
+          assigned_technician_id: soleTechnician?.id ?? (form.technician || null), notes: form.notes.trim() || null,
+          allow_job_clash: allowJobClash,
         }),
-      });
+      }));
+      if (!result.saved) return;
       await refresh();
       setEditing(null);
       toast({ title: "Visit saved", description: "This date is scheduled under the same job." });
@@ -152,11 +156,15 @@ export function JobVisits({ job, canManage }: { job: JobSchedule; canManage: boo
             <div className="space-y-1"><Label htmlFor="visit-date">Visit date</Label><Input id="visit-date" type="date" required value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
             <div className="space-y-1">
               <Label htmlFor="visit-technician">Technician</Label>
-              <select id="visit-technician" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" value={form.technician} disabled={loadingStaff || Boolean(staffError)} onChange={e => setForm(f => ({ ...f, technician: e.target.value }))}>
-                <option value="">Unassigned</option>
-                {form.technician && !technicians.some(t => t.id === form.technician) && <option value={form.technician}>Current technician</option>}
-                {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
-              </select>
+              {soleTechnician ? (
+                <Input id="visit-technician" value={soleTechnician.full_name} readOnly />
+              ) : (
+                <select id="visit-technician" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" value={form.technician} disabled={loadingStaff || Boolean(staffError)} onChange={e => setForm(f => ({ ...f, technician: e.target.value }))}>
+                  <option value="">Unassigned</option>
+                  {form.technician && !technicians.some(t => t.id === form.technician) && <option value={form.technician}>Current technician</option>}
+                  {technicians.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                </select>
+              )}
             </div>
             {!form.allDay && <>
               <div className="space-y-1"><Label htmlFor="visit-time">Start time</Label><Input id="visit-time" type="time" required value={form.time} onChange={e => setForm(f => ({ ...f, time: e.target.value }))} /></div>
