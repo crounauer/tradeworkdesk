@@ -35,9 +35,10 @@ export default function SchemaMarkup({ site, domain, pageType = "inner", breadcr
   if (company?.phone) localBusiness.telephone = company.phone;
   if (company?.email) localBusiness.email = company.email;
   if (website.tagline) localBusiness.description = website.tagline;
-  if (website.logo_url) {
-    localBusiness.logo = website.logo_url;
-    localBusiness.image = website.logo_url;
+  const logoUrl = website.logo_url || company?.logo_url;
+  if (logoUrl) {
+    localBusiness.logo = logoUrl;
+    localBusiness.image = logoUrl;
   }
 
   const streetAddress = [company?.address_line1, company?.address_line2]
@@ -117,6 +118,19 @@ export default function SchemaMarkup({ site, domain, pageType = "inner", breadcr
 
   // ── WebSite (homepage only) ──────────────────────────────────────────────
   if (pageType === "home") {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": localBusiness["@id"],
+      name: displayName,
+      url: siteUrl,
+      ...(localBusiness.description ? { description: localBusiness.description } : {}),
+      ...(localBusiness.logo ? { logo: localBusiness.logo } : {}),
+      ...(localBusiness.telephone ? { telephone: localBusiness.telephone } : {}),
+      ...(localBusiness.email ? { email: localBusiness.email } : {}),
+      ...(localBusiness.address ? { address: localBusiness.address } : {}),
+      ...(localBusiness.sameAs ? { sameAs: localBusiness.sameAs } : {}),
+    });
     schemas.push({
       "@context": "https://schema.org",
       "@type": "WebSite",

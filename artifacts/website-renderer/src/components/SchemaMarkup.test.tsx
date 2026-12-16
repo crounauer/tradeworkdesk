@@ -61,7 +61,28 @@ test("business markup includes tenant-provided service area, full address and va
   assert.equal(business.areaServed, "York and surrounding villages");
   assert.equal(business.address.streetAddress, "1 High Street, Unit 2");
   assert.deepEqual(business.sameAs, ["https://facebook.com/heatingco", "https://instagram.com/heatingco"]);
-  assert.equal(JSON.parse(scripts[1][1]).publisher["@id"], business["@id"]);
+  const organization = JSON.parse(scripts[1][1]);
+  assert.equal(organization["@type"], "Organization");
+  assert.equal(organization["@id"], business["@id"]);
+  assert.equal(organization.name, business.name);
+  assert.equal(organization.url, business.url);
+  assert.deepEqual(organization.address, business.address);
+  assert.deepEqual(organization.sameAs, business.sameAs);
+  assert.equal(JSON.parse(scripts[2][1]).publisher["@id"], organization["@id"]);
+});
+
+test("organization uses the website logo or falls back to the company logo", () => {
+  const site = siteData();
+  assert.ok(site.company);
+  site.company.logo_url = "https://example.com/company-logo.png";
+  const markup = () => {
+    const html = renderToStaticMarkup(<SchemaMarkup site={site} domain="example.com" pageType="home" />);
+    return [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)]
+      .map((match) => JSON.parse(match[1]));
+  };
+  assert.equal(markup()[1].logo, site.company.logo_url);
+  site.website.logo_url = "https://example.com/website-logo.png";
+  assert.equal(markup()[1].logo, site.website.logo_url);
 });
 
 test("markup omits missing optional details and safely serializes tenant text", () => {
