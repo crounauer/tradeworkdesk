@@ -50,6 +50,8 @@ import { ImagePickerField } from "@/components/image-picker-field";
 import { modernTradePages } from "@/twd/templates/modernTrade.pages";
 import { HeroBlock as HeroPreviewBlock, SiteHeaderBlock as SiteHeaderPreviewBlock } from "@/twd/blocks";
 import { cn } from "@/lib/utils";
+import { PublishedHtmlLinkField, PublishedPageLinkField, type PublishedPageLink } from "@/features/website-builder/PublishedPageLinkField";
+import { findNewInvalidPageLinks } from "@/features/website-builder/websiteLinkValidation";
 import {
   ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown,
   Eye, EyeOff, Globe, Save, Loader2, ChevronRight,
@@ -80,6 +82,7 @@ type BlockType =
   | "accreditations"
   | "why_choose_us"
   | "feature_cards"
+  | "detail_section"
   | "features_bar"
   | "faq"
   | "process"
@@ -166,11 +169,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
     singleton: true,
     defaultContent: {
       logoText: "Your Business",
-      navItems: [
-        { label: "Home", href: "/" },
-        { label: "Services", href: "/services" },
-        { label: "Contact", href: "/contact" },
-      ],
+      navItems: [],
       phone: "01224 000000",
       ctaLabel: "Book a visit",
       ctaHref: "#contact",
@@ -193,7 +192,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       heading: "Your Hero Heading",
       subheading: "Describe your business, service area and value proposition.",
       cta_text: "Get a Free Quote",
-      cta_url: "/contact",
+      cta_url: "",
       trustBadges: ["Fully Insured", "Local Engineers", "Fast Response", "Free Quotes"],
       hero_style: "default",
       variant: "default",
@@ -223,7 +222,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       heading: "Need help with your heating?",
       subheading: "Speak to our team and get a free, no-obligation quote.",
       cta_text: "Get a Free Quote",
-      cta_url: "/contact",
+      cta_url: "",
       secondary_cta_text: "Call Us",
       secondary_cta_url: "tel:+441224000000",
       layout_variant: "center-banner",
@@ -462,7 +461,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       heading: "How It Works",
       subheading: "Getting started is easy.",
       cta_text: "Get a Free Quote",
-      cta_url: "/contact",
+      cta_url: "",
       steps: [
         { icon: "📞", title: "Get in Touch", description: "Call us or fill in the form. We'll discuss your needs and arrange a visit." },
         { icon: "🔍", title: "Free Survey", description: "We assess your property and provide a detailed, transparent quote." },
@@ -480,7 +479,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       heading: "Areas We Cover",
       subheading: "We serve customers across the local area. Contact us to check availability in your postcode.",
       cta_text: "Check Availability",
-      cta_url: "/contact",
+      cta_url: "",
       areas: [],
     },
   },
@@ -498,7 +497,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
           image_url: "",
           description: "Describe the project, the challenge, and the outcome.",
           cta_text: "Start Your Project",
-          cta_url: "/contact",
+          cta_url: "",
         },
       ],
     },
@@ -551,7 +550,7 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       primary_label: "Call Now",
       primary_href: "tel:+441224000000",
       secondary_label: "Book Online",
-      secondary_href: "/book",
+      secondary_href: "",
       background_color: "#0f172a",
       text_color: "#ffffff",
       enabled: true,
@@ -587,15 +586,8 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
       description: "Trusted local experts for heating, plumbing and renewables.",
       phone: "",
       email: "",
-      navItems: [
-        { label: "Home", href: "/" },
-        { label: "Services", href: "/services" },
-        { label: "Contact", href: "/contact" },
-      ],
-      legalLinks: [
-        { label: "Privacy Policy", href: "/privacy" },
-        { label: "Terms", href: "/terms" },
-      ],
+      navItems: [],
+      legalLinks: [],
       variant: "default",
       layout: "default",
       background: "default",
@@ -957,6 +949,7 @@ function resolveEditorType(blockType: string): BlockType | "generic" {
   if (known.includes(t as BlockType)) return t as BlockType;
 
   if (t === "service_rates" || t === "services.rates" || t.includes("service_rate")) return "service_rates";
+  if (t === "service_detail" || t === "area_detail_hero" || t === "detail_section") return "detail_section";
   if (t === "data_table" || t === "data.table" || t === "table" || t === "spreadsheet" || t.includes("data_table")) return "data_table";
   if (t.includes("sticky_mobile_cta")) return "sticky_mobile_cta";
   if (t === "site.header" || t.includes("site.header")) return "site.header";
@@ -997,6 +990,10 @@ function BlockEditor({
   onTogglePreview,
   backgroundInheritOptions,
   websiteRateServices,
+  publishedPages,
+  pagesStatus,
+  domains,
+  domainsStatus,
 }: {
   block: Block;
   onChange: (content: Record<string, unknown>) => void;
@@ -1005,9 +1002,21 @@ function BlockEditor({
   onTogglePreview?: (enabled: boolean) => void;
   backgroundInheritOptions: BackgroundInheritOption[];
   websiteRateServices: WebsiteRateService[];
+  publishedPages: PublishedPageLink[];
+  pagesStatus: "loading" | "error" | "ready";
+  domains: string[];
+  domainsStatus: "loading" | "error" | "ready";
 }) {
   const c = block.content;
   const editorType = resolveEditorType(block.block_type);
+  const linkField = (value: string, onChange: (value: string) => void, className?: string) => (
+    <PublishedPageLinkField value={value} onChange={onChange} pages={publishedPages} pagesStatus={pagesStatus} domains={domains} domainsStatus={domainsStatus} className={className} />
+  );
+  const htmlLinkField = (body: string) => (
+    <PublishedHtmlLinkField pages={publishedPages} pagesStatus={pagesStatus} onInsert={(link) =>
+      onChange(syncBlockContent(c, { html: `${body}${body ? " " : ""}${link}`, body: `${body}${body ? " " : ""}${link}`, text: `${body}${body ? " " : ""}${link}` }, { html: ["body", "text"], body: ["html", "text"], text: ["html", "body"] }))
+    } />
+  );
 
   // Records colours set on this block so they survive a site-theme override.
   const commit = (next: Record<string, unknown>, touchedKeys: string[]) => {
@@ -1145,7 +1154,7 @@ function BlockEditor({
                   <FieldRow label="Location Text"><Input value={locationText} onChange={(e) => set("locationText", e.target.value)} placeholder="Reading & Surrounding Areas" /></FieldRow>
                   <FieldRow label="Phone"><Input value={phone} onChange={(e) => set("phone", e.target.value)} placeholder="01234 567890" /></FieldRow>
                   <FieldRow label="CTA Label"><Input value={ctaLabel} onChange={(e) => set("ctaLabel", e.target.value)} placeholder="Call Now" /></FieldRow>
-                  <FieldRow label="CTA URL"><Input value={ctaHref} onChange={(e) => set("ctaHref", e.target.value)} placeholder="#contact" /></FieldRow>
+                  <FieldRow label="CTA URL">{linkField(ctaHref, (value) => set("ctaHref", value))}</FieldRow>
 
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">Navigation Source</Label>
@@ -1354,9 +1363,9 @@ function BlockEditor({
             </FieldRow>
             <FieldRow label="Subheading"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
             <FieldRow label="Primary Button Text"><Input value={primaryText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-            <FieldRow label="Primary Button URL"><Input value={primaryUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+            <FieldRow label="Primary Button URL">{linkField(primaryUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
             <FieldRow label="Secondary Button Text (optional)"><Input value={secondaryText} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_text: e.target.value, secondaryCtaLabel: e.target.value, secondaryButtonText: e.target.value }, { secondary_cta_text: ["secondaryCtaLabel", "secondaryButtonText"], secondaryCtaLabel: ["secondary_cta_text", "secondaryButtonText"], secondaryButtonText: ["secondary_cta_text", "secondaryCtaLabel"] }))} /></FieldRow>
-            <FieldRow label="Secondary Button URL"><Input value={secondaryUrl} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_url: e.target.value, secondaryCtaHref: e.target.value, secondaryButtonUrl: e.target.value }, { secondary_cta_url: ["secondaryCtaHref", "secondaryButtonUrl"], secondaryCtaHref: ["secondary_cta_url", "secondaryButtonUrl"], secondaryButtonUrl: ["secondary_cta_url", "secondaryCtaHref"] }))} placeholder="/services" /></FieldRow>
+            <FieldRow label="Secondary Button URL">{linkField(secondaryUrl, (value) => onChange(syncBlockContent(c, { secondary_cta_url: value, secondaryCtaHref: value, secondaryButtonUrl: value }, { secondary_cta_url: ["secondaryCtaHref", "secondaryButtonUrl"], secondaryCtaHref: ["secondary_cta_url", "secondaryButtonUrl"], secondaryButtonUrl: ["secondary_cta_url", "secondaryCtaHref"] })))}</FieldRow>
 
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Trust Items (icon + text)</Label>
@@ -1670,9 +1679,9 @@ function BlockEditor({
                 </FieldRow>
                 <FieldRow label="Subheading"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
                 <FieldRow label="Primary Button Text"><Input value={primaryText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-                <FieldRow label="Primary Button URL"><Input value={primaryUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+                <FieldRow label="Primary Button URL">{linkField(primaryUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
                 <FieldRow label="Secondary Button Text (optional)"><Input value={secondaryText} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_text: e.target.value, secondaryCtaLabel: e.target.value, secondaryButtonText: e.target.value }, { secondary_cta_text: ["secondaryCtaLabel", "secondaryButtonText"], secondaryCtaLabel: ["secondary_cta_text", "secondaryButtonText"], secondaryButtonText: ["secondary_cta_text", "secondaryCtaLabel"] }))} /></FieldRow>
-                <FieldRow label="Secondary Button URL"><Input value={secondaryUrl} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_url: e.target.value, secondaryCtaHref: e.target.value, secondaryButtonUrl: e.target.value }, { secondary_cta_url: ["secondaryCtaHref", "secondaryButtonUrl"], secondaryCtaHref: ["secondary_cta_url", "secondaryButtonUrl"], secondaryButtonUrl: ["secondary_cta_url", "secondaryCtaHref"] }))} placeholder="/services" /></FieldRow>
+                <FieldRow label="Secondary Button URL">{linkField(secondaryUrl, (value) => onChange(syncBlockContent(c, { secondary_cta_url: value, secondaryCtaHref: value, secondaryButtonUrl: value }, { secondary_cta_url: ["secondaryCtaHref", "secondaryButtonUrl"], secondaryCtaHref: ["secondary_cta_url", "secondaryButtonUrl"], secondaryButtonUrl: ["secondary_cta_url", "secondaryCtaHref"] })))}</FieldRow>
                 <ImagePickerField
                   label="Background Image URL (full/centered layouts)"
                   value={backgroundImage}
@@ -1815,6 +1824,7 @@ function BlockEditor({
           <FieldRow label="Content">
             <Textarea value={body} onChange={(e) => onChange(syncBlockContent(c, { html: e.target.value, body: e.target.value, text: e.target.value }, { html: ["body", "text"], body: ["html", "text"], text: ["html", "body"] }))} rows={6} placeholder="Enter your content here..." />
           </FieldRow>
+          {htmlLinkField(body)}
           <FieldRow label="Alignment">
             <Select value={String(c.align ?? "left")} onValueChange={(v) => set("align", v)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1943,9 +1953,9 @@ function BlockEditor({
               <FieldRow label="Heading"><Input value={heading} onChange={(e) => onChange(syncBlockContent(c, { heading: e.target.value, title: e.target.value }, { heading: ["title"], title: ["heading"] }))} /></FieldRow>
               <FieldRow label="Subheading"><Textarea rows={2} value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} /></FieldRow>
               <FieldRow label="Primary Button Text"><Input value={buttonText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-              <FieldRow label="Primary Button URL"><Input value={buttonUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+              <FieldRow label="Primary Button URL">{linkField(buttonUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
               <FieldRow label="Secondary Button Text"><Input value={secondaryText} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_text: e.target.value, secondaryCtaLabel: e.target.value }, { secondary_cta_text: ["secondaryCtaLabel"], secondaryCtaLabel: ["secondary_cta_text"] }))} /></FieldRow>
-              <FieldRow label="Secondary Button URL"><Input value={secondaryUrl} onChange={(e) => onChange(syncBlockContent(c, { secondary_cta_url: e.target.value, secondaryCtaHref: e.target.value }, { secondary_cta_url: ["secondaryCtaHref"], secondaryCtaHref: ["secondary_cta_url"] }))} placeholder="tel:+441224000000" /></FieldRow>
+              <FieldRow label="Secondary Button URL">{linkField(secondaryUrl, (value) => onChange(syncBlockContent(c, { secondary_cta_url: value, secondaryCtaHref: value }, { secondary_cta_url: ["secondaryCtaHref"], secondaryCtaHref: ["secondary_cta_url"] })))}</FieldRow>
 
               <FieldRow label="Max Width"><Input value={maxWidth} onChange={(e) => set("max_width", e.target.value)} placeholder="1200px" /></FieldRow>
               <FieldRow label="Heading Font"><Input value={headingFont} onChange={(e) => set("heading_font_family", e.target.value)} placeholder="inherit" /></FieldRow>
@@ -1992,7 +2002,7 @@ function BlockEditor({
             <FieldRow label="Heading"><Input value={heading} onChange={(e) => onChange(syncBlockContent(c, { heading: e.target.value, title: e.target.value }, { heading: ["title"], title: ["heading"] }))} /></FieldRow>
             <FieldRow label="Subheading"><Textarea rows={2} value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} /></FieldRow>
             <FieldRow label="Primary Button Text"><Input value={buttonText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-            <FieldRow label="Primary Button URL"><Input value={buttonUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+            <FieldRow label="Primary Button URL">{linkField(buttonUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
           </div>
         </div>
       );
@@ -2000,8 +2010,8 @@ function BlockEditor({
 
     case "services": {
       const serviceFieldKey = Array.isArray(c.items) ? "items" : "services";
-      const items = readArray<{ title: string; description: string; icon: string; cta_text?: string; cta_url?: string; badge?: string }>(c, ["services", "items"]);
-      const updateItems = (next: Array<{ title: string; description: string; icon: string; cta_text?: string; cta_url?: string; badge?: string }>) => {
+      const items = readArray<{ title: string; description: string; icon: string; cta_text?: string; cta_url?: string; href?: string; badge?: string }>(c, ["services", "items"]);
+      const updateItems = (next: typeof items) => {
         if (serviceFieldKey === "items") {
           onChange({ ...c, items: next, services: next });
           return;
@@ -2189,12 +2199,12 @@ function BlockEditor({
                     <Textarea value={item.description} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], description: e.target.value }; updateItems(n); }} placeholder="Short description..." rows={2} />
                     <div className="grid grid-cols-2 gap-2">
                       <Input value={String(item.cta_text ?? "")} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], cta_text: e.target.value }; updateItems(n); }} placeholder="CTA text" />
-                      <Input value={String(item.cta_url ?? "")} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], cta_url: e.target.value }; updateItems(n); }} placeholder="/services" />
+                      {linkField(String(item.href || item.cta_url || ""), (value) => { const n = [...items]; n[i] = { ...n[i], href: value, cta_url: value }; updateItems(n); })}
                     </div>
                     <Input value={String(item.badge ?? "")} onChange={(e) => { const n = [...items]; n[i] = { ...n[i], badge: e.target.value }; updateItems(n); }} placeholder="Badge (optional)" />
                   </Card>
                 ))}
-                <Button variant="outline" size="sm" onClick={() => updateItems([...items, { title: "", description: "", icon: "⚙️", cta_text: "Learn more", cta_url: "/services", badge: "" }])}>
+                <Button variant="outline" size="sm" onClick={() => updateItems([...items, { title: "", description: "", icon: "⚙️", cta_text: "Learn more", cta_url: "", badge: "" }])}>
                   <Plus className="w-3.5 h-3.5 mr-1" /> Add Service
                 </Button>
               </div>
@@ -2234,8 +2244,9 @@ function BlockEditor({
         badge?: string;
         ctaLabel?: string;
         ctaHref?: string;
+        cta_url?: string;
       }>(c, ["rates", "items"]);
-      const catalogueRates = websiteRateServices
+      const catalogueRates: typeof rates = websiteRateServices
         .filter((service) => service.show_in_website_service_rates)
         .map((service) => ({
           service: String(service.name || ""),
@@ -2314,11 +2325,11 @@ function BlockEditor({
                 </div>
                 <div className="grid gap-2 md:grid-cols-2">
                   <Input value={String(rate.ctaLabel ?? "")} onChange={(e) => { const n = [...effectiveRates]; n[i] = { ...n[i], ctaLabel: e.target.value }; updateRates(n); }} placeholder="Get quote" />
-                  <Input value={String(rate.ctaHref ?? "")} onChange={(e) => { const n = [...effectiveRates]; n[i] = { ...n[i], ctaHref: e.target.value }; updateRates(n); }} placeholder="/contact" />
+                  {linkField(String(rate.ctaHref || rate.cta_url || ""), (value) => { const n = [...effectiveRates]; n[i] = { ...n[i], ctaHref: value, cta_url: value }; updateRates(n); })}
                 </div>
               </Card>
             ))}
-            <Button variant="outline" size="sm" onClick={() => updateRates([...effectiveRates, { service: "", price: "", description: "", duration: "", badge: "", ctaLabel: "Get quote", ctaHref: "/contact" }])}>
+            <Button variant="outline" size="sm" onClick={() => updateRates([...effectiveRates, { service: "", price: "", description: "", duration: "", badge: "", ctaLabel: "Get quote", ctaHref: "" }])}>
               <Plus className="w-3.5 h-3.5 mr-1" /> Add Rate
             </Button>
           </div>
@@ -3119,8 +3130,9 @@ function BlockEditor({
               <FieldRow label="Body (HTML or plain text)">
                 <Textarea value={body} onChange={(e) => onChange(syncBlockContent(c, { html: e.target.value, body: e.target.value, text: e.target.value }, { html: ["body", "text"], body: ["html", "text"], text: ["html", "body"] }))} rows={10} />
               </FieldRow>
+              {htmlLinkField(body)}
               <FieldRow label="CTA Text (optional)"><Input value={ctaText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, ctaText: e.target.value }, { cta_text: ["ctaText"], ctaText: ["cta_text"] }))} /></FieldRow>
-              <FieldRow label="CTA URL (optional)"><Input value={ctaUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, ctaUrl: e.target.value }, { cta_url: ["ctaUrl"], ctaUrl: ["cta_url"] }))} /></FieldRow>
+              <FieldRow label="CTA URL (optional)">{linkField(ctaUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, ctaUrl: value }, { cta_url: ["ctaUrl"], ctaUrl: ["cta_url"] })))}</FieldRow>
 
               <BackgroundColorField label="Section Background" value={sectionBg} onChange={(value) => setLinkedBackgroundValue("section_bg", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Card Background" value={cardBg} onChange={(value) => setLinkedBackgroundValue("card_bg", value)} inheritOptions={backgroundInheritOptions} />
@@ -3495,7 +3507,7 @@ function BlockEditor({
               <FieldRow label="Section Heading"><Input value={heading} onChange={(e) => onChange(syncBlockContent(c, { heading: e.target.value, title: e.target.value }, { heading: ["title"], title: ["heading"] }))} /></FieldRow>
               <FieldRow label="Subheading (optional)"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
               <FieldRow label="CTA Button Text"><Input value={ctaText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-              <FieldRow label="CTA Button URL"><Input value={ctaUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+              <FieldRow label="CTA Button URL">{linkField(ctaUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
               <BackgroundColorField label="Section Background" value={sectionBg} onChange={(value) => setLinkedBackgroundValue("section_bg", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Card Background" value={cardBg} onChange={(value) => setLinkedBackgroundValue("card_bg", value)} inheritOptions={backgroundInheritOptions} />
               <FieldRow label="Border Color"><ColorSwatch value={borderColor} onChange={(e) => set("border_color", e.target.value)} /></FieldRow>
@@ -3532,6 +3544,24 @@ function BlockEditor({
             <FieldRow label="Section Heading"><Input value={heading} onChange={(e) => onChange(syncBlockContent(c, { heading: e.target.value, title: e.target.value }, { heading: ["title"], title: ["heading"] }))} /></FieldRow>
             <FieldRow label="Subheading (optional)"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
           </div>
+        </div>
+      );
+    }
+
+    case "detail_section": {
+      const body = readString(c, ["html", "body", "text"]);
+      return (
+        <div className="space-y-3">
+          <FieldRow label="Label"><Input value={readString(c, ["label"])} onChange={(event) => set("label", event.target.value)} /></FieldRow>
+          <FieldRow label="Heading"><Input value={readString(c, ["heading"])} onChange={(event) => set("heading", event.target.value)} /></FieldRow>
+          <FieldRow label="Subheading"><Input value={readString(c, ["subheading"])} onChange={(event) => set("subheading", event.target.value)} /></FieldRow>
+          <FieldRow label="Content">
+            <Textarea value={body} onChange={(event) => onChange(syncBlockContent(c, { html: event.target.value, body: event.target.value, text: event.target.value }, { html: ["body", "text"], body: ["html", "text"], text: ["html", "body"] }))} rows={6} />
+          </FieldRow>
+          {htmlLinkField(body)}
+          <ImagePickerField label="Image" value={readString(c, ["image_url"])} onChange={(value) => set("image_url", value)} fieldName="detail_section_image" />
+          <FieldRow label="Button text"><Input value={readString(c, ["cta_text"])} onChange={(event) => set("cta_text", event.target.value)} /></FieldRow>
+          <FieldRow label="Button URL">{linkField(readString(c, ["cta_url"]), (value) => set("cta_url", value))}</FieldRow>
         </div>
       );
     }
@@ -3694,7 +3724,7 @@ function BlockEditor({
                     <Textarea value={item.description || ""} onChange={(e) => { const n = [...cards]; n[i] = { ...n[i], description: e.target.value }; updateCards(n); }} placeholder="Short description..." rows={2} />
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Input value={item.cta_text || ""} onChange={(e) => { const n = [...cards]; n[i] = { ...n[i], cta_text: e.target.value }; updateCards(n); }} placeholder="CTA text (optional)" />
-                      <Input value={item.cta_url || ""} onChange={(e) => { const n = [...cards]; n[i] = { ...n[i], cta_url: e.target.value }; updateCards(n); }} placeholder="CTA URL (optional)" />
+                      {linkField(item.cta_url || "", (value) => { const n = [...cards]; n[i] = { ...n[i], cta_url: value }; updateCards(n); })}
                     </div>
                   </Card>
                 ))}
@@ -4329,7 +4359,7 @@ function BlockEditor({
               <FieldRow label="Section Heading"><Input value={heading} onChange={(e) => onChange(syncBlockContent(c, { heading: e.target.value, title: e.target.value }, { heading: ["title"], title: ["heading"] }))} /></FieldRow>
               <FieldRow label="Subheading"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
               <FieldRow label="CTA Button Text"><Input value={ctaText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-              <FieldRow label="CTA Button URL"><Input value={ctaUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+              <FieldRow label="CTA Button URL">{linkField(ctaUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
               <BackgroundColorField label="Section Background" value={sectionBg} onChange={(value) => setLinkedBackgroundValue("section_bg", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Card Background" value={cardBg} onChange={(value) => setLinkedBackgroundValue("card_bg", value)} inheritOptions={backgroundInheritOptions} />
               <FieldRow label="Border Color"><ColorSwatch value={borderColor} onChange={(e) => set("border_color", e.target.value)} /></FieldRow>
@@ -4479,7 +4509,7 @@ function BlockEditor({
               <FieldRow label="Subheading"><Textarea value={subheading} onChange={(e) => onChange(syncBlockContent(c, { subheading: e.target.value, subtitle: e.target.value }, { subheading: ["subtitle"], subtitle: ["subheading"] }))} rows={2} /></FieldRow>
               <FieldRow label="Body Text"><Textarea value={bodyText} onChange={(e) => set("body_text", e.target.value)} rows={2} /></FieldRow>
               <FieldRow label="CTA Button Text"><Input value={ctaText} onChange={(e) => onChange(syncBlockContent(c, { cta_text: e.target.value, primaryCtaLabel: e.target.value, primaryButtonText: e.target.value }, { cta_text: ["primaryCtaLabel", "primaryButtonText"], primaryCtaLabel: ["cta_text", "primaryButtonText"], primaryButtonText: ["cta_text", "primaryCtaLabel"] }))} /></FieldRow>
-              <FieldRow label="CTA Button URL"><Input value={ctaUrl} onChange={(e) => onChange(syncBlockContent(c, { cta_url: e.target.value, primaryCtaHref: e.target.value, primaryButtonUrl: e.target.value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] }))} placeholder="/contact" /></FieldRow>
+              <FieldRow label="CTA Button URL">{linkField(ctaUrl, (value) => onChange(syncBlockContent(c, { cta_url: value, primaryCtaHref: value, primaryButtonUrl: value }, { cta_url: ["primaryCtaHref", "primaryButtonUrl"], primaryCtaHref: ["cta_url", "primaryButtonUrl"], primaryButtonUrl: ["cta_url", "primaryCtaHref"] })))}</FieldRow>
               <BackgroundColorField label="Section Background" value={sectionBg} onChange={(value) => setLinkedBackgroundValue("section_bg", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Card Background" value={cardBg} onChange={(value) => setLinkedBackgroundValue("card_bg", value)} inheritOptions={backgroundInheritOptions} />
               <FieldRow label="Border Color"><ColorSwatch value={borderColor} onChange={(e) => set("border_color", e.target.value)} /></FieldRow>
@@ -4501,7 +4531,7 @@ function BlockEditor({
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    <Input value={area.href} onChange={(e) => { const n = [...areaList]; n[i] = { ...n[i], href: e.target.value }; updateAreas(n); }} placeholder="Area page URL (optional), e.g. /areas/ellon" />
+                    {linkField(area.href, (value) => { const n = [...areaList]; n[i] = { ...n[i], href: value }; updateAreas(n); })}
                   </div>
                 ))}
                 <Button variant="outline" size="sm" onClick={() => updateAreas([...areaList, { name: "", href: "" }])}>
@@ -4633,11 +4663,11 @@ function BlockEditor({
                     <Textarea value={proj.description} onChange={(e) => { const n = [...projects]; n[i] = { ...n[i], description: e.target.value }; set("projects", n); }} placeholder="Project description..." rows={3} />
                     <div className="flex gap-2">
                       <Input value={proj.cta_text} onChange={(e) => { const n = [...projects]; n[i] = { ...n[i], cta_text: e.target.value }; set("projects", n); }} placeholder="Button text" className="flex-1" />
-                      <Input value={proj.cta_url} onChange={(e) => { const n = [...projects]; n[i] = { ...n[i], cta_url: e.target.value }; set("projects", n); }} placeholder="/contact" className="flex-1" />
+                      {linkField(proj.cta_url, (value) => { const n = [...projects]; n[i] = { ...n[i], cta_url: value }; set("projects", n); }, "flex-1")}
                     </div>
                   </Card>
                 ))}
-                <Button variant="outline" size="sm" onClick={() => set("projects", [...projects, { title: "", location: "", image_url: "", description: "", cta_text: "Get a Quote", cta_url: "/contact" }])}>
+                <Button variant="outline" size="sm" onClick={() => set("projects", [...projects, { title: "", location: "", image_url: "", description: "", cta_text: "Get a Quote", cta_url: "" }])}>
                   <Plus className="w-3.5 h-3.5 mr-1" /> Add Project
                 </Button>
               </div>
@@ -4829,15 +4859,11 @@ function BlockEditor({
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    <Input
-                      value={product.affiliate_url}
-                      onChange={(e) => {
-                        const next = [...products];
-                        next[index] = { ...next[index], affiliate_url: e.target.value };
-                        set("products", next);
-                      }}
-                      placeholder="https://www.amazon.co.uk/dp/.../?tag=yourtag-21"
-                    />
+                    {linkField(product.affiliate_url, (value) => {
+                      const next = [...products];
+                      next[index] = { ...next[index], affiliate_url: value };
+                      set("products", next);
+                    })}
                     <ImagePickerField
                       label="Product Image"
                       value={product.image_url}
@@ -5157,6 +5183,7 @@ function BlockEditor({
                   rows={9}
                 />
               </FieldRow>
+              {htmlLinkField(body)}
               <BackgroundColorField label="Section Background" value={sectionBg} onChange={(value) => setLinkedBackgroundValue("section_bg", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Card Background" value={cardBg} onChange={(value) => setLinkedBackgroundValue("card_bg", value)} inheritOptions={backgroundInheritOptions} />
               <FieldRow label="Border Color"><ColorSwatch value={borderColor} onChange={(e) => set("border_color", e.target.value)} /></FieldRow>
@@ -5278,11 +5305,7 @@ function BlockEditor({
                 />
               </FieldRow>
               <FieldRow label="Primary Button URL (tel:, https:, or /path)">
-                <Input
-                  value={primaryHref}
-                  onChange={(e) => onChange(syncBlockContent(c, { primary_href: e.target.value, primaryHref: e.target.value }, { primary_href: ["primaryHref"], primaryHref: ["primary_href"] }))}
-                  placeholder="tel:+441224000000"
-                />
+                {linkField(primaryHref, (value) => onChange(syncBlockContent(c, { primary_href: value, primaryHref: value }, { primary_href: ["primaryHref"], primaryHref: ["primary_href"] })))}
               </FieldRow>
               <FieldRow label="Secondary Button Label">
                 <Input
@@ -5292,11 +5315,7 @@ function BlockEditor({
                 />
               </FieldRow>
               <FieldRow label="Secondary Button URL">
-                <Input
-                  value={secondaryHref}
-                  onChange={(e) => onChange(syncBlockContent(c, { secondary_href: e.target.value, secondaryHref: e.target.value }, { secondary_href: ["secondaryHref"], secondaryHref: ["secondary_href"] }))}
-                  placeholder="/book"
-                />
+                {linkField(secondaryHref, (value) => onChange(syncBlockContent(c, { secondary_href: value, secondaryHref: value }, { secondary_href: ["secondaryHref"], secondaryHref: ["secondary_href"] })))}
               </FieldRow>
               <BackgroundColorField label="Section Background" value={backgroundColor} onChange={(value) => setLinkedBackgroundValue("background_color", value)} inheritOptions={backgroundInheritOptions} />
               <BackgroundColorField label="Primary Button Background" value={primaryColor} onChange={(value) => setLinkedBackgroundValue("primary_color", value)} inheritOptions={backgroundInheritOptions} />
@@ -5327,11 +5346,7 @@ function BlockEditor({
               />
             </FieldRow>
             <FieldRow label="Primary Button URL">
-              <Input
-                value={primaryHref}
-                onChange={(e) => onChange(syncBlockContent(c, { primary_href: e.target.value, primaryHref: e.target.value }, { primary_href: ["primaryHref"], primaryHref: ["primary_href"] }))}
-                placeholder="tel:+441224000000"
-              />
+              {linkField(primaryHref, (value) => onChange(syncBlockContent(c, { primary_href: value, primaryHref: value }, { primary_href: ["primaryHref"], primaryHref: ["primary_href"] })))}
             </FieldRow>
             <FieldRow label="Secondary Button Label">
               <Input
@@ -5501,7 +5516,7 @@ function BlockEditor({
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    <Input value={item.href} onChange={(e) => { const next = [...navItems]; next[i] = { ...next[i], href: e.target.value }; updateNavItems(next); }} placeholder="/services" />
+                    {linkField(item.href, (value) => { const next = [...navItems]; next[i] = { ...next[i], href: value }; updateNavItems(next); })}
                   </Card>
                 ))}
                 <Button variant="outline" size="sm" onClick={() => updateNavItems([...navItems, { label: "", href: "" }])}>
@@ -5519,7 +5534,7 @@ function BlockEditor({
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-                    <Input value={item.href} onChange={(e) => { const next = [...legalLinks]; next[i] = { ...next[i], href: e.target.value }; updateLegalLinks(next); }} placeholder="/privacy" />
+                    {linkField(item.href, (value) => { const next = [...legalLinks]; next[i] = { ...next[i], href: value }; updateLegalLinks(next); })}
                   </Card>
                 ))}
                 <Button variant="outline" size="sm" onClick={() => updateLegalLinks([...legalLinks, { label: "", href: "" }])}>
@@ -5572,6 +5587,10 @@ function BlockCard({
   onTogglePreview,
   backgroundInheritOptions,
   websiteRateServices,
+  publishedPages,
+  pagesStatus,
+  domains,
+  domainsStatus,
   isGlobalBlock = false,
 }: {
   block: Block;
@@ -5587,6 +5606,10 @@ function BlockCard({
   onTogglePreview?: (enabled: boolean) => void;
   backgroundInheritOptions: BackgroundInheritOption[];
   websiteRateServices: WebsiteRateService[];
+  publishedPages: PublishedPageLink[];
+  pagesStatus: "loading" | "error" | "ready";
+  domains: string[];
+  domainsStatus: "loading" | "error" | "ready";
   isGlobalBlock?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -5675,6 +5698,10 @@ function BlockCard({
                 onTogglePreview={onTogglePreview}
                 backgroundInheritOptions={backgroundInheritOptions}
                 websiteRateServices={websiteRateServices}
+                publishedPages={publishedPages}
+                pagesStatus={pagesStatus}
+                domains={domains}
+                domainsStatus={domainsStatus}
               />
             </div>
           </CardContent>
@@ -5726,7 +5753,7 @@ export default function WebsitePageEditor() {
     enabled: !!pageId,
   });
 
-  const { data: allPages = [] } = useQuery<Page[]>({
+  const { data: allPages = [], isLoading: pagesLoading, isError: pagesError } = useQuery<Page[]>({
     queryKey: ["/api/website/pages"],
     queryFn: () => apiFetch("/api/website/pages"),
     enabled: !!pageId,
@@ -5735,6 +5762,12 @@ export default function WebsitePageEditor() {
   const { data: websiteRateServices = [] } = useQuery<WebsiteRateService[]>({
     queryKey: ["/api/admin/service-catalogue"],
     queryFn: () => apiFetch("/api/admin/service-catalogue"),
+    enabled: !!pageId,
+  });
+
+  const { data: websiteDomains = [], isLoading: domainsLoading, isError: domainsError } = useQuery<Array<{ domain: string }>>({
+    queryKey: ["/api/website/domains"],
+    queryFn: () => apiFetch("/api/website/domains"),
     enabled: !!pageId,
   });
 
@@ -5773,8 +5806,20 @@ export default function WebsitePageEditor() {
 
   // ── Save blocks
   const saveBlocksMutation = useMutation({
-    mutationFn: () =>
-      apiFetch(`/api/website/pages/${pageId}/blocks`, {
+    mutationFn: () => {
+      const originals = page ? hydrateEditorBlocks(page) : [];
+      for (const block of blocks) {
+        const invalid = findNewInvalidPageLinks(
+          block.content, originals.find((original) => original.id === block.id)?.content,
+          publishedPages, websiteDomains.map((domain) => domain.domain),
+          !pagesLoading && !pagesError, !domainsLoading && !domainsError,
+        );
+        if (invalid.length) {
+          const label = BLOCK_PALETTE.find((item) => item.type === resolveEditorType(block.block_type))?.label || block.block_type;
+          throw new Error(`${label}: select a published page for ${invalid.join(", ")}. If pages or domains could not be loaded, refresh and try again.`);
+        }
+      }
+      return apiFetch(`/api/website/pages/${pageId}/blocks`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -5785,7 +5830,8 @@ export default function WebsitePageEditor() {
             is_visible: b.is_visible,
           })),
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [`/api/website/pages/${pageId}`] });
       setIsDirty(false);
@@ -5812,6 +5858,7 @@ export default function WebsitePageEditor() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [`/api/website/pages/${pageId}`] });
+      qc.invalidateQueries({ queryKey: ["/api/website/pages"] });
       toast({ title: "Page settings saved" });
     },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
@@ -5823,6 +5870,7 @@ export default function WebsitePageEditor() {
       apiFetch(`/api/website/pages/${pageId}/publish`, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [`/api/website/pages/${pageId}`] });
+      qc.invalidateQueries({ queryKey: ["/api/website/pages"] });
       toast({ title: "Page published" });
     },
     onError: (e: Error) => toast({ title: "Publish failed", description: e.message, variant: "destructive" }),
@@ -5897,6 +5945,13 @@ export default function WebsitePageEditor() {
     if (!source) return;
 
     try {
+      const published = allPages.filter((candidate) => candidate.status === "published").map((candidate) => ({
+        label: candidate.title,
+        href: candidate.page_type === "home" ? "/" : `/${candidate.slug.replace(/^\/+|\/+$/g, "")}`,
+      }));
+      const invalid = findNewInvalidPageLinks(source.content, undefined, published,
+        websiteDomains.map((domain) => domain.domain), !pagesLoading && !pagesError, !domainsLoading && !domainsError);
+      if (invalid.length) throw new Error(`Select a published page for ${invalid.join(", ")} before copying.`);
       const result = await apiFetch(`/api/website/pages/${pageId}/blocks/copy-to-matching`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5914,7 +5969,7 @@ export default function WebsitePageEditor() {
     } catch (error) {
       toast({ title: "Copy failed", description: error instanceof Error ? error.message : "Failed to copy block settings", variant: "destructive" });
     }
-  }, [blocks, pageId, toast]);
+  }, [blocks, pageId, toast, page, allPages, websiteDomains, pagesLoading, pagesError, domainsLoading, domainsError]);
 
   const handleSave = () => Promise.all([
     ...(isDirty ? [saveBlocksMutation.mutateAsync()] : []),
@@ -5955,6 +6010,12 @@ export default function WebsitePageEditor() {
   const isSaving = saveBlocksMutation.isPending || saveMetaMutation.isPending;
   const pagePathParts = splitPagePath(metaForm.slug);
   const parentPageOptions = allPages.filter((candidate) => candidate.id !== page.id && candidate.page_type !== "home");
+  const publishedPages = allPages
+    .filter((candidate) => candidate.status === "published")
+    .map((candidate) => ({
+      label: (candidate.nav_label || candidate.title || "").trim() || "Untitled",
+      href: candidate.page_type === "home" ? "/" : `/${candidate.slug.replace(/^\/+|\/+$/g, "")}`,
+    }));
   const headerNavItems = [...allPages]
     .filter((candidate) => candidate.status === "published" && candidate.show_in_nav)
     .sort((a, b) => (a.nav_order ?? 0) - (b.nav_order ?? 0))
@@ -6125,6 +6186,10 @@ export default function WebsitePageEditor() {
                   onContentChange={updateBlockContent}
                   onCopyToMatchingBlocks={copyToMatchingBlocks}
                   websiteRateServices={websiteRateServices}
+                  publishedPages={publishedPages}
+                  pagesStatus={pagesError ? "error" : pagesLoading ? "loading" : "ready"}
+                  domains={websiteDomains.map((domain) => domain.domain)}
+                  domainsStatus={domainsError ? "error" : domainsLoading ? "loading" : "ready"}
                   previewEnabled={showHeroPreview}
                   onTogglePreview={setShowHeroPreview}
                   backgroundInheritOptions={backgroundInheritOptions}

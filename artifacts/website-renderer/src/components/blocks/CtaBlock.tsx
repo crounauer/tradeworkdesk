@@ -23,9 +23,9 @@ export default function CtaBlock({ content }: Props) {
   const isModernTradePayload = isModernTemplateContent(content);
 
   const ctaText = (content.cta_text || content.primaryCtaLabel || content.button_text) as string | undefined;
-  const ctaUrl = (content.cta_url || content.primaryCtaHref || content.button_url) as string | undefined;
+  const ctaUrl = (content.cta_url ?? content.primaryCtaHref ?? content.button_url) as string | undefined;
   const secondaryLabel = (content.secondaryCtaLabel || content.secondary_cta_text) as string | undefined;
-  const secondaryUrl = (content.secondary_cta_url || content.secondaryCtaHref) as string | undefined;
+  const secondaryUrl = (content.secondary_cta_url ?? content.secondaryCtaHref) as string | undefined;
   const phone = content.phone as string | undefined;
 
   const layout = String(content.layout_variant || content.layout || "center-banner").toLowerCase();
@@ -53,8 +53,8 @@ export default function CtaBlock({ content }: Props) {
   const sectionPaddingX = String(content.padding_x || "24px");
   const contentMaxWidth = String(content.max_width || "1200px");
 
-  const primaryHref = ctaUrl || "#contact";
-  const secondaryHref = secondaryUrl || (phone ? `tel:${phone.replace(/\s/g, "")}` : "#contact");
+  const primaryHref = ctaUrl ?? "#contact";
+  const secondaryHref = secondaryUrl ?? (phone ? `tel:${phone.replace(/\s/g, "")}` : "#contact");
 
   return (
     <section
@@ -72,12 +72,12 @@ export default function CtaBlock({ content }: Props) {
               {subheading && <p style={{ margin: 0, fontSize: subheadingSize, opacity: 0.95, fontFamily: bodyFontFamily }}>{subheading}</p>}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              {ctaText && (
+              {ctaText && primaryHref && (
                 <a href={primaryHref} style={{ padding: "11px 18px", borderRadius: buttonRadius, backgroundColor: primaryButtonBg, color: primaryButtonText, textDecoration: "none", fontWeight: 700, border: `1px solid ${borderColor}`, fontFamily: buttonFontFamily }}>
                   {ctaText}
                 </a>
               )}
-              {secondaryLabel && (
+              {secondaryLabel && secondaryHref && (
                 <a href={secondaryHref} style={{ padding: "11px 18px", borderRadius: buttonRadius, border: `1px solid ${borderColor}`, color: secondaryButtonText, background: secondaryButtonBg, textDecoration: "none", fontWeight: 700, fontFamily: buttonFontFamily }}>
                   {secondaryLabel}
                 </a>
@@ -91,12 +91,12 @@ export default function CtaBlock({ content }: Props) {
             {heading && <h2 style={{ fontSize: headingSize, fontWeight: 800, margin: "0 0 10px", fontFamily: headingFontFamily }}>{heading}</h2>}
             {subheading && <p style={{ margin: "0 auto 24px", maxWidth: 700, fontSize: subheadingSize, opacity: 0.95, fontFamily: bodyFontFamily }}>{subheading}</p>}
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-              {ctaText && (
+              {ctaText && primaryHref && (
                 <a href={primaryHref} style={{ padding: "12px 20px", borderRadius: buttonRadius, backgroundColor: primaryButtonBg, color: primaryButtonText, textDecoration: "none", fontWeight: 700, border: `1px solid ${borderColor}`, fontFamily: buttonFontFamily }}>
                   {ctaText}
                 </a>
               )}
-              {secondaryLabel && (
+              {secondaryLabel && secondaryHref && (
                 <a href={secondaryHref} style={{ padding: "12px 20px", borderRadius: buttonRadius, border: `1px solid ${borderColor}`, color: secondaryButtonText, background: secondaryButtonBg, textDecoration: "none", fontWeight: 700, fontFamily: buttonFontFamily }}>
                   {secondaryLabel}
                 </a>
@@ -112,12 +112,12 @@ export default function CtaBlock({ content }: Props) {
               {subheading && <p style={{ margin: 0, fontSize: "0.98rem", opacity: 0.9, fontFamily: bodyFontFamily }}>{subheading}</p>}
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {ctaText && (
+              {ctaText && primaryHref && (
                 <a href={primaryHref} style={{ padding: "10px 16px", borderRadius: buttonRadius, backgroundColor: primaryButtonBg, color: primaryButtonText, textDecoration: "none", fontWeight: 700, border: `1px solid ${borderColor}`, fontFamily: buttonFontFamily }}>
                   {ctaText}
                 </a>
               )}
-              {secondaryLabel && (
+              {secondaryLabel && secondaryHref && (
                 <a href={secondaryHref} style={{ padding: "10px 16px", borderRadius: buttonRadius, border: `1px solid ${borderColor}`, color: secondaryButtonText, background: secondaryButtonBg, textDecoration: "none", fontWeight: 700, fontFamily: buttonFontFamily }}>
                   {secondaryLabel}
                 </a>
@@ -131,12 +131,12 @@ export default function CtaBlock({ content }: Props) {
             {heading && <h2 style={{ fontSize: headingSize, fontWeight: 800, margin: "0 0 12px", fontFamily: headingFontFamily }}>{heading}</h2>}
             {subheading && <p style={{ margin: "0 0 28px", fontSize: subheadingSize, opacity: 0.92, fontFamily: bodyFontFamily }}>{subheading}</p>}
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-              {ctaText && (
+              {ctaText && primaryHref && (
                 <a href={primaryHref} style={{ padding: "13px 24px", borderRadius: buttonRadius, backgroundColor: primaryButtonBg, color: primaryButtonText, textDecoration: "none", fontWeight: 700, border: `1px solid ${borderColor}`, fontFamily: buttonFontFamily }}>
                   {ctaText}
                 </a>
               )}
-              {secondaryLabel && (
+              {secondaryLabel && secondaryHref && (
                 <a href={secondaryHref} style={{ padding: "13px 24px", borderRadius: buttonRadius, border: `1px solid ${borderColor}`, color: secondaryButtonText, background: secondaryButtonBg, textDecoration: "none", fontWeight: 700, fontFamily: buttonFontFamily }}>
                   {secondaryLabel}
                 </a>

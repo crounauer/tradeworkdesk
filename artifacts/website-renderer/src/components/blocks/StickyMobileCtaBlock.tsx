@@ -17,11 +17,12 @@ export default function StickyMobileCtaBlock({ content }: Props) {
   if (content.enabled === false) return null;
 
   const primaryLabel = String(content.primary_label || content.primaryLabel || "Call Now").trim() || "Call Now";
-  const primaryHref = String(content.primary_href || content.primaryHref || "tel:+441224000000").trim() || "tel:+441224000000";
+  const primaryHref = String(content.primary_href ?? content.primaryHref ?? "tel:+441224000000").trim();
   const secondaryLabel = String(content.secondary_label || content.secondaryLabel || "Book Online").trim() || "Book Online";
-  const secondaryHref = String(content.secondary_href || content.secondaryHref || "/book").trim() || "/book";
+  const secondaryHref = String(content.secondary_href ?? content.secondaryHref ?? "/book").trim();
 
   const layout = String(content.layout_variant || content.layout || "dual-pill").toLowerCase();
+  if (!primaryHref && (layout === "single-primary" || !secondaryHref)) return null;
 
   const backgroundColor = String(content.background_color || content.backgroundColor || "#0f172a");
   const textColor = String(content.text_color || content.textColor || "#ffffff");
@@ -131,28 +132,28 @@ export default function StickyMobileCtaBlock({ content }: Props) {
 
           {(layout === "single-primary") && (
             <div className="sticky-mobile-cta__row sticky-mobile-cta__row--one">
-              <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>
+              {primaryHref && <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>}
             </div>
           )}
 
           {(layout === "split-label") && (
-            <div className="sticky-mobile-cta__row sticky-mobile-cta__row--two">
-              <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>
-              <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--ghost" href={secondaryHref}>{secondaryLabel}</a>
+            <div className={`sticky-mobile-cta__row sticky-mobile-cta__row--${primaryHref && secondaryHref ? "two" : "one"}`}>
+              {primaryHref && <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>}
+              {secondaryHref && <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--ghost" href={secondaryHref}>{secondaryLabel}</a>}
             </div>
           )}
 
           {(layout === "stacked-copy") && (
-            <div className="sticky-mobile-cta__row sticky-mobile-cta__row--two">
-              <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>
-              <a className="sticky-mobile-cta__btn" href={secondaryHref}>{secondaryLabel}</a>
+            <div className={`sticky-mobile-cta__row sticky-mobile-cta__row--${primaryHref && secondaryHref ? "two" : "one"}`}>
+              {primaryHref && <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>}
+              {secondaryHref && <a className="sticky-mobile-cta__btn" href={secondaryHref}>{secondaryLabel}</a>}
             </div>
           )}
 
           {(layout === "dual-pill" || !["single-primary", "split-label", "stacked-copy"].includes(layout)) && (
-            <div className="sticky-mobile-cta__row sticky-mobile-cta__row--two">
-              <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>
-              <a className="sticky-mobile-cta__btn" href={secondaryHref}>{secondaryLabel}</a>
+            <div className={`sticky-mobile-cta__row sticky-mobile-cta__row--${primaryHref && secondaryHref ? "two" : "one"}`}>
+              {primaryHref && <a className="sticky-mobile-cta__btn sticky-mobile-cta__btn--primary" href={primaryHref}>{primaryLabel}</a>}
+              {secondaryHref && <a className="sticky-mobile-cta__btn" href={secondaryHref}>{secondaryLabel}</a>}
             </div>
           )}
         </div>

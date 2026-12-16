@@ -45,7 +45,7 @@ export default function AreasBlock({ content }: Props) {
   const label = String(content.label || content.eyebrow || "");
   const bodyText = String(content.body_text || "");
   const ctaText = String(content.cta_text || content.primaryCtaLabel || content.primaryButtonText || "Contact us");
-  const ctaUrl = String(content.cta_url || content.primaryCtaHref || content.primaryButtonUrl || "#contact");
+  const ctaUrl = String(content.cta_url ?? content.primaryCtaHref ?? content.primaryButtonUrl ?? "#contact");
 
   const sectionBg = String(content.section_bg || content.outer_background || (isModernTradePayload ? "#f8fafc" : "#f9fafb"));
   const cardBg = String(content.card_bg || content.background_color || (isModernTradePayload ? "#ffffff" : "#0d9488"));
@@ -73,7 +73,7 @@ export default function AreasBlock({ content }: Props) {
   const email = String(content.email || "");
   const tenantId = String(content.tenant_id || "");
   const bookingUrl = String(content.booking_url || "/booking");
-  const contactUrl = String(content.contact_url || ctaUrl || "#contact");
+  const contactUrl = String(content.contact_url ?? ctaUrl);
   const websiteId = String(content.website_id || "");
 
   const canShowCoveredActions = Boolean(coverage?.covered);
@@ -344,7 +344,7 @@ export default function AreasBlock({ content }: Props) {
                     >
                       Book online
                     </a>
-                  ) : (
+                  ) : contactUrl ? (
                     <a
                       href={contactUrl}
                       style={{
@@ -361,7 +361,7 @@ export default function AreasBlock({ content }: Props) {
                     >
                       {ctaText}
                     </a>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ) : null}

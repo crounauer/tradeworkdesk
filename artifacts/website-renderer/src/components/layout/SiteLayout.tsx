@@ -91,6 +91,7 @@ export default async function SiteLayout({ site, children, basePath, previewToke
         theme={website.theme as Record<string, string>}
         templateSlug={website.template_slug || undefined}
         pages={navPages}
+        allPages={site.pages}
         tagline={website.tagline}
         logoUrl={website.logo_url}
         footerContent={footerContent}

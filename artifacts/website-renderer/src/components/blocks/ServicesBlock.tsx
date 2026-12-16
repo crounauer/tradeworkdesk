@@ -1,6 +1,9 @@
 "use client";
 
+import React from "react";
+import type { SitePage } from "@/lib/api";
 import { isModernTemplateContent } from "@/lib/siteTheme";
+import { normalizePageSlug } from "@/lib/page-hierarchy";
 
 interface Service {
   title: string;
@@ -25,10 +28,19 @@ interface Props {
     columns?: 2 | 3 | 4;
     accent_color?: string;
   } & Record<string, unknown>;
+  pages?: SitePage[];
 }
 
-export default function ServicesBlock({ content }: Props) {
+export default function ServicesBlock({ content, pages }: Props) {
   const services = (Array.isArray(content.services) ? content.services : Array.isArray(content.items) ? content.items : []) as Service[];
+  const hasServicesPage = pages?.some((page) => normalizePageSlug(page.slug) === "/services");
+  const serviceLink = (service: Service) => {
+    const href = service.href || service.cta_url;
+    if (pages && href && /^\/services\/?$/.test(href) && !hasServicesPage) {
+      return undefined;
+    }
+    return href;
+  };
   const heading = (content.heading || content.title) as string | undefined;
   const subheading = (content.subheading || content.subtitle) as string | undefined;
   const label = (content.label || content.eyebrow) as string | undefined;
@@ -118,7 +130,7 @@ export default function ServicesBlock({ content }: Props) {
             </div>
             <div style={{ display: "grid", gap: 12 }}>
               {services.map((service, i) => {
-                const serviceHref = service.href || service.cta_url;
+                const serviceHref = serviceLink(service);
                 return (
                   <article key={i} style={{ border: `1px solid ${cardBorder}`, borderRadius: radius, backgroundColor: cardBg, padding: "16px 18px", display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -141,7 +153,7 @@ export default function ServicesBlock({ content }: Props) {
         {layout === "icon-panels" && (
           <div className="svc-panel">
             {services.map((service, i) => {
-              const serviceHref = service.href || service.cta_url;
+              const serviceHref = serviceLink(service);
               return (
                 <article key={i} style={{ border: `1px solid ${cardBorder}`, borderRadius: radius, background: cardBg, padding: "22px", display: "grid", gap: 10 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -165,7 +177,7 @@ export default function ServicesBlock({ content }: Props) {
         {layout === "compact-rows" && (
           <div style={{ display: "grid", gap: 8 }}>
             {services.map((service, i) => {
-              const serviceHref = service.href || service.cta_url;
+              const serviceHref = serviceLink(service);
               return (
                 <article key={i} style={{ border: `1px solid ${cardBorder}`, borderRadius: radius, background: cardBg, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -187,7 +199,7 @@ export default function ServicesBlock({ content }: Props) {
         {(layout === "card-grid" || !["split-list", "icon-panels", "compact-rows"].includes(layout)) && (
           <div className="svc-grid">
             {services.map((service, i) => {
-              const serviceHref = service.href || service.cta_url;
+              const serviceHref = serviceLink(service);
               return (
                 <article key={i} style={{ backgroundColor: cardBg, borderRadius: radius, padding: "28px 24px 24px", boxShadow: "0 1px 4px rgba(0,0,0,0.07)", border: `1px solid ${cardBorder}`, display: "flex", flexDirection: "column" }}>
                   {service.badge ? (

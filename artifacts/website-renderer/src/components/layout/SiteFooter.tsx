@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import type { CompanySettings, SitePage } from "@/lib/api";
 import { ensureAccessibleTextColor } from "@/lib/theme";
+import { normalizePageSlug } from "@/lib/page-hierarchy";
 
 interface Props {
   siteName: string;
@@ -9,12 +10,13 @@ interface Props {
   theme: Record<string, unknown>;
   templateSlug?: string;
   pages?: SitePage[];
+  allPages?: SitePage[];
   tagline?: string | null;
   logoUrl?: string | null;
   footerContent?: Record<string, unknown> | null;
 }
 
-export default function SiteFooter({ siteName, company, socialLinks, theme, templateSlug, pages = [], tagline, logoUrl, footerContent }: Props) {
+export default function SiteFooter({ siteName, company, socialLinks, theme, templateSlug, pages = [], allPages = pages, tagline, logoUrl, footerContent }: Props) {
   function readFooterString(content: Record<string, unknown> | null | undefined, keys: string[], fallback = ""): string {
     if (!content) return fallback;
     for (const key of keys) {
@@ -73,12 +75,22 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
   const isClassic = footerVariant === "classic";
   const useNavy = readFooterString(footerProps, ["background"], "default") === "navy" || isClassic;
 
+  const contactPage = allPages.find((page) => page.page_type === "contact" || page.slug?.includes("contact"));
+  const contactHref = contactPage ? (contactPage.slug.startsWith("/") ? contactPage.slug : `/${contactPage.slug}`) : null;
+  const hasContactUsPage = allPages.some((page) => `/${page.slug.replace(/^\/+|\/+$/g, "")}` === "/contact-us");
+  const hasServicesPage = allPages.some((page) => normalizePageSlug(page.slug) === "/services");
   const footerNavItems = readFooterArray<Record<string, unknown>>(footerProps, ["navItems", "nav_items", "footer_navigation_links", "navigation_links"], [])
     .map((item) => ({
       label: String(item.label ?? "").trim(),
       href: String(item.href ?? "").trim(),
     }))
-    .filter((item) => item.label || item.href);
+    .filter((item) => item.label || item.href)
+    .map((item) => (
+      /^\/contact-us\/?$/.test(item.href) && contactHref && !hasContactUsPage
+        ? { ...item, href: contactHref }
+        : item
+    ))
+    .filter((item) => hasServicesPage || !/^\/services\/?$/.test(item.href));
   const footerLegalLinks = readFooterArray<Record<string, unknown>>(footerProps, ["legalLinks", "legal_links", "footer_legal_links"], [])
     .map((item) => ({
       label: String(item.label ?? "").trim(),
@@ -252,7 +264,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
           { label: "Maintenance", href: "/services" },
           { label: "Free Quotes", href: "/contact" },
           { label: "Emergency Call-Outs", href: "/emergency" },
-        ];
+        ].filter((item) => hasServicesPage || item.href !== "/services");
     const quickLinks = navItems.length > 0
       ? navItems
       : [
@@ -283,7 +295,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
               <h4 style={{ margin: "0 0 10px", fontWeight: 600, color: "rgba(255,255,255,0.9)" }}>Links</h4>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: "0.875rem", color: mutedTextSoft }}>
                 {navItems.map((item) => (
-                  <a key={`${item.label}-${item.href}`} href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                  <a key={`${item.label}-${item.href}`} href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
                 ))}
               </div>
             </div>
@@ -306,7 +318,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
             {footerDescription ? <p style={{ margin: "0 0 12px", fontSize: "0.875rem", lineHeight: 1.6, color: mutedText }}>{footerDescription}</p> : null}
             <div style={{ margin: "0 0 12px", display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", fontSize: "0.875rem", color: mutedTextSoft }}>
               {quickLinks.map((item) => (
-                <a key={`${item.label}-${item.href}`} href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                <a key={`${item.label}-${item.href}`} href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
               ))}
             </div>
             <div style={{ display: "grid", gap: 6, justifyItems: "center", fontSize: "0.875rem", color: mutedText }}>
@@ -320,7 +332,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
               <h4 style={{ margin: "0 0 12px", fontWeight: 600, color: "rgba(255,255,255,0.9)" }}>Quick Links</h4>
               <div style={{ display: "grid", gap: 6, fontSize: "0.875rem", color: mutedTextSoft }}>
                 {quickLinks.map((item) => (
-                  <a key={`${item.label}-${item.href}`} href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                  <a key={`${item.label}-${item.href}`} href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
                 ))}
               </div>
             </div>
@@ -356,7 +368,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8, fontSize: "0.875rem", color: mutedTextSoft }}>
               {servicesLinks.map((item) => (
                 <li key={`${item.label}-${item.href}`}>
-                  <a href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                  <a href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
                 </li>
               ))}
             </ul>
@@ -367,7 +379,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8, fontSize: "0.875rem", color: mutedTextSoft }}>
               {quickLinks.map((item) => (
                 <li key={`${item.label}-${item.href}`}>
-                  <a href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                  <a href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
                 </li>
               ))}
             </ul>
@@ -406,7 +418,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
                 {resolvedSocialLinks.map((item) => (
                   <a
                     key={`footer-social-${item.label}`}
-                    href={item.href}
+                    href={item.href || undefined}
                     className="twd-social-btn"
                     style={{
                       ...socialButtonStyle("rgba(255,255,255,0.85)"),
@@ -427,7 +439,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
           {footerLegalLinks.length > 0 ? (
             <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 16px 12px", display: "flex", gap: 12, flexWrap: "wrap", fontSize: "0.78rem", color: "rgba(255,255,255,0.7)" }}>
               {footerLegalLinks.map((item) => (
-                <a key={`bottom-legal-${item.label}-${item.href}`} href={item.href} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
+                <a key={`bottom-legal-${item.label}-${item.href}`} href={item.href || undefined} style={{ color: "inherit", textDecoration: "none" }}>{item.label}</a>
               ))}
             </div>
           ) : null}
@@ -454,7 +466,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
   };
   const navLinks = navItems.length > 0 ? navItems : [
     { label: "Home", href: "/" },
-    { label: "Services", href: "/services" },
+    ...(hasServicesPage ? [{ label: "Services", href: "/services" }] : []),
     { label: "Contact", href: "/contact" },
   ];
   const legalLinks = footerLegalLinks.length > 0 ? footerLegalLinks : [
@@ -476,7 +488,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
             ) : null}
             <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap", ...bodyStyle }}>
               {navLinks.map((item) => (
-                <a key={`center-nav-${item.href}`} href={item.href} style={linkStyle}>{item.label}</a>
+                <a key={`center-nav-${item.href}`} href={item.href || undefined} style={linkStyle}>{item.label}</a>
               ))}
             </div>
             <div style={{ display: "grid", gap: 4 }}>
@@ -494,7 +506,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
               <p style={{ ...headingStyle, fontWeight: 600, margin: 0 }}>Links</p>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4, ...bodyStyle }}>
                 {navLinks.map((item) => (
-                  <a key={`compact-nav-${item.href}`} href={item.href} style={linkStyle}>{item.label}</a>
+                  <a key={`compact-nav-${item.href}`} href={item.href || undefined} style={linkStyle}>{item.label}</a>
                 ))}
               </div>
             </div>
@@ -516,7 +528,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
               <p style={{ ...headingStyle, fontWeight: 600, margin: 0 }}>Links</p>
               <div style={{ marginTop: 8, display: "grid", gap: 4, ...bodyStyle }}>
                 {navLinks.map((item) => (
-                  <a key={`min-nav-${item.href}`} href={item.href} style={linkStyle}>{item.label}</a>
+                  <a key={`min-nav-${item.href}`} href={item.href || undefined} style={linkStyle}>{item.label}</a>
                 ))}
               </div>
             </div>
@@ -538,7 +550,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
               <p style={{ ...headingStyle, fontWeight: 600, margin: 0 }}>Services & Pages</p>
               <nav style={{ marginTop: 8, display: "grid", gap: 4, ...bodyStyle }}>
                 {navLinks.map((item) => (
-                  <a key={`four-nav-${item.href}`} href={item.href} style={linkStyle}>{item.label}</a>
+                  <a key={`four-nav-${item.href}`} href={item.href || undefined} style={linkStyle}>{item.label}</a>
                 ))}
               </nav>
             </div>
@@ -556,7 +568,7 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
               {legalLinks.map((item) => (
-                <a key={`footer-bottom-legal-${item.href}`} href={item.href} style={linkStyle}>{item.label}</a>
+                <a key={`footer-bottom-legal-${item.href}`} href={item.href || undefined} style={linkStyle}>{item.label}</a>
               ))}
             </div>
             {hasSocialLinks ? (
