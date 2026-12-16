@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+export type Report = {
+  siteName: string;
+  periodStart: string;
+  periodEnd: string;
+  generatedAt: string;
+  score: number | null;
+  scoreComponents: string[];
+  scoreChange: number | null;
+  improvements: string[];
+  recommendations: Array<{ priority: "high" | "medium" | "low"; title: string; why: string; action: string; metric: string; href: string }>;
+  topPages: Array<{ path: string; views: number }>;
+  metrics: {
+    pageViews: number; uniqueVisitors: number; sessions: number; bounceRate: number | null;
+    submissions: number; leads: number; searchViews: number; publishedPages: number;
+    draftPages: number; activeForms: number; newLeads: number;
+  };
+};
+type ReportRow = { id: string; report: Report; email_sent_at: string | null; email_failed: boolean };
+
+function monthLabel(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export async function createReportPdf(report: Report) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF();
+  let y = 20;
+  const write = (text: string, size = 10) => {
+    doc.setFontSize(size);
+    const lines: string[] = doc.splitTextToSize(text, 175);
+    for (const line of lines) {
+      if (y > 275) { doc.addPage(); y = 20; }
+      doc.text(line, 18, y);
+      y += size * 0.48 + 2;
+    }
+    y += 2;
+  };
+  write(`${report.siteName} - ${monthLabel(report.periodStart)}`, 16);
+  write(`Monthly report score: ${report.score === null ? "Not enough traffic data" : `${report.score}/100`}${report.scoreChange === null ? "" : ` (${report.scoreChange >= 0 ? "+" : ""}${report.scoreChange} vs previous month)`}`, 12);
+  write("Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time this report was generated. This is not a technical SEO audit.");
+  write(`Generated: ${new Date(report.generatedAt).toLocaleString("en-GB")}`);
+  const m = report.metrics;
+  write(`Page views: ${m.pageViews} | Visitors: ${m.uniqueVisitors} | Sessions: ${m.sessions}`);
+  write(`Single-page sessions: ${m.bounceRate === null ? "Not available" : `${m.bounceRate}%`} | Form submissions: ${m.submissions} | Website leads: ${m.leads}`);
+  write(`Published pages: ${m.publishedPages} | Draft pages: ${m.draftPages} | Active forms: ${m.activeForms} | New website enquiries: ${m.newLeads}`);
+  write("What improved", 13);
+  if (!report.improvements.length) write("No improvements to report, or no previous month is available.");
+  report.improvements.forEach((item) => write(`- ${item}`));
+  write("Recommended actions", 13);
+  if (!report.recommendations.length) write("No priority actions identified from the available data.");
+  report.recommendations.forEach((item) => {
+    write(`${item.priority.toUpperCase()}: ${item.title}`, 11);
+    write(`${item.why} ${item.action} ${item.metric}`);
+    write(`In the app: ${item.href}`);
+  });
+  if (report.topPages.length) {
+    write("Most viewed pages", 13);
+    report.topPages.forEach((page) => write(`${page.path}: ${page.views} views`));
+  }
+  write("The score uses published pages; submission rate and single-page sessions are included only when at least 20 page views or sessions respectively are recorded. It is not the same as the live dashboard score.");
+  return doc;
+}
+
+export default function MonthlyWebsiteReports() {
+  const [selectedId, setSelectedId] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const { data: reports, isLoading, error } = useQuery<ReportRow[]>({
+    queryKey: ["/api/website/monthly-reports"],
+    queryFn: async () => {
+      const response = await fetch("/api/website/monthly-reports");
+      if (!response.ok) throw new Error("Could not load monthly reports. Please try again later.");
+      return response.json();
+    },
+  });
+  const selected = reports?.find((row) => row.id === selectedId) || reports?.[0];
+  const report = selected?.report;
+  const m = report?.metrics;
+
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Monthly website reports</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        {isLoading && <p className="text-sm text-muted-foreground">Loading reports...</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+        {!error && reports?.length === 0 && <p className="text-sm text-muted-foreground">Your first report is generated after the first calendar month in which your website is published. Reports cover the previous month (UTC).</p>}
+        {report && m && selected && (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <label className="text-sm font-medium">Report month
+                <select className="ml-2 rounded-md border bg-background px-2 py-1" value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>
+                  {reports?.map((row) => <option key={row.id} value={row.id}>{monthLabel(row.report.periodStart)}</option>)}
+                </select>
+              </label>
+              <Button variant="outline" onClick={() => {
+                setDownloadError("");
+                void createReportPdf(report)
+                  .then((doc) => doc.save(`website-report-${report.periodStart.slice(0, 7)}.pdf`))
+                  .catch(() => setDownloadError("Could not create the PDF. Please try again."));
+              }}>Download PDF</Button>
+            </div>
+            {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-3xl font-bold">{report.score === null ? "Not enough traffic data" : <>{report.score}<span className="text-sm text-muted-foreground">/100</span></>}</span>
+              <span className="text-sm">{report.scoreChange === null ? "No comparable previous score" : `${report.scoreChange >= 0 ? "+" : ""}${report.scoreChange} points vs previous month`}</span>
+              <Badge variant="outline">{selected.email_sent_at ? "Email accepted for delivery" : selected.email_failed ? "Email needs attention" : "Email pending"}</Badge>
+            </div>
+            {selected.email_failed && <p className="text-sm text-destructive">Email delivery will be retried. Check the tenant contact email or contact support if this continues.</p>}
+            <p className="text-xs text-muted-foreground">
+              This report uses its own score, not the live dashboard score. It checks published pages
+              {report.scoreComponents.includes("submission_rate") ? ", submission rate" : ""}
+              {report.scoreComponents.includes("bounce_rate") ? ", single-page sessions" : ""}.
+              Traffic checks need at least 20 views or sessions. An email is sent to the tenant contact email.
+            </p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+              {[
+                ["Page views", m.pageViews], ["Visitors", m.uniqueVisitors], ["Sessions", m.sessions],
+                ["Single-page sessions", m.bounceRate === null ? "Not available" : `${m.bounceRate}%`],
+                ["Form submissions", m.submissions], ["Website leads", m.leads],
+              ].map(([label, value]) => <div key={label} className="rounded border p-3"><p className="text-muted-foreground">{label}</p><p className="font-semibold">{value}</p></div>)}
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2">What improved</h3>
+              {report.improvements.length ? <ul className="list-disc pl-5 text-sm space-y-1">{report.improvements.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="text-sm text-muted-foreground">No improvements to report, or no previous month is available.</p>}
+            </div>
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm">Recommended actions</h3>
+              {report.recommendations.length === 0 && <p className="text-sm text-muted-foreground">No priority actions identified from the available data.</p>}
+              {report.recommendations.map((item) => (
+                <div key={item.title} className="rounded-lg border p-3 text-sm space-y-1">
+                  <div className="flex flex-wrap justify-between gap-2"><strong>{item.title}</strong><Badge variant="outline">{item.priority} priority</Badge></div>
+                  <p className="text-muted-foreground">{item.why}</p>
+                  <p><strong>Action:</strong> {item.action}</p>
+                  <p className="text-xs text-muted-foreground">{item.metric}</p>
+                  <Link href={item.href} className="text-primary underline">Review and make changes</Link>
+                </div>
+              ))}
+            </div>
+            {report.topPages.length > 0 && <div><h3 className="font-semibold text-sm mb-2">Most viewed pages</h3><ul className="space-y-1 text-sm">{report.topPages.map((page) => <li key={page.path}>{page.path} - {page.views} views</li>)}</ul></div>}
+            <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). This is not a technical SEO crawl. Traffic depends on recorded analytics.</p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

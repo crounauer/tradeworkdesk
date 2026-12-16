@@ -1723,6 +1723,32 @@ router.post(
 );
 
 router.get(
+  "/website/monthly-reports",
+  requireAuth,
+  requireTenant,
+  requireWebsiteBuilder(),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { data: website, error: websiteError } = await db.from("websites").select("id")
+      .eq("tenant_id", req.tenantId).maybeSingle();
+    if (websiteError) { res.status(500).json({ error: "Failed to load website" }); return; }
+    if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+    const { data, error } = await db.from("website_monthly_reports")
+      .select("id, report, email_sent_at, last_error")
+      .eq("tenant_id", req.tenantId).eq("website_id", website.id)
+      .not("report", "is", null).order("period_start", { ascending: false }).limit(1000);
+    if (error || !data) {
+      console.error("[website-monthly-report] Failed to load reports:", error);
+      res.status(500).json({ error: "Failed to load monthly website reports" });
+      return;
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.json((data as Array<{ id: string; report: unknown; email_sent_at: string | null; last_error: string | null }>).map(
+      ({ id, report, email_sent_at, last_error }) => ({ id, report, email_sent_at, email_failed: !!last_error }),
+    ));
+  },
+);
+
+router.get(
   "/website/analytics",
   requireAuth,
   requireTenant,

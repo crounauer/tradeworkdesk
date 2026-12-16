@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, BarChart3, LineChart, Funnel, MessageSquare, Globe2, Target, TrendingUp, CheckCircle2, Info } from "lucide-react";
+import MonthlyWebsiteReports from "@/features/website-builder/MonthlyWebsiteReports";
 
 async function apiFetch(url: string) {
   const res = await fetch(url);
@@ -424,6 +425,8 @@ export default function WebsiteAnalytics() {
           <Badge variant="outline">Active Forms: {summary.active_forms}</Badge>
         </div>
       </div>
+
+      <MonthlyWebsiteReports />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {stats.map((s) => (

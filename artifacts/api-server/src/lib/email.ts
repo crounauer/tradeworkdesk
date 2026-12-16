@@ -310,6 +310,7 @@ export async function isEmailSuppressedForTenant(args: {
 
 export async function sendResendEmailWithRetry(
   sendOptions: Parameters<NonNullable<typeof resend>["emails"]["send"]>[0],
+  idempotencyKey?: string,
 ): Promise<{ messageId: string; attempts: number }> {
   if (!resend) {
     throw new Error("Email service is not configured (RESEND_API_KEY missing)");
@@ -324,7 +325,7 @@ export async function sendResendEmailWithRetry(
   while (attempts <= maxRetries) {
     attempts += 1;
     const { data, error } = await withTimeout(
-      resend.emails.send(sendOptions),
+      resend.emails.send(sendOptions, idempotencyKey ? { idempotencyKey } : undefined),
       requestTimeoutMs,
       `Email provider timeout after ${requestTimeoutMs}ms`,
     );
@@ -2023,6 +2024,7 @@ export async function sendSimpleNotification(
     emailType?: string;
     extraCc?: string[];
     attachments?: EmailAttachment[];
+    idempotencyKey?: string;
   },
 ): Promise<void> {
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -2080,7 +2082,7 @@ export async function sendSimpleNotification(
       ...(replyTo ? { replyTo } : {}),
       ...(cc.length > 0 ? { cc } : {}),
       ...(opts?.attachments?.length ? { attachments: encodeResendAttachments(opts.attachments) } : {}),
-    });
+    }, opts?.idempotencyKey);
     await writeTenantEmailAudit({
       tenantId: opts?.tenantId,
       status: "accepted",
