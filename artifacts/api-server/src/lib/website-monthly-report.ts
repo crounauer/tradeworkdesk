@@ -1,3 +1,5 @@
+import type { TechnicalCrawl } from "./website-technical-crawl";
+
 export type MonthlyMetrics = {
   pageViews: number;
   uniqueVisitors: number;
@@ -31,6 +33,7 @@ export type MonthlyReport = {
     href: string;
   }>;
   topPages: Array<{ path: string; views: number }>;
+  technicalCrawl?: TechnicalCrawl;
 };
 
 export function previousCalendarMonth(now: Date): { start: string; end: string } {
@@ -38,7 +41,6 @@ export function previousCalendarMonth(now: Date): { start: string; end: string }
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
-
 export function createMonthlyReport(input: {
   siteName: string;
   periodStart: string;
@@ -47,6 +49,7 @@ export function createMonthlyReport(input: {
   metrics: MonthlyMetrics;
   topPages: MonthlyReport["topPages"];
   previous: MonthlyReport | null;
+  technicalCrawl?: TechnicalCrawl;
 }): MonthlyReport {
   const { metrics: m, previous } = input;
   const components: Array<{ name: string; points: number; weight: number }> = [
@@ -66,6 +69,16 @@ export function createMonthlyReport(input: {
     JSON.stringify(previous.scoreComponents) === JSON.stringify(scoreComponents)
     ? score - previous.score : null;
   const recommendations: MonthlyReport["recommendations"] = [];
+  if (input.technicalCrawl && input.technicalCrawl.errors > 0) recommendations.push({
+    priority: "high", title: "Fix technical website errors", why: "The monthly crawl found errors that can prevent pages from being indexed or displayed correctly.",
+    action: "Open the technical crawl below and fix the error-level findings first.",
+    metric: `${input.technicalCrawl.errors} technical error(s) across ${input.technicalCrawl.pagesCrawled} crawled pages.`, href: "/reporting?tab=analytics",
+  });
+  if (input.technicalCrawl && input.technicalCrawl.warnings > 0) recommendations.push({
+    priority: "medium", title: "Improve technical website warnings", why: "The monthly crawl found issues that can weaken search appearance and internal navigation.",
+    action: "Review broken links, metadata, canonical URLs and orphan-page warnings in the technical crawl.",
+    metric: `${input.technicalCrawl.warnings} technical warning(s) found.`, href: "/reporting?tab=analytics",
+  });
   if (m.publishedPages === 0) recommendations.push({
     priority: "high", title: "Publish a page", why: "Visitors cannot view pages that are not published.",
     action: "Review and publish your main pages.", metric: "No published pages at report generation.", href: "/website/pages",
@@ -110,6 +123,7 @@ export function createMonthlyReport(input: {
   return {
     siteName: input.siteName, periodStart: input.periodStart, periodEnd: input.periodEnd,
     generatedAt: input.generatedAt, metrics: m, topPages: input.topPages,
+    ...(input.technicalCrawl ? { technicalCrawl: input.technicalCrawl } : {}),
     score, scoreComponents, scoreChange, improvements,
     recommendations: recommendations.sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.priority] - { high: 0, medium: 1, low: 2 }[b.priority])).slice(0, 5),
   };

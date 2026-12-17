@@ -16,6 +16,22 @@ export type Report = {
   improvements: string[];
   recommendations: Array<{ priority: "high" | "medium" | "low"; title: string; why: string; action: string; metric: string; href: string }>;
   topPages: Array<{ path: string; views: number }>;
+  technicalCrawl?: {
+    status: "complete" | "partial" | "unavailable";
+    crawledAt: string;
+    startUrl: string | null;
+    pagesCrawled: number;
+    pagesDiscovered: number;
+    truncated: boolean;
+    errors: number;
+    warnings: number;
+    notices: number;
+    crawlErrors: string[];
+    issues: Array<{
+      code: string; severity: "error" | "warning" | "notice"; url: string;
+      title: string; detail: string; relatedUrl?: string;
+    }>;
+  };
   metrics: {
     pageViews: number; uniqueVisitors: number; sessions: number; bounceRate: number | null;
     submissions: number; leads: number; searchViews: number; publishedPages: number;
@@ -44,7 +60,7 @@ export async function createReportPdf(report: Report) {
   };
   write(`${report.siteName} - ${monthLabel(report.periodStart)}`, 16);
   write(`Monthly report score: ${report.score === null ? "Not enough traffic data" : `${report.score}/100`}${report.scoreChange === null ? "" : ` (${report.scoreChange >= 0 ? "+" : ""}${report.scoreChange} vs previous month)`}`, 12);
-  write("Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time this report was generated. This is not a technical SEO audit.");
+  write("Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time this report was generated. Technical findings come from a bounded live-site crawl.");
   write(`Generated: ${new Date(report.generatedAt).toLocaleString("en-GB")}`);
   const m = report.metrics;
   write(`Page views: ${m.pageViews} | Visitors: ${m.uniqueVisitors} | Sessions: ${m.sessions}`);
@@ -64,7 +80,21 @@ export async function createReportPdf(report: Report) {
     write("Most viewed pages", 13);
     report.topPages.forEach((page) => write(`${page.path}: ${page.views} views`));
   }
+  if (report.technicalCrawl) {
+    const crawl = report.technicalCrawl;
+    write("Technical website crawl", 13);
+    write(`Status: ${crawl.status} | Pages crawled: ${crawl.pagesCrawled} | Discovered: ${crawl.pagesDiscovered}`);
+    write(`Errors: ${crawl.errors} | Warnings: ${crawl.warnings} | Notices: ${crawl.notices}`);
+    if (crawl.truncated) write("The crawl reached its safety limit; some additional URLs were not checked.");
+    crawl.crawlErrors.forEach((error) => write(`Crawl limit: ${error}`));
+    if (!crawl.issues.length) write("No technical issues were found in the crawled pages.");
+    crawl.issues.forEach((issue) => {
+      write(`${issue.severity.toUpperCase()}: ${issue.title} - ${issue.url}`, 10);
+      write(issue.detail);
+    });
+  }
   write("The score uses published pages; submission rate and single-page sessions are included only when at least 20 page views or sessions respectively are recorded. It is not the same as the live dashboard score.");
+  write("The technical crawl is bounded and robots-aware. Search Console, Ahrefs and other external crawlers may report additional issues.");
   return doc;
 }
 
@@ -143,7 +173,43 @@ export default function MonthlyWebsiteReports() {
               ))}
             </div>
             {report.topPages.length > 0 && <div><h3 className="font-semibold text-sm mb-2">Most viewed pages</h3><ul className="space-y-1 text-sm">{report.topPages.map((page) => <li key={page.path}>{page.path} - {page.views} views</li>)}</ul></div>}
-            <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). This is not a technical SEO crawl. Traffic depends on recorded analytics.</p>
+            {report.technicalCrawl && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-sm">Technical website crawl</h3>
+                  <Badge variant="outline">{report.technicalCrawl.status}</Badge>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+                  {[
+                    ["Pages crawled", report.technicalCrawl.pagesCrawled],
+                    ["Pages found", report.technicalCrawl.pagesDiscovered],
+                    ["Errors", report.technicalCrawl.errors],
+                    ["Warnings", report.technicalCrawl.warnings],
+                    ["Notices", report.technicalCrawl.notices],
+                  ].map(([label, value]) => <div key={label} className="rounded border p-2"><p className="text-muted-foreground">{label}</p><strong>{value}</strong></div>)}
+                </div>
+                {report.technicalCrawl.truncated && <p className="text-xs text-amber-700">The crawl reached its safety limit, so some discovered URLs were not checked.</p>}
+                {report.technicalCrawl.crawlErrors.length > 0 && (
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    {report.technicalCrawl.crawlErrors.map((error) => <p key={error}>Crawl note: {error}</p>)}
+                  </div>
+                )}
+                {report.technicalCrawl.issues.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{report.technicalCrawl.status === "unavailable" ? "The technical crawl could not run. Review the crawl note above." : "No technical issues were found in the crawled pages."}</p>
+                ) : (
+                  <div className="space-y-2">
+                    {report.technicalCrawl.issues.map((issue, index) => (
+                      <details key={`${issue.code}-${issue.url}-${index}`} className="rounded-lg border p-3 text-sm">
+                        <summary className="cursor-pointer"><strong>{issue.title}</strong> <span className="text-muted-foreground">— {issue.severity} · {issue.url}</span></summary>
+                        <p className="mt-2 text-muted-foreground">{issue.detail}</p>
+                      </details>
+                    ))}
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">Crawled {new Date(report.technicalCrawl.crawledAt).toLocaleString("en-GB")}. This bounded, robots-aware check is not a replacement for Search Console or an external crawl.</p>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). Traffic depends on recorded analytics.</p>
           </>
         )}
       </CardContent>

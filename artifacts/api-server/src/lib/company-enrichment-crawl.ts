@@ -43,9 +43,9 @@ async function publicAddress(hostname: string): Promise<string> {
 }
 
 export type PageResponse = { status: number; body: string; location: string | undefined; contentType: string };
-type PageRequest = (url: URL, maxBytes: number) => Promise<PageResponse>;
+export type PageRequest = (url: URL, maxBytes: number) => Promise<PageResponse>;
 
-async function requestPage(url: URL, maxBytes: number): Promise<PageResponse> {
+export async function requestPage(url: URL, maxBytes: number): Promise<PageResponse> {
   const address = await publicAddress(url.hostname);
   return new Promise((resolve, reject) => {
     const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {

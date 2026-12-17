@@ -16,6 +16,11 @@ const report: Report = {
   recommendations: [{ priority: "medium", title: "Review draft pages", why: "Draft pages are not visible.", action: "Publish ready pages.", metric: "2 draft pages.", href: "/website/pages" }],
   topPages: [{ path: "/services", views: 10 }],
   metrics: { pageViews: 10, uniqueVisitors: 8, sessions: 8, bounceRate: 50, submissions: 1, leads: 1, searchViews: 0, publishedPages: 4, draftPages: 2, activeForms: 1, newLeads: 0 },
+  technicalCrawl: {
+    status: "complete", crawledAt: "2026-12-02T09:00:00Z", startUrl: "https://example.co.uk",
+    pagesCrawled: 4, pagesDiscovered: 5, truncated: false, errors: 1, warnings: 1, notices: 0, crawlErrors: [],
+    issues: [{ code: "broken_internal_link", severity: "error", url: "https://example.co.uk/missing", title: "HTTP 404", detail: "Returned HTTP 404." }],
+  },
 };
 
 describe("monthly website reports", () => {
@@ -28,7 +33,8 @@ describe("monthly website reports", () => {
     expect(html).toContain("Review draft pages");
     expect(html).toContain('href="/website/pages"');
     expect(html).toContain("Email pending");
-    expect(html).toContain("not a technical SEO crawl");
+    expect(html).toContain("Technical website crawl");
+    expect(html).toContain("HTTP 404");
   });
 
   it("shows report loading errors rather than an empty success state", () => {
@@ -47,5 +53,7 @@ describe("monthly website reports", () => {
     expect(output).toContain("Page views: 10");
     expect(output).toContain("Review draft pages");
     expect(output).toContain("Not enough traffic data");
+    expect(output).toContain("Technical website crawl");
+    expect(output).toContain("HTTP 404");
   });
 });

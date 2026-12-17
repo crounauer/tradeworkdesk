@@ -59,6 +59,10 @@ test("persists one tenant-scoped report, retries a missing recipient, and sends 
       assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
       return new Response(null, { status: 200, headers: { "content-range": "0-0/1" } });
     }
+    if (table === "website_domains" || table === "website_blog_posts") {
+      assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
+      return Response.json([]);
+    }
     if (table === "website_traffic_events") {
       assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
       assert.equal(url.searchParams.get("website_id"), "eq.site-1");
