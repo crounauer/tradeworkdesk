@@ -23,6 +23,8 @@ export interface PostSuggestion {
 export interface PlatformMarketingInsights {
   pageViews30d: number;
   uniqueVisitors30d: number;
+  trafficLast24h: number;
+  trafficPrevious24h: number;
   trafficLast7d: number;
   trafficPrev7d: number;
   growth7dPercent: number;
@@ -43,6 +45,18 @@ export interface PlatformAnalyticsFacebookDraft {
   imageAction: "reuse" | "generate";
   imageCandidateId: string | null;
   imagePrompt: string;
+}
+
+export interface PlatformWebsiteAnalyticsReport {
+  summary: string;
+  alerts: string[];
+  recommendedChanges: Array<{
+    priority: "high" | "medium" | "low";
+    title: string;
+    action: string;
+    reason: string;
+  }>;
+  approvalQuestions: string[];
 }
 
 export function normalizePostSuggestions(
@@ -283,6 +297,87 @@ ${candidateSummary}`,
   }
 
   throw new Error("AI did not return a valid Facebook draft");
+}
+
+function normalizePlatformWebsiteAnalyticsReport(raw: unknown): PlatformWebsiteAnalyticsReport | null {
+  if (!raw || typeof raw !== "object") return null;
+  const report = raw as Record<string, unknown>;
+  const summary = String(report.summary || "").trim();
+  if (!summary) return null;
+
+  const toStrings = (value: unknown): string[] => Array.isArray(value)
+    ? value.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 5)
+    : [];
+  const recommendedChanges = Array.isArray(report.recommendedChanges)
+    ? report.recommendedChanges.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const change = item as Record<string, unknown>;
+      const title = String(change.title || "").trim();
+      const action = String(change.action || "").trim();
+      const reason = String(change.reason || "").trim();
+      if (!title || !action || !reason) return [];
+      const priority: "high" | "medium" | "low" =
+        change.priority === "high" || change.priority === "low" ? change.priority : "medium";
+      return [{ priority, title, action, reason }];
+    }).slice(0, 5)
+    : [];
+
+  return {
+    summary: summary.slice(0, 1200),
+    alerts: toStrings(report.alerts),
+    recommendedChanges,
+    approvalQuestions: toStrings(report.approvalQuestions),
+  };
+}
+
+export async function generatePlatformWebsiteAnalyticsReport(
+  insights: PlatformMarketingInsights,
+  cadence: "weekly" | "monthly",
+): Promise<PlatformWebsiteAnalyticsReport> {
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    max_completion_tokens: 2048,
+    messages: [
+      {
+        role: "system",
+        content: `You are a senior website analytics adviser for TradeWorkDesk, a UK SaaS platform for boiler, plumbing and heating service businesses.
+Analyse only the supplied analytics. Do not invent conversions, rankings, revenue, technical faults, user feedback or product facts.
+Recommend focused, testable website changes in British English. Never claim that any change has been implemented.
+Prioritise changes with meaningful traffic and flag weak sample sizes. Return only valid JSON:
+{
+  "summary": string,
+  "alerts": string[],
+  "recommendedChanges": [{ "priority": "high"|"medium"|"low", "title": string, "action": string, "reason": string }],
+  "approvalQuestions": string[]
+}`,
+      },
+      {
+        role: "user",
+        content: `${cadence === "weekly" ? "Prepare the weekly website review." : "Prepare the monthly trend and improvement review."}
+Analytics:
+- Page views, 30 days: ${insights.pageViews30d}
+- Unique visitors, 30 days: ${insights.uniqueVisitors30d}
+- Page views, last 24 hours: ${insights.trafficLast24h}
+- Page views, previous 24 hours: ${insights.trafficPrevious24h}
+- Page views, last 7 days: ${insights.trafficLast7d}
+- Page views, previous 7 days: ${insights.trafficPrev7d}
+- 7-day growth: ${insights.growth7dPercent}%
+- Top channels: ${JSON.stringify(insights.topChannels)}
+- Top pages: ${JSON.stringify(insights.topPages)}`,
+      },
+    ],
+  });
+
+  const text = response.choices[0]?.message?.content || "";
+  try {
+    const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    const report = normalizePlatformWebsiteAnalyticsReport(JSON.parse(cleaned));
+    if (report) return report;
+  } catch (err) {
+    console.error("[social-ai] Failed to parse platform website analytics report:", err, text);
+  }
+
+  throw new Error("AI did not return a valid website analytics report");
 }
 
 // ─── Daily suggestions ─────────────────────────────────────────────────────────

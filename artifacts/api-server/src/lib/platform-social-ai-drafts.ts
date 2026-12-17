@@ -53,7 +53,7 @@ function classifyChannel(referrer: string | null): string {
   return "referral";
 }
 
-async function loadMarketingInsights(): Promise<PlatformMarketingInsights> {
+export async function loadMarketingInsights(): Promise<PlatformMarketingInsights> {
   const since = new Date(Date.now() - 30 * DAY_MS).toISOString();
   const { data, error } = await supabaseAdmin
     .from("marketing_site_traffic_events")
@@ -75,6 +75,8 @@ async function loadMarketingInsights(): Promise<PlatformMarketingInsights> {
   const channels = new Map<string, number>();
   const pages = new Map<string, number>();
   const now = Date.now();
+  let trafficLast24h = 0;
+  let trafficPrevious24h = 0;
   let trafficLast7d = 0;
   let trafficPrev7d = 0;
 
@@ -86,6 +88,8 @@ async function loadMarketingInsights(): Promise<PlatformMarketingInsights> {
     pages.set(path, (pages.get(path) || 0) + 1);
 
     const age = now - new Date(event.created_at).getTime();
+    if (age >= 0 && age < DAY_MS) trafficLast24h += 1;
+    else if (age >= DAY_MS && age < 2 * DAY_MS) trafficPrevious24h += 1;
     if (age >= 0 && age < 7 * DAY_MS) trafficLast7d += 1;
     else if (age >= 7 * DAY_MS && age < 14 * DAY_MS) trafficPrev7d += 1;
   }
@@ -93,6 +97,8 @@ async function loadMarketingInsights(): Promise<PlatformMarketingInsights> {
   return {
     pageViews30d: events.length,
     uniqueVisitors30d: visitors.size,
+    trafficLast24h,
+    trafficPrevious24h,
     trafficLast7d,
     trafficPrev7d,
     growth7dPercent: trafficPrev7d > 0
