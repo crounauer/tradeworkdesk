@@ -14,6 +14,8 @@ import { OfflineProvider } from "@/contexts/offline-context";
 import { toast } from "@/hooks/use-toast";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { getStoredConsent, isMarketingSitePath } from "@/lib/cookie-consent";
+import { subscribeMarketingEvents, trackMarketingEvent } from "@/lib/marketing-analytics";
+import { SEOHead } from "@/components/seo-head";
 import { COUNTRY_SLUGS } from "@/data/locations";
 
 const CHUNK_RELOAD_ATTEMPTS_KEY = "chunk_reload_attempts";
@@ -1038,43 +1040,85 @@ function MarketingSiteGoogleAnalytics() {
 
 function TwdAnalyticsBridge() {
   useEffect(() => {
-    const handler = (rawEvent: Event) => {
-      const customEvent = rawEvent as CustomEvent<{ event?: string; source?: string; ts?: number }>;
-      const eventName = String(customEvent.detail?.event || "").trim();
+    const handleDetail = (detail: Record<string, string | number | boolean | undefined>) => {
+      const eventName = String(detail.event || "").trim();
       if (!eventName) return;
 
-      const source = customEvent.detail?.source || "unknown";
+      const { event: _event, ts: _ts, ...properties } = detail;
 
       try {
         const w = window as typeof window & {
+          dataLayer?: unknown[];
           gtag?: (...args: unknown[]) => void;
           plausible?: (eventName: string, options?: { props?: Record<string, unknown> }) => void;
           posthog?: { capture?: (eventName: string, properties?: Record<string, unknown>) => void };
         };
 
         if (typeof w.gtag === "function") {
-          w.gtag("event", eventName, { source });
+          w.gtag("event", eventName, properties);
+        } else {
+          w.dataLayer = w.dataLayer || [];
+          w.dataLayer.push(["event", eventName, properties]);
         }
 
         if (typeof w.plausible === "function") {
-          w.plausible(eventName, { props: { source } });
+          w.plausible(eventName, { props: properties });
         }
 
         if (w.posthog?.capture) {
-          w.posthog.capture(eventName, { source });
+          w.posthog.capture(eventName, properties);
         }
       } catch {
         // Best-effort only; never interrupt the user flow.
       }
     };
+    const handler = (rawEvent: Event) => {
+      const customEvent = rawEvent as CustomEvent<Record<string, string | number | boolean | undefined>>;
+      handleDetail(customEvent.detail || {});
+    };
+
+    const captureTrialCta = (rawEvent: MouseEvent) => {
+      const target = rawEvent.target instanceof Element ? rawEvent.target.closest<HTMLAnchorElement>('a[href="/register"]') : null;
+      if (!target || rawEvent.defaultPrevented) return;
+
+      trackMarketingEvent("trial_cta_click", {
+        source: window.location.pathname,
+        destination: "/register",
+        cta_label: target.textContent?.replace(/\s+/g, " ").trim().slice(0, 120) || "Start free trial",
+      });
+    };
 
     window.addEventListener("twd:analytics", handler as EventListener);
+    document.addEventListener("click", captureTrialCta);
+    const unsubscribe = subscribeMarketingEvents(handleDetail);
     return () => {
+      unsubscribe();
       window.removeEventListener("twd:analytics", handler as EventListener);
+      document.removeEventListener("click", captureTrialCta);
     };
   }, []);
 
   return null;
+}
+
+function AccountPageSeo() {
+  const [location] = useLocation();
+  const isNonIndexable =
+    location === "/login" ||
+    location === "/register" ||
+    location === "/reset-password" ||
+    location.startsWith("/portal");
+
+  if (!isNonIndexable) return null;
+
+  return (
+    <SEOHead
+      title="TradeWorkDesk Account"
+      description="Secure account access for TradeWorkDesk."
+      canonical={`${window.location.origin}${location}`}
+      noindex
+    />
+  );
 }
 
 function ServiceWorkerPushBridge() {
@@ -1287,6 +1331,7 @@ function App() {
                 <MarketingSiteTracker />
                 <MarketingSiteGoogleAnalytics />
                 <TwdAnalyticsBridge />
+                <AccountPageSeo />
                 <ServiceWorkerPushBridge />
                 <AppUpdatePrompt />
                 <CookieConsentBanner />

@@ -3,10 +3,11 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Flame, CheckCircle2, AlertCircle, Building2, ArrowLeft, ArrowRight, Check, Loader2, Ticket, Wrench, Globe, Layers, Eye, EyeOff } from "lucide-react";
+import { Flame, CheckCircle2, AlertCircle, Building2, ArrowLeft, ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { trackMarketingEvent } from "@/lib/marketing-analytics";
 
 function getCodeFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -39,7 +40,7 @@ interface PublicPlan {
 }
 
 export default function Register() {
-  type FieldKey = "betaCode" | "inviteCode" | "fullName" | "email" | "password" | "confirmPassword";
+  type FieldKey = "inviteCode" | "fullName" | "email" | "password" | "confirmPassword";
 
   const [mode, setMode] = useState<RegisterMode>(() => getCodeFromUrl() ? "invite" : "company");
   const [step, setStep] = useState(1);
@@ -55,23 +56,12 @@ export default function Register() {
   const [codeError, setCodeError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
-  const [showBetaAccess, setShowBetaAccess] = useState(() => Boolean(getBetaCodeFromUrl()));
-  const [interestTrade, setInterestTrade] = useState("");
-  const [interestSubmitted, setInterestSubmitted] = useState(false);
 
   const [companyName, setCompanyName] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedAddons, setSelectedAddons] = useState<Set<string>>(new Set());
-  const [addonQuantities, setAddonQuantities] = useState<Record<string, number>>({});
-
-  const [signupPath, setSignupPath] = useState<"trial" | "subscribe">("trial");
   const product = "bundle";
 
-  const [betaCode, setBetaCode] = useState(getBetaCodeFromUrl);
-  const [betaValid, setBetaValid] = useState<boolean | null>(null);
-  const [betaError, setBetaError] = useState("");
-  const [betaValidating, setBetaValidating] = useState(false);
-  const [betaLockedEmail, setBetaLockedEmail] = useState<string | null>(null);
+  const betaCode = getBetaCodeFromUrl().trim().toUpperCase();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
 
   const { toast } = useToast();
@@ -91,6 +81,11 @@ export default function Register() {
   };
 
   const showMissingFieldsToast = (fields: string[]) => {
+    trackMarketingEvent("registration_validation_failed", {
+      registration_type: mode,
+      step,
+      missing_fields: fields.join(","),
+    });
     toast({
       title: "Please complete required fields",
       description: fields.join(", "),
@@ -119,61 +114,18 @@ export default function Register() {
     staleTime: 60_000,
   });
 
-  const { data: addons } = useQuery({
-    queryKey: ["public-addons"],
-    queryFn: async () => {
-      const res = await fetch("/api/platform/addons/public");
-      if (!res.ok) return [];
-      return res.json();
-    },
-    enabled: mode === "company",
-  });
-
-  useEffect(() => {
-    if (addons && addons.length > 0 && selectedAddons.size === 0) {
-      setSelectedAddons(new Set(addons.map((a: { id: string }) => a.id)));
-    }
-  }, [addons]);
-
   useEffect(() => {
     const initial = getCodeFromUrl();
     if (initial) validateCode(initial);
   }, []);
 
   useEffect(() => {
-    const initial = getBetaCodeFromUrl();
-    if (initial) validateBetaCode(initial);
-  }, []);
-
-  async function validateBetaCode(c: string) {
-    const trimmed = c.trim().toUpperCase();
-    if (!trimmed) { setBetaValid(null); setBetaError(""); return; }
-    setBetaValidating(true);
-    setBetaError("");
-    setBetaValid(null);
-    try {
-      const res = await fetch("/api/auth/validate-beta", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: trimmed }),
-      });
-      const data = await res.json();
-      if (data.valid) {
-        setBetaValid(true);
-        if (data.email) {
-          setBetaLockedEmail(data.email);
-          setEmail(data.email);
-        }
-      } else {
-        setBetaValid(false);
-        setBetaError(data.error || "Invalid beta code");
-      }
-    } catch {
-      setBetaError("Could not validate beta code.");
-    } finally {
-      setBetaValidating(false);
-    }
-  }
+    trackMarketingEvent("registration_started", {
+      registration_type: mode,
+      has_invite_code: Boolean(code),
+      has_beta_code: Boolean(betaCode),
+    });
+  }, [mode]);
 
   async function validateCode(c: string) {
     const trimmed = c.trim().toUpperCase();
@@ -225,11 +177,24 @@ export default function Register() {
       return;
     }
 
-    if (!codeResult?.valid) { toast({ title: "Valid invite code required", variant: "destructive" }); return; }
-    if (password !== confirmPassword) { toast({ title: "Passwords do not match", variant: "destructive" }); return; }
-    if (password.length < 8) { toast({ title: "Password must be at least 8 characters", variant: "destructive" }); return; }
+    if (!codeResult?.valid) {
+      trackMarketingEvent("registration_validation_failed", { registration_type: "invite", reason: "invalid_invite_code" });
+      toast({ title: "Valid invite code required", variant: "destructive" });
+      return;
+    }
+    if (password !== confirmPassword) {
+      trackMarketingEvent("registration_validation_failed", { registration_type: "invite", reason: "password_mismatch" });
+      toast({ title: "Passwords do not match", variant: "destructive" });
+      return;
+    }
+    if (password.length < 8) {
+      trackMarketingEvent("registration_validation_failed", { registration_type: "invite", reason: "password_too_short" });
+      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
+      return;
+    }
 
     setLoading(true);
+    trackMarketingEvent("invite_registration_submitted");
     try {
       const trimmedCode = code.trim().toUpperCase();
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
@@ -261,42 +226,16 @@ export default function Register() {
           throw new Error(err.error ?? "Failed to apply invite code");
         }
         toast({ title: "Welcome to TradeWorkDesk!", description: "Your account is ready." });
+        trackMarketingEvent("invite_registration_completed");
         navigate("/");
       } else {
         localStorage.setItem("pending_invite_code", trimmedCode);
+        trackMarketingEvent("invite_registration_completed", { email_confirmation_required: true });
         setDone(true);
       }
     } catch (err) {
+      trackMarketingEvent("invite_registration_failed");
       toast({ title: "Registration failed", description: (err as Error).message, variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleInterestSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!fullName.trim() || !email.trim()) {
-      toast({ title: "Please complete your name and email", variant: "destructive" });
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetch("/api/public/launch-interest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: fullName.trim(),
-          email: email.trim(),
-          business_name: companyName.trim() || undefined,
-          phone: phone.trim() || undefined,
-          trade: interestTrade.trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not register your interest");
-      setInterestSubmitted(true);
-    } catch (err) {
-      toast({ title: "Could not register interest", description: (err as Error).message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -305,12 +244,6 @@ export default function Register() {
   async function handleCompanySubmit(e: React.FormEvent) {
     e.preventDefault();
     const missing: string[] = [];
-    // In development, beta code is optional
-    const isDev = import.meta.env.MODE === "development" || import.meta.env.DEV;
-    if (!isDev && !betaCode.trim()) {
-      missing.push("Beta Invite Code");
-      setFieldError("betaCode", "Beta invite code is required.");
-    }
     if (!fullName.trim()) {
       missing.push("Your Full Name");
       setFieldError("fullName", "Full name is required.");
@@ -332,13 +265,21 @@ export default function Register() {
       return;
     }
 
-    if (!betaValid) { toast({ title: "Beta Invite Code is invalid", variant: "destructive" }); return; }
     const effectiveCompanyName = companyName || fullName;
     if (!effectiveCompanyName) { toast({ title: "Company name is required", variant: "destructive" }); return; }
-    if (password !== confirmPassword) { toast({ title: "Passwords do not match", variant: "destructive" }); return; }
-    if (password.length < 8) { toast({ title: "Password must be at least 8 characters", variant: "destructive" }); return; }
+    if (password !== confirmPassword) {
+      trackMarketingEvent("registration_validation_failed", { registration_type: "trial", reason: "password_mismatch" });
+      toast({ title: "Passwords do not match", variant: "destructive" });
+      return;
+    }
+    if (password.length < 8) {
+      trackMarketingEvent("registration_validation_failed", { registration_type: "trial", reason: "password_too_short" });
+      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
+      return;
+    }
 
     setLoading(true);
+    trackMarketingEvent("registration_submitted", { registration_type: "trial", offer: "30_day_trial" });
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
@@ -350,9 +291,9 @@ export default function Register() {
           contact_phone: phone || undefined,
           password,
           product,
-          addon_ids: signupPath === "trial" ? [] : [...selectedAddons],
-          addon_quantities: signupPath === "trial" ? {} : addonQuantities,
-          beta_code: betaCode.trim().toUpperCase(),
+          addon_ids: [],
+          addon_quantities: {},
+          beta_code: betaCode || undefined,
           start_on_free: false,
         }),
       });
@@ -360,8 +301,19 @@ export default function Register() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Registration failed");
 
+      trackMarketingEvent("registration_completed", {
+        registration_type: "trial",
+        offer: "30_day_trial",
+        email_confirmation_required: true,
+      });
+      trackMarketingEvent("sign_up", {
+        method: "email",
+        registration_type: "trial",
+        offer: "30_day_trial",
+      });
       setDone(true);
     } catch (err) {
+      trackMarketingEvent("registration_failed", { registration_type: "trial" });
       toast({ title: "Registration failed", description: (err as Error).message, variant: "destructive" });
     } finally {
       setLoading(false);
@@ -377,12 +329,7 @@ export default function Register() {
   };
 
   const validateCompanyDetailsStep = () => {
-    const isDev = import.meta.env.MODE === "development" || import.meta.env.DEV;
     const missing: string[] = [];
-    if (!isDev && !betaCode.trim()) {
-      missing.push("Beta Invite Code");
-      setFieldError("betaCode", "Beta invite code is required.");
-    }
     if (!fullName.trim()) {
       missing.push("Your Full Name");
       setFieldError("fullName", "Full name is required.");
@@ -395,41 +342,10 @@ export default function Register() {
       showMissingFieldsToast(missing);
       return false;
     }
-    if (!isDev && !betaValid) {
-      toast({ title: "Beta Invite Code is invalid", variant: "destructive" });
-      return false;
-    }
-    return true;
-  };
-
-  const validateCompanyProductStep = () => {
-    const isDev = import.meta.env.MODE === "development" || import.meta.env.DEV;
-    if (!isDev && !betaCode.trim()) {
-      setFieldError("betaCode", "Beta invite code is required.");
-      showMissingFieldsToast(["Beta Invite Code"]);
-      return false;
-    }
     return true;
   };
 
   const combinedPlan = publicPlans.find((plan) => plan.id === "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33" && plan.per_user_price != null);
-
-  if (interestSubmitted) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="w-full max-w-md p-8 bg-card rounded-3xl shadow-xl text-center space-y-4">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-display font-bold">You're on the list</h1>
-          <p className="text-muted-foreground">
-            Thanks for your interest. We'll email <strong>{email}</strong> as soon as TradeWorkDesk opens for public signup.
-          </p>
-          <Button className="w-full mt-2" onClick={() => navigate("/")}>Back to Home</Button>
-        </div>
-      </div>
-    );
-  }
 
   if (done) {
     return (
@@ -448,7 +364,7 @@ export default function Register() {
     );
   }
 
-  const totalSteps = signupPath === "trial" ? 3 : 4;
+  const totalSteps = 3;
   const stepIndicator = (
     <div className="flex items-center justify-center gap-2 mb-5">
       {Array.from({ length: totalSteps }, (_, i) => i + 1).map((s) => (
@@ -481,48 +397,12 @@ export default function Register() {
           <h1 className="text-2xl font-display font-bold text-foreground">Join TradeWorkDesk</h1>
         </div>
 
-        {mode === "company" && showBetaAccess && (
-          <div className="space-y-2 mb-4">
-            <Label className="flex items-center gap-1.5">
-              <Ticket className="w-4 h-4" />
-              Beta Invite Code
-            </Label>
-            <div className="relative">
-              <Input
-                value={betaCode}
-                onChange={(e) => { setBetaCode(e.target.value); setBetaValid(null); setBetaError(""); clearFieldError("betaCode"); }}
-                onBlur={() => validateBetaCode(betaCode)}
-                placeholder="e.g. BETA-A1B2C3D4"
-                className={`font-mono uppercase pr-10 ${(betaValid === true ? "border-emerald-400 focus-visible:ring-emerald-300" : betaError ? "border-destructive focus-visible:ring-destructive/30" : "")} ${fieldErrors.betaCode ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
-                required
-              />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {betaValidating && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
-                {betaValid === true && !betaValidating && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                {betaError && !betaValidating && <AlertCircle className="w-4 h-4 text-destructive" />}
-              </div>
-            </div>
-            {betaValid === true && (
-              <p className="text-xs text-emerald-600 font-medium">
-                Valid beta code{betaLockedEmail ? ` — locked to ${betaLockedEmail}` : ""}
-              </p>
-            )}
-            {fieldErrors.betaCode && <p className="text-xs text-destructive">{fieldErrors.betaCode}</p>}
-            {betaError && <p className="text-xs text-destructive">{betaError}</p>}
-            {betaValid === null && !betaError && !betaValidating && (
-              <p className="text-xs text-muted-foreground">
-                TradeWorkDesk is in private beta. Enter your invite code to continue.
-              </p>
-            )}
-          </div>
-        )}
-
         <div className="flex gap-1 p-1 bg-slate-100 rounded-xl mb-4">
           <button
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${mode === "company" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground"}`}
-            onClick={() => { setMode("company"); setShowBetaAccess(false); setStep(1); }}
+            onClick={() => { setMode("company"); setStep(1); }}
           >
-            <Building2 className="w-4 h-4 inline mr-1.5 -mt-0.5" />Join Waitlist
+            <Building2 className="w-4 h-4 inline mr-1.5 -mt-0.5" />Start Free Trial
           </button>
           <button
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${mode === "invite" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground"}`}
@@ -609,7 +489,7 @@ export default function Register() {
               {loading ? "Creating account..." : "Create Account"}
             </Button>
           </form>
-        ) : showBetaAccess ? (
+        ) : (
           <>
             {stepIndicator}
 
@@ -633,7 +513,7 @@ export default function Register() {
                   className="w-full h-12 text-base mt-2"
                   disabled={!combinedPlan}
                   onClick={() => {
-                    if (!validateCompanyProductStep()) return;
+                    trackMarketingEvent("registration_step_completed", { step: 1, registration_type: "trial" });
                     setStep(2);
                   }}
                 >
@@ -659,7 +539,7 @@ export default function Register() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label>Email Address</Label>
-                    <Input type="email" placeholder="jane@company.com" value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required readOnly={!!betaLockedEmail} />
+                    <Input type="email" placeholder="jane@company.com" value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
                     {fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}
                   </div>
                   <div className="space-y-2">
@@ -673,7 +553,8 @@ export default function Register() {
                   </Button>
                   <Button className="flex-1 h-12 text-base" onClick={() => {
                     if (!validateCompanyDetailsStep()) return;
-                    setStep(signupPath === "subscribe" ? 3 : 3);
+                    trackMarketingEvent("registration_step_completed", { step: 2, registration_type: "trial" });
+                    setStep(3);
                   }}>
                     Next: Credentials <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
@@ -681,61 +562,7 @@ export default function Register() {
               </div>
             )}
 
-            {step === 3 && signupPath === "subscribe" && (
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground text-center">
-                  Choose the add-ons you need. You can change these anytime.
-                </p>
-                {addons && addons.length > 0 ? (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {addons.map((a: { id: string; name: string; description?: string; monthly_price: number }) => (
-                      <label
-                        key={a.id}
-                        className={`flex items-center gap-3 w-full p-3 rounded-xl border-2 text-left cursor-pointer transition-all ${
-                          selectedAddons.has(a.id)
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-primary/30 hover:bg-slate-50"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedAddons.has(a.id)}
-                          onChange={() => {
-                            setSelectedAddons(prev => {
-                              const next = new Set(prev);
-                              if (next.has(a.id)) next.delete(a.id);
-                              else next.add(a.id);
-                              return next;
-                            });
-                          }}
-                          className="rounded border-gray-300"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <span className="font-medium text-sm">{a.name}</span>
-                          {a.description && <p className="text-xs text-muted-foreground mt-0.5">{a.description}</p>}
-                        </div>
-                        <span className="text-sm font-semibold text-primary whitespace-nowrap">
-                          +£{Number(a.monthly_price).toFixed(2)}/mo
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground text-center py-4">No add-ons available yet.</p>
-                )}
-                <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1 h-12" onClick={() => setStep(2)}>
-                    <ArrowLeft className="w-4 h-4 mr-2" /> Back
-                  </Button>
-                  <Button className="flex-1 h-12" onClick={() => setStep(4)}>
-                    Next: Credentials <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </div>
-                <p className="text-xs text-center text-muted-foreground">Add-ons are optional and can be changed anytime.</p>
-              </div>
-            )}
-
-            {((step === 3 && signupPath === "trial") || (step === 4 && signupPath === "subscribe")) && (
+            {step === 3 && (
               <form onSubmit={handleCompanySubmit} className="space-y-4">
                 <p className="text-sm text-muted-foreground text-center">Set your login credentials</p>
                 <div className="p-3 rounded-lg bg-slate-50 border text-sm">
@@ -758,7 +585,7 @@ export default function Register() {
                   {fieldErrors.confirmPassword && <p className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1 h-12" type="button" onClick={() => setStep(signupPath === "trial" ? 2 : 3)}>
+                  <Button variant="outline" className="flex-1 h-12" type="button" onClick={() => setStep(2)}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back
                   </Button>
                   <Button type="submit" className="flex-1 h-12 text-base" disabled={loading}>
@@ -771,40 +598,6 @@ export default function Register() {
               </form>
             )}
           </>
-        ) : (
-          <form onSubmit={handleInterestSubmit} className="space-y-4">
-            <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-slate-700">
-              TradeWorkDesk is currently in private beta. Register your interest and we'll email you when public signup opens.
-            </div>
-            <div className="space-y-2">
-              <Label>Your Name</Label>
-              <Input placeholder="Jane Smith" value={fullName} onChange={e => setFullName(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <Label>Email Address</Label>
-              <Input type="email" placeholder="jane@company.com" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <Label>Business Name <span className="text-xs text-muted-foreground">(optional)</span></Label>
-              <Input placeholder="e.g. Smith Plumbing" value={companyName} onChange={e => setCompanyName(e.target.value)} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Trade <span className="text-xs text-muted-foreground">(optional)</span></Label>
-                <Input placeholder="e.g. Plumber" value={interestTrade} onChange={e => setInterestTrade(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>Phone <span className="text-xs text-muted-foreground">(optional)</span></Label>
-                <Input placeholder="07xxx" value={phone} onChange={e => setPhone(e.target.value)} />
-              </div>
-            </div>
-            <Button type="submit" className="w-full h-12 text-base" disabled={loading}>
-              {loading ? "Registering interest..." : "Register Interest"}
-            </Button>
-            <button type="button" className="w-full text-sm text-primary hover:underline" onClick={() => setShowBetaAccess(true)}>
-              Have a private beta invite code?
-            </button>
-          </form>
         )}
 
           <p className="text-center text-sm text-muted-foreground mt-4">

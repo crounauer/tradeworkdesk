@@ -48,7 +48,22 @@ const CORE_PATHS = [
   "/terms-of-service",
 ];
 
+const TOOL_PATHS = [
+  "/tools/hot-water-cost",
+  "/tools/radiator-sizing",
+  "/tools/oil-tank-location",
+  "/tools/ventilation-calculator",
+  "/tools/gas-flue-siting",
+  "/tools/flue-siting",
+  "/tools/condensate-pipe",
+  "/tools/expansion-vessel",
+  "/tools/pump-head",
+];
+
 const locations = JSON.parse(readFileSync(resolve(ROOT, "src", "data", "locations.json"), "utf8"));
+const blogSource = readFileSync(resolve(ROOT, "src", "data", "blog-posts.ts"), "utf8");
+const BLOG_PATHS = [...blogSource.matchAll(/slug:\s*"([^"]+)"/g)]
+  .map(([, slug]) => `/blog/${slug}`);
 
 function urlset(paths) {
   const urls = paths
@@ -63,7 +78,12 @@ function write(name, content) {
 
 function main() {
   // Core: marketing pages + the three country hubs.
-  const corePaths = [...CORE_PATHS, ...COUNTRY_SLUGS.map((c) => `/find/${c}`)];
+  const corePaths = [
+    ...CORE_PATHS,
+    ...TOOL_PATHS,
+    ...BLOG_PATHS,
+    ...COUNTRY_SLUGS.map((c) => `/find/${c}`),
+  ];
   write("sitemap-core.xml", urlset(corePaths));
 
   const children = ["sitemap-core.xml"];
@@ -74,8 +94,10 @@ function main() {
     const paths = locations
       .filter((l) => l.countrySlug === cs && l.indexable)
       .map((l) => `/find/${l.countrySlug}/${l.slug}`);
-    write(`sitemap-${cs}.xml`, urlset(paths));
-    children.push(`sitemap-${cs}.xml`);
+    if (paths.length > 0) {
+      write(`sitemap-${cs}.xml`, urlset(paths));
+      children.push(`sitemap-${cs}.xml`);
+    }
     townCount += paths.length;
   }
 
@@ -85,7 +107,7 @@ function main() {
     `\n</sitemapindex>\n`;
   write("sitemap.xml", index);
 
-  console.log(`Generated sitemap index + ${children.length} sitemaps (${corePaths.length} core + ${townCount} indexable towns) into ${DIST}`);
+  console.log(`Generated sitemap index + ${children.length} non-empty sitemaps (${corePaths.length} core, ${TOOL_PATHS.length} tools, ${BLOG_PATHS.length} posts, ${townCount} indexable towns) into ${DIST}`);
 }
 
 main();
