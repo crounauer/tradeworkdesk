@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useCreateJobNote } from "@workspace/api-client-react";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Search, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { trackMarketingEvent } from "@/lib/marketing-analytics";
 
 interface Job {
   id: string;
@@ -33,6 +34,15 @@ export function SaveToJobDialog({ open, onClose, content, toolName }: SaveToJobD
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+    trackMarketingEvent("tool_save_to_job_intent", {
+      tool_name: toolName,
+      authenticated: Boolean(session),
+      action_surface: "save_to_job_dialog",
+    });
+  }, [open, session, toolName]);
+
   const { data: jobs = [], isLoading } = useQuery<Job[]>({
     queryKey: ["/api/jobs", { limit: 50 }],
     queryFn: async () => {
@@ -55,6 +65,7 @@ export function SaveToJobDialog({ open, onClose, content, toolName }: SaveToJobD
     setSaving(true);
     try {
       await createNote.mutateAsync({ jobId: selectedJobId, data: { content } });
+      trackMarketingEvent("tool_saved_to_job", { tool_name: toolName });
       toast({ title: `${toolName} saved to job` });
       setSelectedJobId(null);
       setSearch("");

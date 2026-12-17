@@ -82,7 +82,7 @@ const CORE_PAGES = [
   ["/pricing", "One product. Simple pricing.", "Pricing — Website and job management together", "Job management and a trade website together in one monthly subscription, including two users."],
   ["/about", "Built by tradespeople, for tradespeople", "About TradeWorkDesk — Built for Gas, Oil, Heat Pump & Plumbing Trades", "TradeWorkDesk was created by a working plumber who could not find job management software built for the trade."],
   ["/contact", "Get in touch", "Contact Us — Get in Touch", "Contact the TradeWorkDesk team for support, sales questions, or partnership enquiries."],
-  ["/industries", "Software for every heating & plumbing trade", "Industries We Serve — Gas, Oil, Heat Pump & Plumbing Software", "Explore trade-specific job management software for gas, oil, heat pump and plumbing businesses."],
+  ["/industries", "Choose the workflow for your trade and business", "TradeWorkDesk Workflows for Heating & Plumbing Trades", "Choose the right TradeWorkDesk workflow for gas, oil, heat-pump or plumbing work, sole traders, multi-engineer teams and landlord gas-safety services."],
   ["/alternatives", "Why heating & plumbing engineers choose TradeWorkDesk", "TradeWorkDesk vs Generic Field Service Software — Why Purpose-Built Wins", "See why heating and plumbing engineers choose purpose-built job management software."],
   ["/find", "Find a Heating & Plumbing Engineer", "Find a Local Heating & Plumbing Engineer", "Search our directory of verified heating engineers, boiler service specialists, gas engineers, and plumbers."],
   ["/blog", "Blog", "Blog — Guides & Resources for Heating Engineers", "Practical guides, compliance tips, and business advice for gas, oil, and heat pump engineers."],
@@ -271,11 +271,34 @@ function hubSchema(countrySlug) {
 }
 
 function simpleBody(page) {
-  const [, h1, , description] = page;
+  const [path, h1, , description] = page;
+  const tradeSource = readFileSync(resolve(ROOT, "src/pages/marketing/trade-landing.tsx"), "utf8");
+  const slug = path.replace(/^\//, "");
+  const start = tradeSource.indexOf(`  "${slug}": {`);
+  const remainder = start >= 0 ? tradeSource.slice(start) : "";
+  const next = remainder.slice(1).search(/\n  "[^"]+": \{\n    slug:/);
+  const block = next >= 0 ? remainder.slice(0, next + 1) : remainder;
+  const painPoints = block.match(/painPoints: \[([\s\S]*?)\],\n    workflow:/)?.[1];
+  const workflow = block.match(/workflow: \[([\s\S]*?)\],\n    migration:/)?.[1];
+  const migration = block.match(/migration: \[([\s\S]*?)\],\n    relatedLinks:/)?.[1];
+  const extractSteps = (source) =>
+    source
+      ? [...source.matchAll(/\{ title: "([^"]+)", body: "([^"]+)" \}/g)]
+          .map(([, title, body]) => ({ title, body }))
+      : [];
+  const workflowSteps = extractSteps(workflow);
+  const migrationSteps = extractSteps(migration);
+  const problems = painPoints
+    ? [...painPoints.matchAll(/"([^"]+)"/g)].map(([, value]) => value)
+    : [];
+
   return `
 <main>
   <h1 class="font-display text-4xl font-bold text-slate-900">${esc(h1)}</h1>
   <p class="mt-4 text-lg text-slate-600">${esc(description)}</p>
+  ${problems.length ? `<section><h2>Replace disconnected admin with one clear process</h2><ul>${problems.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>` : ""}
+  ${workflowSteps.length ? `<section><h2>A complete product workflow</h2>${workflowSteps.map((item) => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join("")}</section>` : ""}
+  ${migrationSteps.length ? `<section><h2>Move from spreadsheets or another system</h2>${migrationSteps.map((item) => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join("")}</section>` : ""}
 </main>`;
 }
 

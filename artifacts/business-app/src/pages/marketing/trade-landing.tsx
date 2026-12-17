@@ -13,6 +13,10 @@ interface TradePageConfig {
   title: string;
   description: string;
   intro: string;
+  painPoints?: string[];
+  workflow?: { title: string; body: string }[];
+  migration?: { title: string; body: string }[];
+  relatedLinks?: { href: string; label: string }[];
   features: string[];
   credentials: { body: string; label: string }[];
   faqs: { question: string; answer: string }[];
@@ -24,9 +28,30 @@ const tradePages: Record<string, TradePageConfig> = {
     h1: "Software Built for Gas Engineers",
     title: "Gas Engineer Software — Job Management for Gas Safe Engineers",
     description:
-      "Purpose-built job management software for Gas Safe registered engineers. Digital service records, breakdown reports, commissioning forms, and compliance tools.",
+      "Gas engineer software for UK Gas Safe businesses. Manage boiler services, breakdowns, CP12 records, customers and jobs without generic forms or disconnected spreadsheets.",
     intro:
-      "TradeWorkDesk is built specifically for Gas Safe registered engineers. Every form, workflow, and feature is designed around how gas engineers actually work — not adapted from a generic field service tool.",
+      "Run the complete gas-engineering workflow in one place: book the job, capture appliance and safety readings, produce the service record, follow up the quote and schedule the next visit. TradeWorkDesk is for Gas Safe registered engineers who need trade-specific records alongside day-to-day job management.",
+    painPoints: [
+      "Service records scattered across paper, photos and separate apps",
+      "Customer, property and appliance history split between spreadsheets",
+      "Annual landlord and boiler-service visits missed or followed up manually",
+      "Office staff unable to see what each engineer has completed on site",
+    ],
+    workflow: [
+      { title: "1. Book and assign", body: "Create the job against the correct customer, property and appliance, then assign it to an engineer." },
+      { title: "2. Record the work", body: "Capture service, breakdown, commissioning, combustion and safety details in structured gas forms." },
+      { title: "3. Close the loop", body: "Export the completed record, raise the invoice and retain the full history for future work." },
+    ],
+    migration: [
+      { title: "Import your customer list", body: "Bring existing customer data into one workspace instead of re-keying every contact." },
+      { title: "Start with live jobs", body: "Run current jobs in TradeWorkDesk first, then add recurring services and historical records in a controlled rollout." },
+      { title: "Keep the audit trail", body: "Attach existing service documents and photos to the relevant customer, property and job." },
+    ],
+    relatedLinks: [
+      { href: "/landlord-gas-safety-software", label: "CP12 and landlord gas safety" },
+      { href: "/scheduling-software", label: "Engineer scheduling" },
+      { href: "/quoting-software", label: "Quotes to booked jobs" },
+    ],
     features: [
       "Gas Safe compliant service records and breakdown reports",
       "Commissioning forms for new boiler installations",
@@ -47,7 +72,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "Is TradeWorkDesk approved by Gas Safe?",
         answer:
-          "TradeWorkDesk produces records that are accepted by Gas Safe Register during inspections. Our forms are designed to capture all the data points required by current regulations.",
+          "TradeWorkDesk is a record-management platform, not a Gas Safe approval body. It provides structured fields for relevant work and appliance details so engineers can retain organised evidence. Engineers remain responsible for the accuracy and compliance of each record.",
       },
       {
         question: "Can I use TradeWorkDesk for CP12 landlord certificates?",
@@ -57,7 +82,7 @@ const tradePages: Record<string, TradePageConfig> = {
       {
         question: "Does it work offline?",
         answer:
-          "TradeWorkDesk is a web-based application that works on any device with a browser. For areas with limited signal, forms can be completed and submitted once connectivity is restored.",
+          "TradeWorkDesk is a web application that works on phones, tablets and desktops. Its workflow should not be described as fully offline; verify connectivity requirements for the forms and records your team needs before relying on it at a no-signal site.",
       },
       {
         question: "How much does it cost?",
@@ -71,9 +96,29 @@ const tradePages: Record<string, TradePageConfig> = {
     h1: "Boiler Service Management Software",
     title: "Boiler Service Management Software — Manage Your Heating Business",
     description:
-      "All-in-one boiler service management software for heating companies. Track jobs, manage customers, generate reports, and stay Gas Safe compliant.",
+      "Boiler service management and reminder software for UK heating businesses. Schedule annual services, retain appliance history, complete gas records and follow up overdue work.",
     intro:
-      "Running a boiler service company means juggling jobs, customers, compliance, and paperwork every single day. TradeWorkDesk brings it all together in one platform, so you can focus on the work that matters.",
+      "This page is for businesses that win repeat work through annual boiler services. TradeWorkDesk keeps each customer, property, appliance, service date and job connected, so the office can identify due work and engineers can complete the correct record on site.",
+    painPoints: [
+      "Annual service dates held in diaries, inboxes and spreadsheets",
+      "Office staff cannot see which visits are overdue or booked",
+      "Previous service details unavailable when the engineer reaches the property",
+      "Completed services and invoices managed in separate systems",
+    ],
+    workflow: [
+      { title: "1. See what is due", body: "Use customer, property and appliance records to identify upcoming and overdue maintenance." },
+      { title: "2. Book the visit", body: "Schedule and assign the service, with the latest appliance history linked to the job." },
+      { title: "3. Complete and plan again", body: "Record the work, attach evidence, invoice the customer and retain the history for the next service." },
+    ],
+    migration: [
+      { title: "Start with the live service list", body: "Import customers first and prioritise records with an upcoming service or known appliance details." },
+      { title: "Move one recurring route at a time", body: "Replace spreadsheet reminders with TradeWorkDesk for a small service area before expanding." },
+    ],
+    relatedLinks: [
+      { href: "/gas-engineer-software", label: "Gas engineer workflows" },
+      { href: "/scheduling-software", label: "Service scheduling" },
+      { href: "/job-management-software-heating-engineers", label: "Day-to-day job management" },
+    ],
     features: [
       "Full job lifecycle management — from booking to completion",
       "Customer database with property and appliance tracking",
@@ -119,9 +164,30 @@ const tradePages: Record<string, TradePageConfig> = {
     h1: "Job Management Software for Heating Engineers",
     title: "Job Management Software for Heating Engineers — Track Every Job",
     description:
-      "Purpose-built job management software for heating engineers. Create, assign, schedule, and track boiler service jobs from your phone.",
+      "Job management software for UK gas, oil and heat-pump engineers. Manage enquiries, assignments, schedules, appliance history, forms, quotes and invoices from one workflow.",
     intro:
-      "Most job management software wasn't built for heating engineers. TradeWorkDesk was. Every feature is designed around the daily workflow of gas, oil, and heat pump engineers working in the UK market.",
+      "Use TradeWorkDesk to manage the job from first enquiry to final invoice. The system is specifically organised around heating-engineer work: customers, properties, appliances, service records, quotes, schedules and follow-up tasks stay connected.",
+    painPoints: [
+      "New enquiries and accepted quotes need re-keying into another system",
+      "Engineers arrive without the property's full appliance or service history",
+      "Office and field teams use different diaries and status updates",
+      "Completed forms, photos, quotes and invoices are stored separately",
+    ],
+    workflow: [
+      { title: "1. Capture the enquiry", body: "Turn an incoming request into a quote or scheduled job linked to the right customer and property." },
+      { title: "2. Assign and complete", body: "Give the engineer the schedule, job details and appliance history, then capture the required records on site." },
+      { title: "3. Invoice and follow up", body: "Move the completed job to invoicing and retain a complete service trail for the next enquiry." },
+    ],
+    migration: [
+      { title: "Replace the double entry", body: "Start with the customer and job records currently copied between forms, spreadsheets and calendar tools." },
+      { title: "Add existing history gradually", body: "Prioritise active customers, recurring services and open quotations rather than trying to migrate every old document at once." },
+      { title: "Train around one complete job", body: "Use a test enquiry through booking, service record and invoice so the whole team sees the same workflow." },
+    ],
+    relatedLinks: [
+      { href: "/quoting-software", label: "Heating engineer quoting" },
+      { href: "/scheduling-software", label: "Job scheduling" },
+      { href: "/invoicing-software", label: "Jobs to invoices" },
+    ],
     features: [
       "Create and assign jobs in seconds",
       "Track job status — scheduled, in progress, completed",
@@ -399,12 +465,12 @@ const tradePages: Record<string, TradePageConfig> = {
   },
   "heating-company-software": {
     slug: "heating-company-software",
-    h1: "Software for Heating & Plumbing Companies",
-    title: "Heating Company Software — Team Management for Multi-Engineer Businesses",
+    h1: "Software for Multi-Engineer Heating Companies",
+    title: "Heating Company Software — Manage a Multi-Engineer Team",
     description:
-      "Job management software for heating and plumbing companies with multiple engineers. Team scheduling, job assignment, role-based access, and business reporting.",
+      "Heating company software for businesses with multiple engineers, office staff and active jobs. Coordinate workloads, permissions, compliance oversight and company reporting.",
     intro:
-      "Running a multi-engineer heating or plumbing company means coordinating teams, tracking jobs across sites, and keeping everyone on the same page. TradeWorkDesk gives you the tools to manage your entire operation — from job assignment and team scheduling to compliance oversight and business reporting.",
+      "This solution is for multi-engineer heating and plumbing companies that need team coordination and management oversight—not individual engineers looking for a general job-management app. Use it to assign work, control access and review operational progress across the company.",
     features: [
       "Multi-engineer team management",
       "Job assignment and workload balancing",
@@ -493,12 +559,33 @@ const tradePages: Record<string, TradePageConfig> = {
   },
   "scheduling-software": {
     slug: "scheduling-software",
-    h1: "Scheduling & Appointment Software for Trades",
-    title: "Scheduling Software for Trades — Plan Jobs & Sync Your Calendar",
+    h1: "Engineer Scheduling Software for Heating Teams",
+    title: "Engineer Scheduling Software — Plan, Assign & Track Heating Jobs",
     description:
-      "Job scheduling and appointment software for heating engineers and plumbers. Plan your week, assign jobs to engineers, sync with Google Calendar and never miss a service.",
+      "Engineer scheduling software for UK heating businesses. Assign jobs, plan recurring boiler services, see team availability and keep field engineers connected to the office.",
     intro:
-      "Keep your whole week in one place. TradeWorkDesk lets you schedule jobs and appointments, assign them to the right engineer, and sync everything with Google Calendar — so your diary on your phone always matches the office.",
+      "Keep job scheduling and job management in the same system. TradeWorkDesk lets the office assign work to the right engineer, see the active schedule and keep service, customer and appliance details attached to every appointment.",
+    painPoints: [
+      "Office calendars and engineer diaries drift out of sync",
+      "Recurring boiler services are booked manually",
+      "Jobs are assigned without the full property and appliance context",
+      "Changes are passed by phone instead of updating the job record",
+    ],
+    workflow: [
+      { title: "1. Plan the work", body: "Create the job, capture timing requirements and select the engineer or team member responsible." },
+      { title: "2. Keep the office in sync", body: "Review scheduled work and current status without maintaining a separate spreadsheet or diary." },
+      { title: "3. Complete and reschedule", body: "Complete the job, retain the service record and plan the next recurring visit where applicable." },
+    ],
+    migration: [
+      { title: "Import active diary data first", body: "Move future appointments and recurring service dates before historical jobs." },
+      { title: "Keep one source of truth", body: "Stop updating a second spreadsheet once jobs are actively scheduled in TradeWorkDesk." },
+      { title: "Roll out by engineer", body: "Move one engineer's live schedule at a time and review the workflow with office staff." },
+    ],
+    relatedLinks: [
+      { href: "/boiler-service-management-software", label: "Boiler service reminders" },
+      { href: "/heating-company-software", label: "Multi-engineer management" },
+      { href: "/job-management-software-heating-engineers", label: "Complete job workflow" },
+    ],
     features: [
       "Schedule jobs and appointments across your team",
       "Assign work to specific engineers and balance workloads",
@@ -539,12 +626,33 @@ const tradePages: Record<string, TradePageConfig> = {
   },
   "quoting-software": {
     slug: "quoting-software",
-    h1: "Quoting Software for Trades",
-    title: "Quoting Software for Trades — Win More Work, Quote Faster",
+    h1: "Quoting Software for Heating Engineers and Trades",
+    title: "Job Quoting Software — From Enquiry to Quote, Job & Invoice",
     description:
-      "Quoting software for heating engineers, gas engineers and plumbers. Capture enquiries, send professional quotes and turn accepted quotes into booked jobs and invoices.",
+      "Job quote software for heating engineers and trade businesses. Capture enquiries, build itemised quotes, follow up customers and turn accepted quotes into jobs and invoices.",
     intro:
-      "Turn enquiries into booked work without the back-and-forth. TradeWorkDesk captures quote requests from your website, helps you send professional quotes, and converts the ones customers accept straight into jobs and invoices — so nothing falls through the cracks.",
+      "This is quoting software for the full trade workflow, not a stand-alone document builder. TradeWorkDesk keeps each enquiry, quote, customer, job and invoice connected so an accepted quote does not disappear into email or require the office to re-key it.",
+    painPoints: [
+      "Enquiries remain in a shared inbox until someone follows up",
+      "Quotes are copied into separate job and invoice documents",
+      "No clear list of quoted, accepted, won or lost work",
+      "Site visits start without the accepted scope and customer details",
+    ],
+    workflow: [
+      { title: "1. Capture the enquiry", body: "Bring website and manually entered enquiries into one follow-up list." },
+      { title: "2. Build and send the quote", body: "Add labour, materials and customer-specific details, then track the quote's current status." },
+      { title: "3. Convert accepted work", body: "Turn the accepted quote into a scheduled job and retain the agreed scope for invoicing." },
+    ],
+    migration: [
+      { title: "Start with open quotes", body: "Import or recreate current opportunities so the office immediately has one follow-up list." },
+      { title: "Standardise quote items", body: "Create reusable labour and material items for the work your team quotes most often." },
+      { title: "Connect the next step", body: "Require accepted quotes to become jobs rather than starting again in a calendar or spreadsheet." },
+    ],
+    relatedLinks: [
+      { href: "/job-management-software-heating-engineers", label: "Heating engineer job management" },
+      { href: "/invoicing-software", label: "Quote-to-invoice workflow" },
+      { href: "/scheduling-software", label: "Schedule accepted jobs" },
+    ],
     features: [
       "Capture enquiries and quote requests from your website",
       "Create itemised quotes for labour, parts and materials",
@@ -707,6 +815,52 @@ export default function TradeLandingPage({ slug }: { slug: string }) {
         </div>
       </section>
 
+      {config.painPoints && config.workflow && (
+        <section className="bg-slate-950 py-20 text-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[0.85fr_1.15fr] gap-12 items-start">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-blue-300">A complete product workflow</p>
+              <h2 className="font-display text-3xl md:text-4xl font-bold mt-3">
+                Replace disconnected admin with one clear process
+              </h2>
+              <ul className="mt-8 space-y-4">
+                {config.painPoints.map((point) => (
+                  <li key={point} className="flex gap-3 text-slate-300">
+                    <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div
+              className="rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-6 shadow-2xl"
+              role="img"
+              aria-label={`Example TradeWorkDesk workflow for ${config.h1}`}
+            >
+              <div className="flex items-center gap-2 border-b border-slate-700 pb-4 mb-5">
+                <span className="w-3 h-3 rounded-full bg-red-400" />
+                <span className="w-3 h-3 rounded-full bg-amber-400" />
+                <span className="w-3 h-3 rounded-full bg-emerald-400" />
+                <span className="ml-3 text-sm text-slate-400">TradeWorkDesk workflow preview</span>
+              </div>
+              <div className="space-y-3">
+                {config.workflow.map((step, index) => (
+                  <div key={step.title} className="grid grid-cols-[36px_1fr] gap-3 rounded-xl border border-slate-700 bg-slate-800/80 p-4">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/15 text-sm font-bold text-blue-300">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <h3 className="font-display font-semibold text-white">{step.title.replace(/^\d+\.\s*/, "")}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-300">{step.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="bg-white py-20 border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-4 flex items-center gap-2">
@@ -742,6 +896,46 @@ export default function TradeLandingPage({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
+
+      {config.migration && (
+        <section className="bg-white py-20">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Switch without a big-bang migration</p>
+            <h2 className="font-display text-3xl font-bold text-slate-900 mt-3">
+              A practical way to move from spreadsheets or another system
+            </h2>
+            <div className="grid md:grid-cols-3 gap-5 mt-10">
+              {config.migration.map((item, index) => (
+                <div key={item.title} className="rounded-xl border border-slate-200 p-6">
+                  <span className="text-sm font-bold text-primary">0{index + 1}</span>
+                  <h3 className="font-display font-semibold text-lg text-slate-900 mt-3">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {config.relatedLinks && (
+        <section className="bg-white pb-16">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 className="font-display text-xl font-bold text-slate-900 mb-4">Related TradeWorkDesk workflows</h2>
+            <div className="flex flex-wrap gap-3">
+              {config.relatedLinks.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:border-primary hover:text-primary"
+                >
+                  {item.label}
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="bg-slate-50 py-20">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -71,8 +71,8 @@ export default function IndustriesPage() {
   return (
     <MarketingLayout>
       <SEOHead
-        title="Industries We Serve — Gas, Oil, Heat Pump & Plumbing Software"
-        description="TradeWorkDesk serves gas engineers, oil engineers, heat pump installers, and general plumbers. Explore our trade-specific and audience-specific software solutions."
+        title="TradeWorkDesk Workflows for Heating & Plumbing Trades"
+        description="Choose the right TradeWorkDesk workflow for gas, oil, heat-pump or plumbing work, sole traders, multi-engineer teams and landlord gas-safety services."
         canonical={`${SITE_URL}/industries`}
         schema={[
           breadcrumbSchema([
@@ -114,12 +114,11 @@ export default function IndustriesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
-              Software for every heating &amp; plumbing trade
+              Choose the workflow for your trade and business
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed">
-              TradeWorkDesk is purpose-built for the trades that keep the UK warm and the water flowing.
-              Whether you're a Gas Safe registered engineer, OFTEC oil specialist, MCS certified heat pump installer,
-              or a general plumber — we've built features specifically for the way you work.
+              Use this hub to select a focused product page. Individual gas, oil, heat-pump and plumbing workflows have
+              their own guides, while company and sole-trader pages cover the operational needs of each business type.
             </p>
           </div>
         </div>

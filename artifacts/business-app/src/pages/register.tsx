@@ -419,7 +419,14 @@ export default function Register() {
         )}
 
         {mode === "invite" ? (
-          <form onSubmit={handleInviteSubmit} className="space-y-3.5">
+          <form
+            onSubmit={handleInviteSubmit}
+            onInvalid={() => trackMarketingEvent("registration_validation_failed", {
+              registration_type: "invite",
+              reason: "invalid_form_field",
+            })}
+            className="space-y-3.5"
+          >
             <div className="space-y-2">
               <Label>Invite Code</Label>
               <div className="relative">
@@ -536,7 +543,7 @@ export default function Register() {
                   <Label>Business / Trading Name <span className="text-xs text-muted-foreground">(defaults to your name if left blank)</span></Label>
                   <Input placeholder={fullName || "e.g. Smith Plumbing"} value={companyName} onChange={e => setCompanyName(e.target.value)} />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label>Email Address</Label>
                     <Input type="email" placeholder="jane@company.com" value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
@@ -547,7 +554,7 @@ export default function Register() {
                     <Input placeholder="07xxx" value={phone} onChange={e => setPhone(e.target.value)} />
                   </div>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-col-reverse sm:flex-row gap-3">
                   <Button variant="outline" className="flex-1 h-12" type="button" onClick={() => setStep(1)}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back
                   </Button>
@@ -563,7 +570,15 @@ export default function Register() {
             )}
 
             {step === 3 && (
-              <form onSubmit={handleCompanySubmit} className="space-y-4">
+              <form
+                onSubmit={handleCompanySubmit}
+                onInvalid={() => trackMarketingEvent("registration_validation_failed", {
+                  registration_type: "trial",
+                  step: 3,
+                  reason: "invalid_form_field",
+                })}
+                className="space-y-4"
+              >
                 <p className="text-sm text-muted-foreground text-center">Set your login credentials</p>
                 <div className="p-3 rounded-lg bg-slate-50 border text-sm">
                   <p className="font-medium">{companyName || fullName}</p>
@@ -584,7 +599,7 @@ export default function Register() {
                   <Input type="password" placeholder="Repeat password" value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }} className={fieldErrors.confirmPassword ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
                   {fieldErrors.confirmPassword && <p className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-col-reverse sm:flex-row gap-3">
                   <Button variant="outline" className="flex-1 h-12" type="button" onClick={() => setStep(2)}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back
                   </Button>

@@ -1078,12 +1078,13 @@ function TwdAnalyticsBridge() {
     };
 
     const captureTrialCta = (rawEvent: MouseEvent) => {
-      const target = rawEvent.target instanceof Element ? rawEvent.target.closest<HTMLAnchorElement>('a[href="/register"]') : null;
+      const target = rawEvent.target instanceof Element ? rawEvent.target.closest<HTMLAnchorElement>('a[href="/register"], [data-trial-source]') : null;
       if (!target || rawEvent.defaultPrevented) return;
 
       trackMarketingEvent("trial_cta_click", {
-        source: window.location.pathname,
+        source: target.dataset.trialSource || window.location.pathname,
         destination: "/register",
+        surface: window.location.pathname.startsWith("/tools") ? "engineering_tool" : "marketing_page",
         cta_label: target.textContent?.replace(/\s+/g, " ").trim().slice(0, 120) || "Start free trial",
       });
     };
