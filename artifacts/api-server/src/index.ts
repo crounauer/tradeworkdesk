@@ -14,6 +14,7 @@ import { startTechnicianDailySummaryScheduler } from "./lib/technician-daily-sum
 import { startCompanyEnrichmentWorker } from "./lib/company-enrichment";
 import { startWebsiteMonthlyReportScheduler } from "./lib/website-monthly-report-scheduler";
 import { startWebsiteTechnicalCrawlWorker } from "./lib/website-technical-crawl-worker";
+import { startPlatformSocialAiDraftCron } from "./lib/platform-social-ai-draft-cron";
 
 const rawPort = process.env["PORT"] ?? "3001";
 
@@ -52,6 +53,7 @@ if (Number.isNaN(port) || port <= 0) {
       startCompanyEnrichmentWorker();
       startWebsiteMonthlyReportScheduler();
       startWebsiteTechnicalCrawlWorker();
+      startPlatformSocialAiDraftCron();
       runStartupMigrations().catch((err) =>
         console.error("[migrations] Startup check failed:", err)
       );

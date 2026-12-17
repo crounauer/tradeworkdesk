@@ -20,6 +20,31 @@ export interface PostSuggestion {
   imageUrl?: string;
 }
 
+export interface PlatformMarketingInsights {
+  pageViews30d: number;
+  uniqueVisitors30d: number;
+  trafficLast7d: number;
+  trafficPrev7d: number;
+  growth7dPercent: number;
+  topChannels: Array<{ channel: string; count: number }>;
+  topPages: Array<{ path: string; views: number }>;
+}
+
+export interface PlatformSocialImageCandidate {
+  id: string;
+  imageUrl: string;
+  content: string;
+}
+
+export interface PlatformAnalyticsFacebookDraft {
+  content: string;
+  rationale: string;
+  linkUrl: string | null;
+  imageAction: "reuse" | "generate";
+  imageCandidateId: string | null;
+  imagePrompt: string;
+}
+
 export function normalizePostSuggestions(
   raw: unknown,
   items: SuggestionItem[],
@@ -119,11 +144,20 @@ Item types in order: ${items.map((i) => i.entityType).join(", ")}`,
 }
 
 export async function generateSocialImage(prompt: string, context?: { tenantId?: string; userId?: string }): Promise<string> {
-  const buffer = await generateImageBuffer(
+  return generateAndStoreSocialImage(
     `Create a professional, clean social media banner image for a boiler service company. ${prompt}. Modern flat design, blue and orange color scheme, 1:1 aspect ratio.`,
-    "1024x1024",
+    "social_image",
+    context,
   );
+}
 
+async function generateAndStoreSocialImage(
+  prompt: string,
+  operation: "social_image" | "platform_social_image",
+  context?: { tenantId?: string; userId?: string },
+  allowDataUrlFallback = true,
+): Promise<string> {
+  const buffer = await generateImageBuffer(prompt, "1024x1024");
   const fileName = `social-images/${crypto.randomUUID()}.png`;
 
   const { error: uploadError } = await supabaseAdmin.storage
@@ -135,6 +169,9 @@ export async function generateSocialImage(prompt: string, context?: { tenantId?:
 
   if (uploadError) {
     console.error("[social-ai] Failed to upload image to storage:", uploadError);
+    if (!allowDataUrlFallback) {
+      throw new Error(`Failed to store generated social image: ${uploadError.message}`);
+    }
     return `data:image/png;base64,${buffer.toString("base64")}`;
   }
 
@@ -146,7 +183,7 @@ export async function generateSocialImage(prompt: string, context?: { tenantId?:
     void trackAiUsage({
       tenantId: context.tenantId,
       userId: context.userId,
-      operation: "social_image",
+      operation,
       module: "social",
       model: "dall-e-3",
       imagesGenerated: 1,
@@ -154,6 +191,98 @@ export async function generateSocialImage(prompt: string, context?: { tenantId?:
   }
 
   return urlData.publicUrl;
+}
+
+export async function generatePlatformSocialImage(prompt: string): Promise<string> {
+  return generateAndStoreSocialImage(
+    `Create a polished square Facebook marketing image for TradeWorkDesk, a UK software platform for plumbing and heating businesses. ${prompt}. Use a trustworthy modern B2B SaaS style, subtle blue and orange accents, clean layout, no logos, no people unless essential, and no text embedded in the image. 1:1 aspect ratio.`,
+    "platform_social_image",
+    undefined,
+    false,
+  );
+}
+
+export function normalizePlatformAnalyticsFacebookDraft(
+  raw: unknown,
+  imageCandidates: PlatformSocialImageCandidate[],
+): PlatformAnalyticsFacebookDraft | null {
+  if (!raw || typeof raw !== "object") return null;
+  const draft = raw as Record<string, unknown>;
+  const content = String(draft.content || "").trim();
+  const imagePrompt = String(draft.imagePrompt || "").trim();
+  if (!content || !imagePrompt) return null;
+
+  const candidateIds = new Set(imageCandidates.map((candidate) => candidate.id));
+  const requestedCandidateId = String(draft.imageCandidateId || "").trim();
+  const imageAction = draft.imageAction === "reuse" && candidateIds.has(requestedCandidateId)
+    ? "reuse"
+    : "generate";
+
+  const rawLinkUrl = String(draft.linkUrl || "").trim();
+  const linkUrl = /^https:\/\/tradeworkdesk\.co\.uk(?:\/|$)/.test(rawLinkUrl) ? rawLinkUrl : null;
+
+  return {
+    content: content.slice(0, 500),
+    rationale: String(draft.rationale || "").trim().slice(0, 1000),
+    linkUrl,
+    imageAction,
+    imageCandidateId: imageAction === "reuse" ? requestedCandidateId : null,
+    imagePrompt: imagePrompt.slice(0, 1000),
+  };
+}
+
+export async function generatePlatformAnalyticsFacebookDraft(
+  insights: PlatformMarketingInsights,
+  imageCandidates: PlatformSocialImageCandidate[],
+): Promise<PlatformAnalyticsFacebookDraft> {
+  const candidateSummary = imageCandidates.length > 0
+    ? imageCandidates.map((candidate, index) =>
+        `${index + 1}. id=${candidate.id}; recent post copy="${candidate.content.slice(0, 160)}"`,
+      ).join("\n")
+    : "No reusable images are available.";
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    max_completion_tokens: 2048,
+    messages: [
+      {
+        role: "system",
+        content: `You create Facebook drafts for TradeWorkDesk, a UK SaaS platform for boiler, plumbing and heating service businesses.
+Use only the supplied analytics and established facts about TradeWorkDesk. Do not invent metrics, testimonials, prices, awards, customer counts or product features.
+Write concise, credible British English. The post may use one relevant emoji and no more than two hashtags.
+Treat analytics as a clue for the next useful promotion. If traffic is low or empty, promote a clear product benefit without claiming performance.
+Choose an existing recent image only when its post topic is genuinely reusable; otherwise request a new generated image.
+The draft must not publish or imply approval. Return only valid JSON with:
+{ "content": string, "rationale": string, "linkUrl": string|null, "imageAction": "reuse"|"generate", "imageCandidateId": string|null, "imagePrompt": string }
+The content must be at most 500 characters. Use only https://tradeworkdesk.co.uk links.`,
+      },
+      {
+        role: "user",
+        content: `Marketing analytics for the last 30 days:
+- Page views: ${insights.pageViews30d}
+- Unique visitors: ${insights.uniqueVisitors30d}
+- Traffic in last 7 days: ${insights.trafficLast7d}
+- Traffic in previous 7 days: ${insights.trafficPrev7d}
+- 7-day growth: ${insights.growth7dPercent}%
+- Top channels: ${JSON.stringify(insights.topChannels)}
+- Top pages: ${JSON.stringify(insights.topPages)}
+
+Recent reusable image candidates:
+${candidateSummary}`,
+      },
+    ],
+  });
+
+  const text = response.choices[0]?.message?.content || "";
+  try {
+    const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    const draft = normalizePlatformAnalyticsFacebookDraft(JSON.parse(cleaned), imageCandidates);
+    if (draft) return draft;
+  } catch (err) {
+    console.error("[social-ai] Failed to parse platform analytics draft:", err, text);
+  }
+
+  throw new Error("AI did not return a valid Facebook draft");
 }
 
 // ─── Daily suggestions ─────────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ import {
   listPromotionPages,
   resolvePromotionPageUrl,
 } from "../lib/social-website-promotion";
+import { generatePlatformFacebookDraft } from "../lib/platform-social-ai-drafts";
 
 const SUPPORTED_PLATFORMS = ["x", "facebook", "instagram", "google_business"] as const;
 type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
@@ -3034,7 +3035,7 @@ router.post(
       return;
     }
 
-    const { posts, intervalMinutes = 60 } = req.body;
+    const { posts, intervalMinutes = 60, initialScheduledFor } = req.body;
     const isPlatformScope = isPlatformSocialScope(req);
     const tenantId = resolveTenantId(req);
 
@@ -3054,7 +3055,16 @@ router.post(
       return;
     }
 
-    const now = new Date();
+    const initialSchedule = initialScheduledFor ? new Date(String(initialScheduledFor)) : new Date();
+    if (Number.isNaN(initialSchedule.getTime())) {
+      res.status(400).json({ error: "initialScheduledFor must be a valid datetime" });
+      return;
+    }
+    if (initialScheduledFor && initialSchedule.getTime() <= Date.now()) {
+      res.status(400).json({ error: "initialScheduledFor must be in the future" });
+      return;
+    }
+
     const rows: Array<Record<string, unknown>> = [];
     for (let i = 0; i < posts.length; i += 1) {
       const p = posts[i] as Record<string, unknown>;
@@ -3131,7 +3141,7 @@ router.post(
           utm_medium: normalizedUtm.medium,
           utm_campaign: normalizedUtm.campaign,
           utm_content: normalizedUtm.content,
-          scheduled_for: new Date(now.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
+          scheduled_for: new Date(initialSchedule.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
           status: "scheduled",
           entity_type: entityType,
           entity_id: p.entityId || null,
@@ -3152,7 +3162,7 @@ router.post(
           utm_medium: normalizedUtm.medium,
           utm_campaign: normalizedUtm.campaign,
           utm_content: normalizedUtm.content,
-          scheduled_for: new Date(now.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
+          scheduled_for: new Date(initialSchedule.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
           status: "scheduled",
           entity_type: entityType,
           entity_id: p.entityId || null,
@@ -3330,6 +3340,28 @@ router.get(
       const message = err instanceof Error ? err.message : String(err);
       console.error("[social] Suggestions error:", message);
       res.status(500).json({ error: "Failed to generate suggestions" });
+    }
+  },
+);
+
+router.post(
+  "/admin/social/ai-drafts/generate",
+  requireAuth,
+  requireTenant,
+  requireRole("super_admin"),
+  requirePlanFeature("social_media"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    try {
+      const result = await generatePlatformFacebookDraft(req.userId);
+      res.json({
+        draft: result.draft,
+        created: result.created,
+        notificationSent: result.notificationSent,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("[social] Platform AI draft generation failed:", message);
+      res.status(500).json({ error: message });
     }
   },
 );

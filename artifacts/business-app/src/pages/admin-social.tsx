@@ -1931,9 +1931,14 @@ function EditAccountDialog({
   );
 }
 
-function PostsTab() {
+function PostsTab({ isPlatformMarketing = false }: { isPlatformMarketing?: boolean }) {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(() => {
+    const status = new URLSearchParams(window.location.search).get("status");
+    return status && ["draft", "scheduled", "posted", "failed", "dismissed"].includes(status)
+      ? status
+      : "all";
+  });
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [postTypeFilter, setPostTypeFilter] = useState<string>("all");
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -2004,6 +2009,23 @@ function PostsTab() {
     },
   });
 
+  const aiDraftMutation = useMutation({
+    mutationFn: () => apiFetch("/admin/social/ai-drafts/generate", { method: "POST" }),
+    onSuccess: (result: { created?: boolean; notificationSent?: boolean }) => {
+      setStatusFilter("draft");
+      queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+      toast({
+        title: result.created ? "Analytics Facebook draft created" : "Today's Facebook draft is ready",
+        description: result.notificationSent
+          ? "Superadmin approval emails have been sent. Nothing has been published."
+          : "Review the draft before publishing.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Draft generation failed", description: err.message, variant: "destructive" });
+    },
+  });
+
   const posts = (data?.posts || []) as Array<{
     id: string;
     platform: string;
@@ -2018,6 +2040,8 @@ function PostsTab() {
     final_link_url?: string | null;
     error?: string | null;
     scheduled_for?: string | null;
+    ai_source?: string | null;
+    ai_rationale?: string | null;
   }>;
 
   const openEditDialog = (post: {
@@ -2136,7 +2160,19 @@ function PostsTab() {
           </Select>
         </div>
 
-        <div className="w-full sm:w-auto">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          {isPlatformMarketing && (
+            <Button
+              variant="outline"
+              onClick={() => aiDraftMutation.mutate()}
+              disabled={aiDraftMutation.isPending}
+            >
+              {aiDraftMutation.isPending
+                ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                : <Sparkles className="w-4 h-4 mr-2" />}
+              Generate analytics draft
+            </Button>
+          )}
           <CreatePostDialog onCreated={() => queryClient.invalidateQueries({ queryKey: ["social-posts"] })} />
         </div>
       </div>
@@ -2178,6 +2214,12 @@ function PostsTab() {
                         )}
                       </div>
                       <p className="text-sm line-clamp-2">{post.content}</p>
+                      {post.ai_source === "marketing_site_analytics" && (
+                        <p className="text-xs text-blue-700 mt-1">
+                          AI draft from marketing analytics
+                          {post.ai_rationale ? `: ${post.ai_rationale}` : ""}
+                        </p>
+                      )}
                       {post.website_page_url && (
                         <p className="text-xs text-muted-foreground mt-1 truncate">Website page: {post.website_page_url}</p>
                       )}
@@ -2324,8 +2366,15 @@ function SuggestionsTab() {
   const [selectedSuggestions, setSelectedSuggestions] = useState<Set<number>>(new Set());
   const [usedSuggestions, setUsedSuggestions] = useState<Set<number>>(new Set());
   const [bulkInterval, setBulkInterval] = useState("60");
+  const [bulkStartsAt, setBulkStartsAt] = useState(() => {
+    const initial = new Date(Date.now() + 60 * 60 * 1000);
+    const local = new Date(initial.getTime() - initial.getTimezoneOffset() * 60 * 1000);
+    return local.toISOString().slice(0, 16);
+  });
   const [showBulkDialog, setShowBulkDialog] = useState(false);
   const { toast } = useToast();
+  const bulkStartTimestamp = new Date(bulkStartsAt).getTime();
+  const isBulkStartValid = !Number.isNaN(bulkStartTimestamp) && bulkStartTimestamp > Date.now();
 
   const { data: suggestions, isLoading, refetch } = useQuery({
     queryKey: ["social-suggestions"],
@@ -2356,6 +2405,7 @@ function SuggestionsTab() {
             entityId: s.entityId,
           })),
           intervalMinutes: parseInt(bulkInterval, 10),
+          initialScheduledFor: new Date(bulkStartsAt).toISOString(),
         }),
       });
     },
@@ -2424,6 +2474,15 @@ function SuggestionsTab() {
                   Schedule {selectedSuggestions.size} posts with a fixed interval between them.
                 </p>
                 <div>
+                  <Label>First post date and time</Label>
+                  <Input
+                    type="datetime-local"
+                    min={new Date(Date.now() - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16)}
+                    value={bulkStartsAt}
+                    onChange={(e) => setBulkStartsAt(e.target.value)}
+                  />
+                </div>
+                <div>
                   <Label>Interval (minutes)</Label>
                   <Input
                     type="number"
@@ -2439,7 +2498,11 @@ function SuggestionsTab() {
                 </DialogClose>
                 <Button
                   onClick={() => bulkMutation.mutate()}
-                  disabled={bulkMutation.isPending}
+                  disabled={
+                    bulkMutation.isPending
+                    || !bulkStartsAt
+                    || !isBulkStartValid
+                  }
                 >
                   {bulkMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   Schedule All
@@ -2870,7 +2933,7 @@ export default function AdminSocial() {
         </TabsList>
 
         <TabsContent value="posts">
-          <PostsTab />
+          <PostsTab isPlatformMarketing={socialContext?.scope === "platform_marketing"} />
         </TabsContent>
 
         <TabsContent value="suggestions">

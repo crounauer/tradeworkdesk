@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePostSuggestions, type SuggestionItem } from "./social-ai";
+import {
+  normalizePlatformAnalyticsFacebookDraft,
+  normalizePostSuggestions,
+  type SuggestionItem,
+} from "./social-ai";
 
 const items: SuggestionItem[] = [
   {
@@ -44,4 +48,44 @@ test("drops suggestions with unknown metadata", () => {
     ),
     [],
   );
+});
+
+test("normalizes a platform analytics draft to trusted links and known image candidates", () => {
+  assert.deepEqual(
+    normalizePlatformAnalyticsFacebookDraft({
+      content: "A practical Facebook update",
+      rationale: "The pricing page is attracting visitors.",
+      linkUrl: "https://tradeworkdesk.co.uk/pricing",
+      imageAction: "reuse",
+      imageCandidateId: "candidate-1",
+      imagePrompt: "A clean software workflow",
+    }, [{
+      id: "candidate-1",
+      imageUrl: "https://example.com/image.png",
+      content: "Previous update",
+    }]),
+    {
+      content: "A practical Facebook update",
+      rationale: "The pricing page is attracting visitors.",
+      linkUrl: "https://tradeworkdesk.co.uk/pricing",
+      imageAction: "reuse",
+      imageCandidateId: "candidate-1",
+      imagePrompt: "A clean software workflow",
+    },
+  );
+});
+
+test("falls back to image generation and removes untrusted links", () => {
+  const draft = normalizePlatformAnalyticsFacebookDraft({
+    content: "A safe draft",
+    rationale: "Useful product update.",
+    linkUrl: "https://example.com/phishing",
+    imageAction: "reuse",
+    imageCandidateId: "missing",
+    imagePrompt: "A software dashboard",
+  }, []);
+
+  assert.equal(draft?.linkUrl, null);
+  assert.equal(draft?.imageAction, "generate");
+  assert.equal(draft?.imageCandidateId, null);
 });
