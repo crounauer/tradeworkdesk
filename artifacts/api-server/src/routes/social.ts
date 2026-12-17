@@ -69,6 +69,13 @@ function isSupportedPlatform(p: string): p is SupportedPlatform {
   return (SUPPORTED_PLATFORMS as readonly string[]).includes(p);
 }
 
+function normalizeSocialEntityType(value: unknown): "product" | "category" | "article" | null {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized === "product" || normalized === "category" || normalized === "article"
+    ? normalized
+    : null;
+}
+
 function getRequiredEnv(name: string): string {
   const value = String(process.env[name] || "").trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
@@ -3041,12 +3048,28 @@ router.post(
       return;
     }
 
+    const parsedIntervalMinutes = Number(intervalMinutes);
+    if (!Number.isFinite(parsedIntervalMinutes) || parsedIntervalMinutes < 1) {
+      res.status(400).json({ error: "intervalMinutes must be a positive number" });
+      return;
+    }
+
     const now = new Date();
     const rows: Array<Record<string, unknown>> = [];
     for (let i = 0; i < posts.length; i += 1) {
       const p = posts[i] as Record<string, unknown>;
       const postType = coercePostType(p.postType);
       const platform = String(p.platform || "");
+      const content = String(p.content || "").trim();
+      if (!isSupportedPlatform(platform)) {
+        res.status(400).json({ error: `Platform "${platform}" is not supported` });
+        return;
+      }
+      if (!content) {
+        res.status(400).json({ error: `Post ${i + 1} content is required` });
+        return;
+      }
+
       const websitePageId = p.websitePageId ? String(p.websitePageId) : null;
       const campaignDefault = isPlatformScope
         ? `${postType}-tradeworkdesk-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`
@@ -3088,8 +3111,9 @@ router.post(
       }
 
       const finalContent = postType === "website_promotion"
-        ? buildWebsitePromotionContent(platform, String(p.content || ""), finalLinkUrl)
-        : String(p.content || "").trim();
+        ? buildWebsitePromotionContent(platform, content, finalLinkUrl)
+        : content;
+      const entityType = normalizeSocialEntityType(p.entityType);
 
       rows.push(isPlatformScope
         ? {
@@ -3107,9 +3131,9 @@ router.post(
           utm_medium: normalizedUtm.medium,
           utm_campaign: normalizedUtm.campaign,
           utm_content: normalizedUtm.content,
-          scheduled_for: new Date(now.getTime() + i * (intervalMinutes as number) * 60 * 1000).toISOString(),
+          scheduled_for: new Date(now.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
           status: "scheduled",
-          entity_type: p.entityType || null,
+          entity_type: entityType,
           entity_id: p.entityId || null,
         }
         : {
@@ -3128,9 +3152,9 @@ router.post(
           utm_medium: normalizedUtm.medium,
           utm_campaign: normalizedUtm.campaign,
           utm_content: normalizedUtm.content,
-          scheduled_for: new Date(now.getTime() + i * (intervalMinutes as number) * 60 * 1000).toISOString(),
+          scheduled_for: new Date(now.getTime() + i * parsedIntervalMinutes * 60 * 1000).toISOString(),
           status: "scheduled",
-          entity_type: p.entityType || null,
+          entity_type: entityType,
           entity_id: p.entityId || null,
         });
     }

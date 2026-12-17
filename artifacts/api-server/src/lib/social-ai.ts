@@ -20,6 +20,36 @@ export interface PostSuggestion {
   imageUrl?: string;
 }
 
+export function normalizePostSuggestions(
+  raw: unknown,
+  items: SuggestionItem[],
+  platforms: string[],
+): PostSuggestion[] {
+  if (!Array.isArray(raw)) return [];
+
+  const itemsById = new Map(items.map((item) => [item.entityId, item]));
+  const allowedPlatforms = new Set(platforms.map((platform) => platform.toLowerCase()));
+
+  return raw.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+
+    const suggestion = value as Record<string, unknown>;
+    const entityId = String(suggestion.entityId || "").trim();
+    const platform = String(suggestion.platform || "").trim().toLowerCase();
+    const content = String(suggestion.content || "").trim();
+    const item = itemsById.get(entityId);
+
+    if (!item || !allowedPlatforms.has(platform) || !content) return [];
+
+    return [{
+      entityType: item.entityType,
+      entityId: item.entityId,
+      platform,
+      content,
+    }];
+  });
+}
+
 export async function generatePostSuggestions(
   items: SuggestionItem[],
   platforms: string[] = ["x", "facebook", "instagram"],
@@ -81,7 +111,7 @@ Item types in order: ${items.map((i) => i.entityType).join(", ")}`,
   const text = response.choices[0]?.message?.content || "[]";
   try {
     const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    return JSON.parse(cleaned) as PostSuggestion[];
+    return normalizePostSuggestions(JSON.parse(cleaned), items, platforms);
   } catch {
     console.error("[social-ai] Failed to parse suggestions:", text);
     return [];

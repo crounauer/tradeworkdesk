@@ -2351,6 +2351,7 @@ function SuggestionsTab() {
           posts: selected.map((s: Record<string, string>) => ({
             platform: s.platform,
             content: s.content,
+            imageUrl: s.imageUrl,
             entityType: s.entityType,
             entityId: s.entityId,
           })),
