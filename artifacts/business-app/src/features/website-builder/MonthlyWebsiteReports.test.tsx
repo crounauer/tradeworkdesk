@@ -50,6 +50,8 @@ describe("monthly website reports", () => {
     expect(html).toContain("Not enough traffic data");
     expect(html).toContain("Review draft pages");
     expect(html).toContain("Run technical crawl");
+    expect(html).toContain("Minimize");
+    expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('href="/website/pages"');
     expect(html).toContain("Email pending");
     expect(html).toContain("Technical website crawl");

@@ -69,6 +69,17 @@ function monthLabel(date: string): string {
   return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
+const MINIMIZED_STORAGE_KEY = "website-monthly-reports-minimized";
+
+function initiallyMinimized(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(MINIMIZED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 function TechnicalCrawlDetails({
   crawl,
   title = "Technical website crawl",
@@ -197,6 +208,7 @@ export async function createReportPdf(report: Report) {
 
 export default function MonthlyWebsiteReports() {
   const [selectedId, setSelectedId] = useState("");
+  const [minimized, setMinimized] = useState(initiallyMinimized);
   const [downloadError, setDownloadError] = useState("");
   const [crawlMessage, setCrawlMessage] = useState("");
   const queryClient = useQueryClient();
@@ -263,8 +275,26 @@ export default function MonthlyWebsiteReports() {
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Monthly website reports</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-base">Monthly website reports</CardTitle>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={!minimized}
+            aria-controls="monthly-website-reports-content"
+            onClick={() => {
+              const next = !minimized;
+              setMinimized(next);
+              try { window.localStorage.setItem(MINIMIZED_STORAGE_KEY, String(next)); } catch { /* Storage is optional. */ }
+            }}
+          >
+            {minimized ? "Expand" : "Minimize"}
+          </Button>
+        </div>
+      </CardHeader>
+      {!minimized && <CardContent id="monthly-website-reports-content" className="space-y-4">
         <div className="rounded-lg border p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -353,7 +383,7 @@ export default function MonthlyWebsiteReports() {
             <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). Traffic depends on recorded analytics.</p>
           </>
         )}
-      </CardContent>
+      </CardContent>}
     </Card>
   );
 }
