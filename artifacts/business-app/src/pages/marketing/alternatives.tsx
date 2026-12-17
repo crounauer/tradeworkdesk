@@ -3,15 +3,15 @@ import { MarketingLayout } from "@/components/marketing-layout";
 import { SEOHead, SITE_URL } from "@/components/seo-head";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, CircleHelp } from "lucide-react";
 
 const comparisonFeatures = [
-  { feature: "Gas Safe compliant service records", tradeworkdesk: true, generic: false },
+  { feature: "Gas service-record workflow", tradeworkdesk: true, generic: false },
   { feature: "OFTEC oil inspection forms", tradeworkdesk: true, generic: false },
-  { feature: "MCS heat pump commissioning forms", tradeworkdesk: true, generic: false },
+  { feature: "MCS-focused heat pump commissioning records", tradeworkdesk: true, generic: false },
   { feature: "Plumbing job sheets", tradeworkdesk: true, generic: true },
   { feature: "Appliance-level tracking per property", tradeworkdesk: true, generic: false },
-  { feature: "CP12 landlord certificate generation", tradeworkdesk: true, generic: false },
+  { feature: "Landlord gas-safety record workflow", tradeworkdesk: true, generic: false },
   { feature: "Annual service reminders", tradeworkdesk: true, generic: true },
   { feature: "Combustion analysis recording", tradeworkdesk: true, generic: false },
   { feature: "Job scheduling & assignment", tradeworkdesk: true, generic: true },
@@ -31,7 +31,7 @@ const faqs = [
   {
     question: "What about apps like ServiceM8, Jobber, or Housecall Pro?",
     answer:
-      "These are solid general-purpose tools, but they weren't built for the UK heating and plumbing industry. They lack pre-built Gas Safe compliant forms, OFTEC inspection records, MCS commissioning documentation, and appliance-level tracking. You'll spend time building custom templates and workarounds. TradeWorkDesk gives you all of this out of the box.",
+      "These products change frequently, so verify their current forms, appliance-level workflow, UK support and migration options directly with each vendor. Use our comparison checklist to test the exact workflow with a demonstration and current pricing rather than relying on an undated claim.",
   },
   {
     question: "Is TradeWorkDesk more expensive than generic alternatives?",
@@ -41,7 +41,7 @@ const faqs = [
   {
     question: "Can I switch to TradeWorkDesk from another platform?",
     answer:
-      "Yes. You can import customer data via CSV upload, and our support team can help with data migration from your existing system. Most engineers are fully up and running within a day.",
+      "Customer data can be imported by CSV. Start with active customers, open jobs and recurring service dates, then add historical documents in stages. Implementation time depends on data quality and workflow, so test the migration with a small sample before committing the full dataset.",
   },
   {
     question: "What if I do multiple types of work (e.g., gas and plumbing)?",
@@ -94,6 +94,9 @@ export default function AlternativesPage() {
                   See All Features
                 </Button>
               </Link>
+              <Link href="/compare/tradeworkdesk-vs-spreadsheets">
+                <Button size="lg" variant="ghost">Compare with spreadsheets</Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -115,7 +118,7 @@ export default function AlternativesPage() {
                 <tr className="border-b-2 border-slate-200">
                   <th className="text-left py-4 px-4 font-display font-semibold text-slate-900">Feature</th>
                   <th className="text-center py-4 px-4 font-display font-semibold text-primary w-40">TradeWorkDesk</th>
-                  <th className="text-center py-4 px-4 font-display font-semibold text-slate-500 w-40">Generic Apps</th>
+                  <th className="text-center py-4 px-4 font-display font-semibold text-slate-500 w-40">Generic app</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,14 +129,14 @@ export default function AlternativesPage() {
                       {row.tradeworkdesk ? (
                         <Check className="w-5 h-5 text-green-500 mx-auto" />
                       ) : (
-                        <X className="w-5 h-5 text-red-400 mx-auto" />
+                        <CircleHelp className="w-5 h-5 text-slate-400 mx-auto" />
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {row.generic ? (
                         <Check className="w-5 h-5 text-green-500 mx-auto" />
                       ) : (
-                        <X className="w-5 h-5 text-red-400 mx-auto" />
+                        <span className="text-xs font-medium text-slate-500">Verify live</span>
                       )}
                     </td>
                   </tr>
@@ -141,6 +144,19 @@ export default function AlternativesPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section className="bg-white pb-16">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-2 gap-5">
+          <Link href="/compare/tradeworkdesk-vs-spreadsheets" className="rounded-xl border border-slate-200 p-6 hover:border-primary/40">
+            <h2 className="font-display text-xl font-bold text-slate-900">TradeWorkDesk vs spreadsheets</h2>
+            <p className="mt-2 text-sm text-slate-600">Compare structure, mobile access, re-keying, recurring services and audit history.</p>
+          </Link>
+          <Link href="/compare/tradeworkdesk-vs-generic-field-service-software" className="rounded-xl border border-slate-200 p-6 hover:border-primary/40">
+            <h2 className="font-display text-xl font-bold text-slate-900">Purpose-built vs generic software</h2>
+            <p className="mt-2 text-sm text-slate-600">Use verifiable evaluation questions instead of unsupported competitor claims.</p>
+          </Link>
         </div>
       </section>
 

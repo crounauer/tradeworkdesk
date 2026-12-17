@@ -29,7 +29,7 @@ export const blogPosts: BlogPost[] = [
 
 Every gas engineer knows the drill: you finish a job, fill out the paperwork in the van, and file it when you get back to the office — if you remember. Paper records get lost, damaged, and misfiled. Worse, when Gas Safe inspectors come calling, you need to produce records quickly or face consequences.
 
-Paper also slows you down. Searching through folders for a customer's service history, chasing signatures, photocopying certificates — it all adds up. A typical engineer loses 3-5 hours per week on admin that could be handled digitally.
+Paper also slows you down. Searching through folders for a customer's service history, chasing signatures and photocopying certificates creates work that is easy to overlook when every task is recorded in a different place.
 
 ### The real cost of paper
 
@@ -260,7 +260,7 @@ If you have more than one engineer, you need job assignment, user roles (admin v
 
 If you're currently using paper, spreadsheets, or a generic platform, switching to purpose-built software for heating engineers typically pays for itself within the first month through:
 
-- **Time savings**: 3-5 hours per engineer per week on admin
+- **Time savings**: less repeated entry and searching when one connected workflow is used
 - **Fewer missed follow-ups**: Automated reminders for annual services
 - **Better cash flow**: Faster invoicing when jobs are completed digitally
 - **Reduced compliance risk**: Complete, consistent records for every job
@@ -270,7 +270,7 @@ The key is to choose a platform that was built specifically for your trade, not 
 ## Frequently Asked Questions
 
 **How much should I expect to pay?**
-Purpose-built software for heating engineers typically starts from around £8.50 per month for a base plan, with optional add-ons for extra features like digital forms, team management, and accounting integration. Look for transparent pricing with no hidden fees.
+Compare the current public price, user limits, add-ons, implementation work and migration support. Verify total first-year cost in writing rather than relying on an old price comparison.
 
 **Can I import my existing customer data?**
 Most modern platforms support CSV imports for customer data. Some also offer migration assistance to help you bring across property and appliance records.
@@ -350,7 +350,7 @@ If your contract book is heavily weighted to certain months, actively work to re
 
 ### 5. Track renewal rates
 
-Your renewal rate tells you how healthy your business is. Aim for 85%+ retention on service contracts. If you're below that, find out why:
+Your renewal rate tells you how healthy your business is. Set a baseline from your own contract book, monitor the trend and investigate persistent declines:
 
 - Are customers leaving for competitors?
 - Is price an issue?
@@ -360,12 +360,12 @@ Your renewal rate tells you how healthy your business is. Aim for 85%+ retention
 
 Good contract management directly affects your bottom line. Consider:
 
-- A missed service is lost revenue (typically £80-£120)
+- A missed service is lost booked revenue
 - A missed service is also a missed opportunity to identify repair work
 - Customers who miss their service are more likely to leave your contract
 - Landlords who miss their gas safety check are legally exposed — and will blame you
 
-If you're missing even 5% of your annual services, that's 25 lost jobs per year on a 500-boiler book — potentially £2,500-£3,000 in direct revenue, plus lost repair opportunities.
+Calculate the impact using your own service count and average job value. The relevant question is how many contracted visits are due, booked, completed or overdue in the current operating period.
 
 ## Frequently Asked Questions
 
@@ -392,7 +392,7 @@ Communicate price changes 3 months before renewal with a clear explanation. Incr
     updatedAt: "2026-03-10",
     readingTimeMinutes: 6,
     category: "Technology",
-    body: `The UK heat pump market is growing rapidly. With the government's target to install 600,000 heat pumps per year by 2028 and the phase-out of new gas boiler installations from 2035, heating engineers who don't adapt will be left behind. But adapting isn't just about training — it's about having the right tools to manage heat pump installations and servicing.
+    body: `Heat-pump installations and servicing add different design, commissioning and evidence requirements to a heating business. Before expanding into this work, confirm the current scheme, certification and manufacturer requirements that apply to the installation, and assess whether the business's record workflow can retain the full chain of evidence.
 
 ## Why Heat Pumps Need Different Software
 
@@ -458,13 +458,7 @@ Once you're comfortable with the installation process and documentation, start m
 
 ## The Business Case
 
-Heat pump installations are significantly higher value than gas boiler replacements:
-
-- Average air source heat pump installation: £8,000-£15,000
-- Average gas boiler replacement: £2,500-£4,500
-- Annual heat pump service: £120-£200 (vs £80-£120 for a gas boiler)
-
-The Boiler Upgrade Scheme currently offers £7,500 towards air source heat pump installations, making them increasingly competitive with gas alternatives. Engineers who position themselves early will benefit from less competition and growing demand.
+The commercial case should be assessed with your own installation cost, design time, sales conversion, aftercare demand and current grant rules. Avoid building the decision around an undated national average or incentive amount; check the current scheme terms and calculate the actual margin on your target jobs.
 
 ## Frequently Asked Questions
 
@@ -478,7 +472,207 @@ At minimum, you need the Level 3 Award in the Installation and Maintenance of He
 No. Heat pump work requires different forms and documentation. Gas Safe forms are specifically for gas appliances. Heat pump commissioning and service records have different data requirements.
 
 **How long does MCS certification take?**
-The application process typically takes 4-8 weeks from submission. You'll need to have completed your training, have appropriate insurance, and demonstrate your competence through documented installations.`,
+Check the current certification-body timetable before committing customer work. You will need to satisfy the current training, insurance and competence requirements and retain the supporting installation evidence.`,
+  },
+  {
+    slug: "boiler-service-workflow",
+    title: "A Practical Boiler-Service Workflow from Booking to Follow-up",
+    description:
+      "How to connect annual boiler-service bookings, engineer notes, appliance history, records and the next due visit in one controlled workflow.",
+    author: "Simon Ruddy",
+    authorRole: "Plumber & TradeWorkDesk Founder",
+    publishedAt: "2026-12-17",
+    updatedAt: "2026-12-17",
+    readingTimeMinutes: 8,
+    category: "Guides",
+    body: `A reliable boiler-service process is more than a calendar reminder. The office needs to know what is due, the engineer needs the current property and appliance history, and the business needs to retain the completed evidence for the next visit. A connected workflow reduces the chance that one of those steps is completed in a separate spreadsheet or inbox and then forgotten.
+
+## 1. Start with the service record, not the diary
+
+Create the recurring requirement against the correct customer, property and appliance. A useful record includes the boiler make and model where known, its location, the last completed service, the next target date and access information. This is stronger than storing a customer name and date in a calendar because the next person handling the job can see the context.
+
+## 2. Review due work as an operating queue
+
+The office should be able to review upcoming, due and overdue work without rebuilding a report. Confirm who owns the follow-up, whether the customer has responded and whether the visit has already been assigned. Keep the job status separate from the service date so a rescheduled visit is not mistaken for a completed service.
+
+## 3. Assign the engineer with the history attached
+
+The assigned job should carry the property address, contact notes, access details, appliance history and any open remedial actions. Before attending, the engineer can confirm which records are relevant instead of searching old email attachments or asking the office for a previous certificate.
+
+## 4. Complete the structured service record
+
+Use a consistent set of fields for the checks and readings relevant to the appliance and fuel type. Attach photographs and notes to the job where they support the record. Engineers remain responsible for deciding what must be recorded and for checking the current applicable requirements.
+
+## 5. Close the job and retain the evidence
+
+After the visit, complete the job, produce any required customer document, record follow-up work and create the invoice where appropriate. The completed record should remain linked to the property and appliance, not stored as a generic document with no relationship to the next visit.
+
+## 6. Plan the next service
+
+Update or retain the next service target and make sure the office knows whether the work is complete, requires remedial action or needs another appointment. A useful workflow ends with a visible next action rather than a green tick on a task.
+
+## Controlling the migration from spreadsheets
+
+Do not attempt to move every historical row before running live work. Start with active customers, upcoming visits and open remedial work. Test one complete route through booking, service record and invoicing. Once the team trusts that path, import older history in stages and keep the spreadsheet read-only for reconciliation.
+
+## Frequently Asked Questions
+
+**Should service dates be stored on the customer or appliance?**
+Store the relationship at the most specific useful level. A property can contain several appliances, and each may have a different service history.
+
+**Can I keep using my existing calendar?**
+Yes, but decide which system owns the service date and job status. Two editable schedules create a reconciliation task and increase the chance of a missed visit.
+
+**What should I migrate first?**
+Start with current and overdue service work, active contracts, open quotations and the records needed to carry out the next visit.`,
+  },
+  {
+    slug: "mcs-heat-pump-documentation-workflow",
+    title: "MCS Heat-Pump Documentation Workflow: From Design to Handover",
+    description:
+      "A first-person guide to organising heat-pump design, installation, commissioning, evidence, customer handover and service history without separate folders for every job.",
+    author: "Simon Ruddy",
+    authorRole: "Plumber & TradeWorkDesk Founder",
+    publishedAt: "2026-12-17",
+    updatedAt: "2026-12-17",
+    readingTimeMinutes: 9,
+    category: "Compliance",
+    body: `Heat-pump work produces a chain of evidence rather than a single service sheet. The installer needs to retain the design inputs, installation details, commissioning readings, relevant photographs, handover information and the ongoing service history. Keeping that chain attached to the job makes it easier to review what was designed, what was installed and what was subsequently measured.
+
+## 1. Record the design basis
+
+Start by retaining the customer, property and system design context. Include the relevant heat-loss or design references, emitter assumptions, selected equipment and any constraints that affected the proposal. Do not treat a quotation as a substitute for the technical design documents.
+
+## 2. Convert the accepted design into a job
+
+When work is accepted, carry the approved scope and customer details into the scheduled installation. This prevents the installation team from working from an outdated email or having to reconstruct the system specification from a quote.
+
+## 3. Capture installation evidence
+
+Attach photographs and site notes to the relevant job as the installation progresses. Label evidence clearly enough that another person can identify the component, location or control point without guessing.
+
+## 4. Complete commissioning records
+
+Record the measurements and checks actually taken on the installed system, including the data relevant to the equipment and applicable scheme or manufacturer requirements. The required evidence can change, so the installer should check the current MCS, certification-body and manufacturer guidance rather than relying on an old template.
+
+## 5. Keep handover and service information together
+
+Give the customer the required handover information and retain the record with the installation. Future servicing should expose the original design and commissioning reference points so performance can be assessed against the installed system, not a generic heat-pump checklist.
+
+## 6. Use the history for aftercare
+
+Attach later service visits and performance observations to the same property and system. A connected history helps distinguish a one-off reading from a trend and gives the next engineer the correct background.
+
+## What to demonstrate before choosing software
+
+Ask the vendor to show one complete sample job: accepted quote, planned installation, site evidence, commissioning record, handover file and later service visit. If the demonstration depends on exporting files into separate folders, make the extra workflow visible in your evaluation.
+
+## Frequently Asked Questions
+
+**Does one template prove MCS compliance?**
+No. Templates help with consistency, but the installer remains responsible for using current requirements and recording accurate evidence for the installation.
+
+**Should design files be stored with the quote or job?**
+They should be accessible from the installation record. The accepted design basis must stay connected to the work that was commissioned and handed over.
+
+**Can gas and heat-pump work share one customer database?**
+Yes. That is useful where one business serves both systems, provided the records and job workflow still make the fuel type and required evidence clear.`,
+  },
+  {
+    slug: "cp12-landlord-gas-safety-workflow",
+    title: "CP12 Workflow: Organising Landlord Gas-Safety Visits and Evidence",
+    description:
+      "A practical workflow for CP12 landlord gas-safety enquiries, access, appliance records, engineer completion, certificate delivery and the next annual check.",
+    author: "Simon Ruddy",
+    authorRole: "Plumber & TradeWorkDesk Founder",
+    publishedAt: "2026-12-17",
+    updatedAt: "2026-12-17",
+    readingTimeMinutes: 8,
+    category: "Compliance",
+    body: `Landlord gas-safety work has an additional coordination burden: the person arranging access may not be the resident, and the appliances, property, landlord, letting agent and certificate all need to stay connected. A clear CP12 workflow protects the office from losing one of those relationships in a mailbox or calendar entry.
+
+## 1. Separate the property, landlord and occupant
+
+Create or confirm the property first. Record the landlord or managing agent relationship, the current contact route for access and the relevant appliance details. This avoids completing a check under a customer record that is not the property where the work took place.
+
+## 2. Record access attempts
+
+When a visit is arranged, store the agreed date and any access restrictions. If access is not obtained, retain a factual timeline of the attempts and the next action. This gives the office a clear status rather than a note that disappears into an email thread.
+
+## 3. Prepare the job
+
+The engineer should have the property address, access notes, previous appliance history and the scope of the check. A portfolio visit can include several properties, so the job record should make the property and appliance boundary explicit.
+
+## 4. Complete the check and certificate record
+
+Use the current form and process required for the work being carried out. The gas engineer remains responsible for accurate findings, remedial advice and any required communication to the responsible person. Software should support the record; it does not replace professional judgement or legal obligations.
+
+## 5. Deliver and retain the evidence
+
+Send the completed record to the correct recipient and retain it with the property and job. Keep the delivery status visible so the office can distinguish "work completed" from "record received by the customer".
+
+## 6. Plan the next check
+
+Set the next required follow-up from the applicable record and local process. Review overdue or unbooked properties as an operating list rather than expecting staff to remember them from a previous certificate.
+
+## Frequently Asked Questions
+
+**Should a CP12 job belong to the landlord or property?**
+The property is the stable operational unit because appliances and access details are tied to it. The landlord or agent is a related contact that may receive documents or arrange access.
+
+**How should no-access visits be recorded?**
+Record the attempt, the person contacted, the time and the next action factually. Follow current legal and contractual requirements for notification and rebooking.
+
+**Can one system manage one-off and portfolio work?**
+Yes, provided it can retain separate properties, contacts, appliance records and job status. Test a multi-property example before migrating a portfolio.`,
+  },
+  {
+    slug: "gas-safe-records-workflow",
+    title: "Gas Safe Records Workflow for Jobs, Appliances and Inspection Evidence",
+    description:
+      "Organise gas-service, breakdown and commissioning evidence around the customer, property, appliance and job while keeping the engineer's responsibilities explicit.",
+    author: "Simon Ruddy",
+    authorRole: "Plumber & TradeWorkDesk Founder",
+    publishedAt: "2026-12-17",
+    updatedAt: "2026-12-17",
+    readingTimeMinutes: 8,
+    category: "Compliance",
+    body: `A useful gas-recording workflow starts before the engineer completes a form. The customer, property and appliance must be identified correctly, the job must state the work being carried out, and the completed evidence must remain retrievable after the invoice and follow-up work are closed.
+
+## 1. Confirm the record identity
+
+Use the full property address and the actual appliance being worked on. A customer with multiple properties should not leave the office guessing which system a document belongs to. Record identifying details to the level required for the job and keep older appliance records available when relevant.
+
+## 2. Choose the correct job and form
+
+A service, breakdown, commissioning visit or landlord safety check has different information needs. The selected workflow should make the job type clear and avoid forcing unrelated readings into a generic note field.
+
+## 3. Capture the engineer's observations
+
+Record the measurements, checks, defects, advice and actions that are actually relevant to the work. Photographs and notes should support the structured record rather than replace it. The registered engineer remains responsible for the work, accuracy and compliance of the record.
+
+## 4. Record actions and follow-up
+
+If remedial work is required, distinguish it from the completed service and assign a visible next action. This prevents a quote, return visit or customer communication from being lost after the original job is marked complete.
+
+## 5. Produce and retain the customer record
+
+Issue the appropriate record to the customer or responsible person and retain the completed evidence with the property, appliance and job. Check that the office can find the record later without knowing the original file name or which engineer attended.
+
+## 6. Review the workflow periodically
+
+Forms and requirements can change. Assign an owner to review current Gas Safe and manufacturer guidance, confirm that field labels still reflect the required evidence and test completed documents with sample jobs.
+
+## Frequently Asked Questions
+
+**Does software make a record compliant?**
+No. Software can improve structure, consistency and retrievability. The engineer remains responsible for the work and the accuracy and suitability of the resulting record.
+
+**Where should digital records be kept?**
+Keep them where they are linked to the correct customer, property, appliance and job, with suitable access controls, backup and export procedures.
+
+**What is the best migration sequence?**
+Move active customers and current jobs first. Then bring across recent records and historic documents in manageable batches, checking that the links are correct before retiring the old storage method.`,
   },
 ];
 

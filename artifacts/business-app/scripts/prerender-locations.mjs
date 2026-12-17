@@ -18,7 +18,7 @@ const DIST = resolve(ROOT, "dist", "public");
 const SITE_URL = "https://www.tradeworkdesk.co.uk";
 const SITE_NAME = "TradeWorkDesk";
 const LAST_UPDATED = process.env.VITE_BUILD_DATE || new Date().toISOString().slice(0, 10);
-const PUBLISHER = { name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon-512.png` };
+const PUBLISHER = { "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon-512.png` };
 
 const COUNTRY_LABELS = { england: "England", scotland: "Scotland", ireland: "Republic of Ireland" };
 const COUNTRY_SLUGS = Object.keys(COUNTRY_LABELS);
@@ -101,6 +101,11 @@ const TOOL_PAGES = [
   ["/tools/condensate-pipe", "Condensate Pipe Sizing", "Condensate Pipe Sizing Calculator", "Size condensate pipework and check routing, falls, trap depth and freeze protection."],
   ["/tools/expansion-vessel", "Expansion Vessel Calculator", "Expansion Vessel Calculator", "Calculate the minimum expansion vessel size for a sealed heating system."],
   ["/tools/pump-head", "Pump Head & Pipe Sizing", "Pump Head & Pipe Sizing Calculator", "Size pipework, check velocities and calculate total pump head."],
+];
+
+const COMPARISON_PAGES = [
+  ["/compare/tradeworkdesk-vs-spreadsheets", "TradeWorkDesk or spreadsheets for a heating business?", "TradeWorkDesk vs Spreadsheets for Heating Businesses", "A practical comparison of spreadsheets and TradeWorkDesk for customers, jobs, service records, quoting, invoicing and recurring boiler-service work."],
+  ["/compare/tradeworkdesk-vs-generic-field-service-software", "How to compare TradeWorkDesk with generic field-service software", "TradeWorkDesk vs Generic Field Service Software", "Compare purpose-built heating software with generic field-service platforms using a verifiable checklist for compliance forms, appliance history, migration and team workflows."],
 ];
 
 function tradePages() {
@@ -272,6 +277,39 @@ function hubSchema(countrySlug) {
 
 function simpleBody(page) {
   const [path, h1, , description] = page;
+  if (path.startsWith("/blog/")) return blogStaticBody(path, h1, description);
+  if (path === "/tools" || path.startsWith("/tools/")) {
+    const product =
+      /oil|flue-siting|ventilation/.test(path)
+        ? ["/oil-engineer-software", "Oil engineer software"]
+        : /gas-flue|condensate/.test(path)
+          ? ["/gas-engineer-software", "Gas engineer software"]
+          : ["/job-management-software-heating-engineers", "Heating engineer job management"];
+    return `
+<main>
+  <h1 class="font-display text-4xl font-bold text-slate-900">${esc(h1)}</h1>
+  <p class="mt-4 text-lg text-slate-600">${esc(description)}</p>
+  <section><h2>Save results to the job</h2><p>Keep this calculation with the customer, property, appliance and job history in TradeWorkDesk.</p><p><a href="${product[0]}">${product[1]}</a> · <a href="/register">Start 30-Day Free Trial</a></p></section>
+</main>`;
+  }
+  if (path.startsWith("/compare/")) {
+    const criteria = [
+      "Which system is the source of truth for customers, properties and appliances?",
+      "How many times must the office re-key a customer, quote or job?",
+      "Can the engineer access the latest service history while on site?",
+      "Can recurring boiler-service work be reviewed without another report?",
+      "Which migration, setup and add-on costs are included in the first-year total?",
+    ];
+    return `
+<main>
+  <h1 class="font-display text-4xl font-bold text-slate-900">${esc(h1)}</h1>
+  <p class="mt-4 text-lg text-slate-600">${esc(description)}</p>
+  <h2>Questions to resolve during evaluation</h2>
+  <ul>${criteria.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+  <p>TradeWorkDesk is evaluated against the implemented workflow, while every alternative should be verified with current vendor documentation and a live demonstration.</p>
+  <p><a href="/pricing">View current pricing</a> · <a href="/register">Start 30-Day Free Trial</a></p>
+</main>`;
+  }
   const tradeSource = readFileSync(resolve(ROOT, "src/pages/marketing/trade-landing.tsx"), "utf8");
   const slug = path.replace(/^\//, "");
   const start = tradeSource.indexOf(`  "${slug}": {`);
@@ -302,6 +340,145 @@ function simpleBody(page) {
 </main>`;
 }
 
+function blogStaticBody(path, h1, description) {
+  const slug = path.replace("/blog/", "");
+  const source = readFileSync(resolve(ROOT, "src/data/blog-posts.ts"), "utf8");
+  const start = source.indexOf(`slug: "${slug}"`);
+  const remainder = start >= 0 ? source.slice(start) : "";
+  const body = remainder.match(/body: `([\s\S]*?)`\s*,\n  }/)?.[1] ?? "";
+  const inline = (value) =>
+    esc(value).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const sections = body.split("\n\n").map((raw) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    if (trimmed.startsWith("## ")) return `<h2>${inline(trimmed.slice(3))}</h2>`;
+    if (trimmed.startsWith("### ")) return `<h3>${inline(trimmed.slice(4))}</h3>`;
+    if (/^(?:- |\d+\. )/.test(trimmed)) {
+      const ordered = /^\d+\.\s/.test(trimmed);
+      const items = trimmed.split("\n").map((line) => `<li>${inline(line.replace(/^(?:- |\d+\.\s)/, ""))}</li>`).join("");
+      return ordered ? `<ol>${items}</ol>` : `<ul>${items}</ul>`;
+    }
+    return `<p>${inline(trimmed).replace(/\n/g, " ")}</p>`;
+  }).join("\n");
+  const lower = `${h1} ${description} ${body}`.toLowerCase().replaceAll("-", " ");
+  const cta =
+    lower.includes("heat pump") || lower.includes("mcs")
+      ? ["/heat-pump-engineer-software", "Heat-pump engineer software"]
+      : lower.includes("cp12") || lower.includes("landlord")
+        ? ["/landlord-gas-safety-software", "Landlord gas-safety software"]
+        : lower.includes("boiler service")
+          ? ["/boiler-service-management-software", "Boiler service management software"]
+          : ["/gas-engineer-software", "Gas engineer software"];
+  return `
+<main>
+  <h1 class="font-display text-4xl font-bold text-slate-900">${esc(h1)}</h1>
+  <p class="mt-4 text-lg text-slate-600">${esc(description)}</p>
+  ${sections}
+  <section><h2>Put the workflow into practice</h2><p>Keep the customer, property, appliance, job and follow-up record connected in TradeWorkDesk.</p><p><a href="${cta[0]}">${cta[1]}</a> · <a href="/register">Start 30-Day Free Trial</a></p></section>
+</main>`;
+}
+
+function pageSchema(path, title, description) {
+  const canonical = `${SITE_URL}${path === "/" ? "" : path}`;
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: SITE_URL,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: title,
+        item: canonical,
+      },
+    ],
+  };
+
+  if (path.startsWith("/blog/")) {
+    return [
+      breadcrumb,
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: title,
+        description,
+        url: canonical,
+        image: `${SITE_URL}/opengraph.jpg`,
+        author: { "@type": "Person", name: "Simon Ruddy" },
+        publisher: PUBLISHER,
+        mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+      },
+    ];
+  }
+
+  if (path.startsWith("/tools/")) {
+    return [
+      breadcrumb,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: title,
+        description,
+        url: canonical,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        isAccessibleForFree: true,
+        provider: PUBLISHER,
+      },
+    ];
+  }
+
+  if (path.startsWith("/compare/")) {
+    return [
+      breadcrumb,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: title,
+        description,
+        url: canonical,
+        isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+      },
+    ];
+  }
+
+  if (path !== "/" && tradePageCountForSchema(path)) {
+    return [
+      breadcrumb,
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: SITE_NAME,
+        description,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        url: canonical,
+      },
+    ];
+  }
+
+  return [
+    breadcrumb,
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      description,
+      url: canonical,
+      isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+    },
+  ];
+}
+
+function tradePageCountForSchema(path) {
+  return tradePages().some(([tradePath]) => tradePath === path);
+}
+
 function main() {
   const indexPath = resolve(DIST, "index.html");
   let template = readFileSync(indexPath, "utf8");
@@ -322,11 +499,12 @@ function main() {
     writeFileSync(resolve(outDir, "index.html"), html);
   }
 
-  const prerenderPages = [...CORE_PAGES, ...TOOL_PAGES, ...tradePages(), ...blogPages()];
+  const prerenderPages = [...CORE_PAGES, ...TOOL_PAGES, ...COMPARISON_PAGES, ...tradePages(), ...blogPages()];
   const tradePageCount = prerenderPages.filter(([path]) =>
     path !== "/" &&
     !CORE_PAGES.some(([corePath]) => corePath === path) &&
     !TOOL_PAGES.some(([toolPath]) => toolPath === path) &&
+    !COMPARISON_PAGES.some(([comparisonPath]) => comparisonPath === path) &&
     !path.startsWith("/blog/")
   ).length;
   if (tradePageCount !== 13) {
@@ -340,7 +518,7 @@ function main() {
       title,
       description,
       canonical: `${SITE_URL}${path === "/" ? "" : path}`,
-      schema: [],
+      schema: pageSchema(path, title, description),
       noindex: false,
     }), simpleBody(page));
     count++;

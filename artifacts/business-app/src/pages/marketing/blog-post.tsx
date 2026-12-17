@@ -33,6 +33,37 @@ export default function BlogPostPage() {
   }
 
   const related = getRelatedPosts(post.slug, 3);
+  const productLinks = (() => {
+    const text = `${post.title} ${post.description} ${post.body}`.toLowerCase().replaceAll("-", " ");
+    if (text.includes("heat pump") || text.includes("mcs")) {
+      return [
+        { href: "/heat-pump-engineer-software", label: "Heat-pump engineer software" },
+        { href: "/job-management-software-heating-engineers", label: "Heating job management" },
+      ];
+    }
+    if (text.includes("cp12") || text.includes("landlord gas")) {
+      return [
+        { href: "/landlord-gas-safety-software", label: "Landlord gas-safety software" },
+        { href: "/boiler-service-management-software", label: "Boiler service management" },
+      ];
+    }
+    if (text.includes("boiler service") || text.includes("service contract")) {
+      return [
+        { href: "/boiler-service-management-software", label: "Boiler service management software" },
+        { href: "/scheduling-software", label: "Engineer scheduling software" },
+      ];
+    }
+    if (text.includes("gas safe") || text.includes("gas engineer")) {
+      return [
+        { href: "/gas-engineer-software", label: "Gas engineer software" },
+        { href: "/job-management-software-heating-engineers", label: "Heating engineer job management" },
+      ];
+    }
+    return [
+      { href: "/job-management-software-heating-engineers", label: "Heating engineer job management" },
+      { href: "/compare/tradeworkdesk-vs-generic-field-service-software", label: "Compare software approaches" },
+    ];
+  })();
 
   const paragraphs = post.body.split("\n\n");
 
@@ -190,6 +221,29 @@ export default function BlogPostPage() {
           </div>
         </div>
       </article>
+
+      <section className="bg-white py-12 border-t border-slate-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 sm:p-8">
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Put the workflow into practice</p>
+            <h2 className="font-display text-2xl font-bold text-slate-900 mt-2">Connect the records to the job</h2>
+            <p className="mt-3 text-slate-600 max-w-3xl">
+              TradeWorkDesk keeps the customer, property, appliance, job and follow-up work together so the next person
+              does not need to reconstruct the history.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {productLinks.map((item) => (
+                <Link key={item.href} href={item.href}>
+                  <Button variant="outline">{item.label}<ArrowRight className="w-4 h-4 ml-2" /></Button>
+                </Link>
+              ))}
+              <Link href="/register">
+                <Button>Start 30-Day Free Trial<ArrowRight className="w-4 h-4 ml-2" /></Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {related.length > 0 && (
         <section className="bg-slate-50 py-12 border-t border-slate-200 lg:hidden">

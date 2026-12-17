@@ -14,7 +14,7 @@ export function setStoredConsent(value: CookieConsent): void {
 
 export function isMarketingSitePath(path: string): boolean {
   if (path === "/") return true;
-  if (/^\/(register|features|pricing|about|contact|blog|privacy-policy|terms-of-service|industries|alternatives|find|tools)(\/.*)?$/.test(path)) return true;
+  if (/^\/(register|features|pricing|about|contact|blog|privacy-policy|terms-of-service|industries|alternatives|compare|find|tools)(\/.*)?$/.test(path)) return true;
   if (/^\/(gas-engineer-software|boiler-service-management-software|job-management-software-heating-engineers|oil-engineer-software|heat-pump-engineer-software|plumber-software|landlord-gas-safety-software|sole-trader-software|heating-company-software|invoicing-software|scheduling-software|quoting-software|best-job-management-software-for-trades)$/.test(path)) return true;
   return false;
 }

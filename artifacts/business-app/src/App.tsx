@@ -232,6 +232,7 @@ const ContactPage = lazyRetry(() => import("@/pages/marketing/contact"));
 const TradeLandingPage = lazyRetry(() => import("@/pages/marketing/trade-landing"));
 const IndustriesPage = lazyRetry(() => import("@/pages/marketing/industries"));
 const AlternativesPage = lazyRetry(() => import("@/pages/marketing/alternatives"));
+const ComparisonPage = lazyRetry(() => import("@/pages/marketing/comparison"));
 const BlogIndex = lazyRetry(() => import("@/pages/marketing/blog-index"));
 const BlogPostPage = lazyRetry(() => import("@/pages/marketing/blog-post"));
 const PrivacyPolicyPage = lazyRetry(() => import("@/pages/marketing/privacy-policy"));
@@ -516,6 +517,7 @@ const QuotingSoftwareRoute = pub(TradeLandingPage, { slug: "quoting-software" })
 const BestJobMgmtRoute = pub(TradeLandingPage, { slug: "best-job-management-software-for-trades" });
 const IndustriesRoute = pub(IndustriesPage);
 const AlternativesRoute = pub(AlternativesPage);
+const ComparisonRoute = pub(ComparisonPage);
 const FindRoute = pub(DirectoryPage);
 const LocationRoute = pub(LocationPage);
 function FindSlugRoute() {
@@ -786,6 +788,7 @@ function AppRouter() {
         <Route path="/best-job-management-software-for-trades" component={BestJobMgmtRoute} />
         <Route path="/industries" component={IndustriesRoute} />
         <Route path="/alternatives" component={AlternativesRoute} />
+        <Route path="/compare/:slug" component={ComparisonRoute} />
         <Route path="/find" component={FindRoute} />
         <Route path="/find/:country/:town" component={LocationRoute} />
         <Route path="/find/:slug" component={FindSlugRoute} />
@@ -1122,6 +1125,41 @@ function AccountPageSeo() {
   );
 }
 
+function AcquisitionLifecycleTracker() {
+  const { session } = useAuth();
+  const { data } = useInitData();
+
+  useEffect(() => {
+    const tenant = data?.tenant;
+    if (!session || !tenant) return;
+
+    if (tenant.status === "trial" && tenant.trial_ends_at) {
+      const activationKey = `twd_trial_activated:${tenant.id}`;
+      if (!localStorage.getItem(activationKey)) {
+        trackMarketingEvent("trial_activated", {
+          registration_type: "trial",
+          tenant_id: tenant.id,
+        });
+        localStorage.setItem(activationKey, "1");
+      }
+    }
+
+    if (tenant.status === "active" && tenant.subscription) {
+      const purchaseKey = `twd_paid_subscription:${tenant.id}`;
+      if (!localStorage.getItem(purchaseKey)) {
+        trackMarketingEvent("paid_subscription_activated", { tenant_id: tenant.id });
+        trackMarketingEvent("purchase", {
+          transaction_id: tenant.id,
+          currency: "GBP",
+        });
+        localStorage.setItem(purchaseKey, "1");
+      }
+    }
+  }, [data?.tenant, session]);
+
+  return null;
+}
+
 function ServiceWorkerPushBridge() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -1333,6 +1371,7 @@ function App() {
                 <MarketingSiteGoogleAnalytics />
                 <TwdAnalyticsBridge />
                 <AccountPageSeo />
+                <AcquisitionLifecycleTracker />
                 <ServiceWorkerPushBridge />
                 <AppUpdatePrompt />
                 <CookieConsentBanner />

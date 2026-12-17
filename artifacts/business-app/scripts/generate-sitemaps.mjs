@@ -44,6 +44,8 @@ const CORE_PATHS = [
   "/scheduling-software",
   "/quoting-software",
   "/best-job-management-software-for-trades",
+  "/compare/tradeworkdesk-vs-spreadsheets",
+  "/compare/tradeworkdesk-vs-generic-field-service-software",
   "/privacy-policy",
   "/terms-of-service",
 ];
