@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Users, UserCheck, UserPlus, UserX, Clock, AlertTriangle, FileText, EyeOff, Info, Activity } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
+import { Link } from "wouter";
 
 type PortalReportData = {
   kpis: {
@@ -92,6 +93,14 @@ function toTitle(input: string): string {
     .join(" ");
 }
 
+function DrilldownTile({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="block rounded-lg border border-border/60 p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {children}
+    </Link>
+  );
+}
+
 export default function CustomerPortalReport() {
   const { data, isLoading, isError } = useQuery<PortalReportData>({
     queryKey: ["/api/reports/customer-portal"],
@@ -100,7 +109,7 @@ export default function CustomerPortalReport() {
       if (!response.ok) throw new Error("Failed to load customer portal report");
       return response.json();
     },
-    staleTime: 2 * 60_000,
+    staleTime: 0,
   });
 
   if (isLoading) {
@@ -200,30 +209,30 @@ export default function CustomerPortalReport() {
           <h3 className="text-lg font-bold font-display mb-1">Account State</h3>
           <p className="text-xs text-muted-foreground mb-4">How many customer accounts are ready vs blocked.</p>
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-lg border border-border/60 p-3">
+            <DrilldownTile href="/customers?portalReport=registered_enabled">
               <p className="text-muted-foreground">Registered & enabled</p>
               <p className="text-xl font-bold mt-1">{data.kpis.registered_and_enabled}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=disabled_access">
               <p className="text-muted-foreground">Disabled access</p>
               <p className="text-xl font-bold mt-1">{data.kpis.disabled}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=pending_access_requests">
               <p className="text-muted-foreground">Pending access requests</p>
               <p className="text-xl font-bold mt-1">{data.kpis.pending_access_requests}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=total_active_customers">
               <p className="text-muted-foreground">Total active customers</p>
               <p className="text-xl font-bold mt-1">{data.kpis.total_customers}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=active_7d">
               <p className="text-muted-foreground">Active customers (7d)</p>
               <p className="text-xl font-bold mt-1">{data.kpis.active_customers_7d}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=active_30d">
               <p className="text-muted-foreground">Active customers (30d)</p>
               <p className="text-xl font-bold mt-1">{data.kpis.active_customers_30d}</p>
-            </div>
+            </DrilldownTile>
           </div>
         </Card>
 
@@ -231,22 +240,22 @@ export default function CustomerPortalReport() {
           <h3 className="text-lg font-bold font-display mb-1">Invoice Visibility</h3>
           <p className="text-xs text-muted-foreground mb-4">Portal can only show allowed invoice statuses.</p>
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-lg border border-border/60 p-3">
+            <DrilldownTile href="/invoices?portalReport=visible_invoices">
               <p className="text-muted-foreground flex items-center gap-1"><FileText className="w-4 h-4" /> Visible invoices</p>
               <p className="text-xl font-bold mt-1">{data.kpis.visible_invoices_total}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/invoices?portalReport=hidden_invoices">
               <p className="text-muted-foreground flex items-center gap-1"><EyeOff className="w-4 h-4" /> Hidden invoices</p>
               <p className="text-xl font-bold mt-1">{data.kpis.hidden_invoices_total}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=customers_visible_invoices">
               <p className="text-muted-foreground">Customers with visible invoices</p>
               <p className="text-xl font-bold mt-1">{data.kpis.customers_with_visible_invoices}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 p-3">
+            </DrilldownTile>
+            <DrilldownTile href="/customers?portalReport=customers_hidden_invoices">
               <p className="text-muted-foreground">Customers with hidden invoices</p>
               <p className="text-xl font-bold mt-1">{data.kpis.customers_with_hidden_invoices}</p>
-            </div>
+            </DrilldownTile>
           </div>
         </Card>
       </div>

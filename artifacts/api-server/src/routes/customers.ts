@@ -1442,16 +1442,20 @@ router.post("/customers/:id/portal-access-guide", requireAuth, requireTenant, re
 router.get("/customers/:id/portal-status", requireAuth, requireTenant, requireRole("admin", "office_staff"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const { id } = req.params;
   const visibleInvoiceStatuses = ["sent", "paid", "overdue", "accepted", "declined", "converted"] as const;
+  const requestId = typeof req.query.request_id === "string" ? req.query.request_id : "";
 
-  const { data: pendingRequest } = await supabaseAdmin
+  let pendingRequestQuery = supabaseAdmin
     .from("customer_portal_access_requests")
     .select("id, requested_email, requested_postcode, requested_at")
     .eq("customer_id", id)
     .eq("tenant_id", req.tenantId!)
-    .eq("status", "pending")
+    .eq("status", "pending");
+  if (requestId) pendingRequestQuery = pendingRequestQuery.eq("id", requestId);
+  const { data: pendingRequest, error: pendingRequestError } = await pendingRequestQuery
     .order("requested_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (pendingRequestError) { res.status(500).json({ error: pendingRequestError.message }); return; }
 
   const { data: portalUser } = await supabaseAdmin
     .from("customer_portal_users")

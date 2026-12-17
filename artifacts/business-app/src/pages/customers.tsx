@@ -3,7 +3,7 @@ import { useListCustomers, useCreateCustomer, customFetch } from "@workspace/api
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Search, Plus, MapPin, Phone, Mail, Upload, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -11,10 +11,17 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import CustomerImportDialog from "@/components/customer-import";
+import { PortalReportDrilldown } from "@/components/portal-report-drilldown";
 
 const PostcodeAddressFinder = lazy(() => import("@/components/postcode-address-finder").then(m => ({ default: m.PostcodeAddressFinder })));
 
 export default function Customers() {
+  const search = useSearch();
+  const metric = new URLSearchParams(search).get("portalReport");
+  return metric ? <PortalReportDrilldown key={metric} metric={metric} kind="customers" /> : <CustomersContent />;
+}
+
+function CustomersContent() {
   const [search, setSearch] = useState("");
   const { data: customers, isLoading } = useListCustomers({ search: search || undefined });
   const [isAdding, setIsAdding] = useState(false);

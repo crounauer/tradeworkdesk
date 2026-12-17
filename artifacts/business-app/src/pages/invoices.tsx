@@ -11,6 +11,7 @@ import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { useCompanySettings } from "@/hooks/use-company-settings";
 import { useListInvoices, type InvoiceType, type InvoiceStatus, type Invoice } from "@/hooks/use-invoices";
+import { PortalReportDrilldown } from "@/components/portal-report-drilldown";
 
 // ─── Status badge ─────────────────────────────────────────────────────────
 
@@ -49,6 +50,8 @@ function formatDate(dateStr: string | null) {
 
 export default function Invoices() {
   const { hasFeature } = usePlanFeatures();
+  const search = useSearch();
+  const metric = new URLSearchParams(search).get("portalReport");
 
   if (!hasFeature("invoicing")) {
     return (
@@ -60,7 +63,7 @@ export default function Invoices() {
     );
   }
 
-  return <InvoicesContent />;
+  return metric ? <PortalReportDrilldown key={metric} metric={metric} kind="invoices" /> : <InvoicesContent />;
 }
 
 // ─── Main content ─────────────────────────────────────────────────────────

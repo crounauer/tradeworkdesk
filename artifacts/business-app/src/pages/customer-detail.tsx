@@ -1867,11 +1867,14 @@ function PortalAccessSection({ customerId, customerEmail }: { customerId: string
   const [toggling, setToggling] = useState(false);
   const [openingPortalView, setOpeningPortalView] = useState(false);
   const [sendingGuide, setSendingGuide] = useState(false);
-  const [portalExpanded, setPortalExpanded] = useState(false);
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const requestId = params.get("request");
+  const [portalExpanded, setPortalExpanded] = useState(() => params.get("portal") === "1");
 
-  const { data: portalStatus, isLoading } = useQuery({
-    queryKey: ["portal-status", customerId],
-    queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/customers/${customerId}/portal-status`),
+  const { data: portalStatus, isLoading, isError } = useQuery({
+    queryKey: ["portal-status", customerId, requestId],
+    queryFn: () => customFetch(`${import.meta.env.BASE_URL}api/customers/${customerId}/portal-status${requestId ? `?${new URLSearchParams({ request_id: requestId })}` : ""}`),
     staleTime: 30_000,
   });
 
@@ -2036,6 +2039,7 @@ function PortalAccessSection({ customerId, customerEmail }: { customerId: string
   };
 
   if (isLoading) return null;
+  if (isError) return <p className="text-sm text-destructive">Unable to load customer portal access.</p>;
 
   return (
     <div className="space-y-3">
@@ -2069,26 +2073,6 @@ function PortalAccessSection({ customerId, customerEmail }: { customerId: string
               </Button>
             </div>
 
-            {status?.pending_access_request && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-3">
-                <p className="text-sm font-medium text-amber-900">Customer requested portal access</p>
-                <p className="text-xs text-amber-800">
-                  {status.pending_access_request.requested_email}
-                  {status.pending_access_request.requested_postcode ? ` · ${status.pending_access_request.requested_postcode}` : ""}
-                  {` · ${new Date(status.pending_access_request.requested_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" onClick={approvePendingRequest} disabled={sendingInvite}>
-                    {sendingInvite ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
-                    Approve & Send Invite
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={rejectPendingRequest} disabled={toggling || sendingInvite}>
-                    {toggling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <X className="w-4 h-4 mr-2" />}
-                    Reject Request
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
           ) : (
           <div className="space-y-4">
@@ -2150,6 +2134,32 @@ function PortalAccessSection({ customerId, customerEmail }: { customerId: string
               </div>
             </div>
           </div>
+          )}
+          {status?.pending_access_request && (
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-3">
+              <p className="text-sm font-medium text-amber-900">Customer requested portal access</p>
+              <p className="text-xs text-amber-800">
+                {status.pending_access_request.requested_email}
+                {status.pending_access_request.requested_postcode ? ` · ${status.pending_access_request.requested_postcode}` : ""}
+                {` · ${new Date(status.pending_access_request.requested_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
+              </p>
+              {status.is_registered && <p className="text-xs text-amber-800">This customer already has a registered portal account.</p>}
+              <div className="flex flex-wrap gap-2">
+                {!status.is_registered && (
+                  <Button size="sm" onClick={approvePendingRequest} disabled={sendingInvite}>
+                    {sendingInvite ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+                    Approve & Send Invite
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={rejectPendingRequest} disabled={toggling || sendingInvite}>
+                  {toggling ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <X className="w-4 h-4 mr-2" />}
+                  Reject Request
+                </Button>
+              </div>
+            </div>
+          )}
+          {requestId && !status?.pending_access_request && (
+            <p className="mt-4 text-sm text-muted-foreground">This access request is no longer pending or could not be found.</p>
           )}
           {canSendGuide && <div className="mt-4 border-t border-border/50 pt-4 space-y-2">
             <Button
