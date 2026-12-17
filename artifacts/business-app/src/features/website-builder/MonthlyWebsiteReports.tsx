@@ -20,6 +20,15 @@ export type TechnicalCrawl = {
     code: string; severity: "error" | "warning" | "notice"; url: string;
     title: string; detail: string; relatedUrl?: string; fixHref?: string;
   }>;
+  performance?: {
+    averageResponseMs: number | null;
+    slowestResponseMs: number | null;
+    coreWebVitals: "measured" | "unavailable";
+    lcpMs?: number;
+    cls?: number;
+    inpMs?: number;
+    note: string;
+  };
 };
 
 export type Report = {
@@ -91,6 +100,20 @@ function TechnicalCrawlDetails({
           ["Errors", crawl.errors], ["Warnings", crawl.warnings], ["Notices", crawl.notices],
         ].map(([label, value]) => <div key={label} className="rounded border p-2"><p className="text-muted-foreground">{label}</p><strong>{value}</strong></div>)}
       </div>
+      {crawl.performance && (
+        <div className="rounded border p-3 text-sm space-y-1">
+          <strong>Performance</strong>
+          <p className="text-muted-foreground">
+            Average response: {crawl.performance.averageResponseMs === null ? "Not measured" : `${crawl.performance.averageResponseMs} ms`} ·
+            Slowest response: {crawl.performance.slowestResponseMs === null ? "Not measured" : `${crawl.performance.slowestResponseMs} ms`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Core Web Vitals: {crawl.performance.coreWebVitals === "measured"
+              ? `LCP ${crawl.performance.lcpMs == null ? "n/a" : `${crawl.performance.lcpMs} ms`} · CLS ${crawl.performance.cls == null ? "n/a" : crawl.performance.cls} · INP ${crawl.performance.inpMs == null ? "n/a" : `${crawl.performance.inpMs} ms`}`
+              : "unavailable"}. {crawl.performance.note}
+          </p>
+        </div>
+      )}
       {crawl.truncated && <p className="text-xs text-amber-700">The crawl reached its safety limit, so some discovered URLs were not checked.</p>}
       {crawl.crawlErrors.length > 0 && <div className="text-xs text-muted-foreground space-y-1">{crawl.crawlErrors.map((error) => <p key={error}>Crawl note: {error}</p>)}</div>}
       {crawl.issues.length === 0 ? (
@@ -155,6 +178,10 @@ export async function createReportPdf(report: Report) {
     write("Technical website crawl", 13);
     write(`Status: ${crawl.status} | Pages crawled: ${crawl.pagesCrawled} | Discovered: ${crawl.pagesDiscovered}`);
     write(`Errors: ${crawl.errors} | Warnings: ${crawl.warnings} | Notices: ${crawl.notices}`);
+    if (crawl.performance) {
+      write(`Average response: ${crawl.performance.averageResponseMs === null ? "Not measured" : `${crawl.performance.averageResponseMs} ms`} | Slowest: ${crawl.performance.slowestResponseMs === null ? "Not measured" : `${crawl.performance.slowestResponseMs} ms`}`);
+      write(`Core Web Vitals: ${crawl.performance.coreWebVitals === "measured" ? `LCP ${crawl.performance.lcpMs ?? "n/a"} ms, CLS ${crawl.performance.cls ?? "n/a"}, INP ${crawl.performance.inpMs ?? "n/a"} ms` : "unavailable"}. ${crawl.performance.note}`);
+    }
     if (crawl.truncated) write("The crawl reached its safety limit; some additional URLs were not checked.");
     crawl.crawlErrors.forEach((error) => write(`Crawl limit: ${error}`));
     if (!crawl.issues.length) write("No technical issues were found in the crawled pages.");
@@ -163,7 +190,7 @@ export async function createReportPdf(report: Report) {
       write(issue.detail);
     });
   }
-  write("The score uses published pages; submission rate and single-page sessions are included only when at least 20 page views or sessions respectively are recorded. It is not the same as the live dashboard score.");
+  write("The score uses published pages and technical crawl health; submission rate and single-page sessions are included only when at least 20 page views or sessions respectively are recorded. Technical health is included when pages were crawled. It is not the same as the live dashboard score.");
   write("The technical crawl is bounded and robots-aware. Search Console, Ahrefs and other external crawlers may report additional issues.");
   return doc;
 }
@@ -292,9 +319,10 @@ export default function MonthlyWebsiteReports() {
             {selected.email_failed && <p className="text-sm text-destructive">Email delivery will be retried. Check the tenant contact email or contact support if this continues.</p>}
             <p className="text-xs text-muted-foreground">
               This report uses its own score, not the live dashboard score. It checks published pages
+              {report.scoreComponents.includes("technical_seo") ? ", technical website health" : ""}
               {report.scoreComponents.includes("submission_rate") ? ", submission rate" : ""}
               {report.scoreComponents.includes("bounce_rate") ? ", single-page sessions" : ""}.
-              Traffic checks need at least 20 views or sessions. An email is sent to the tenant contact email.
+              Traffic checks need at least 20 views or sessions. Technical findings contribute to the score when pages were crawled. An email is sent to the tenant contact email.
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
               {[

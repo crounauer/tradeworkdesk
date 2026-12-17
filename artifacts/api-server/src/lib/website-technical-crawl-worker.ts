@@ -143,6 +143,12 @@ export async function getWebsiteTechnicalCrawlForReport(
     notices: 0,
     issues: [],
     crawlErrors: [job?.status === "running" ? "A technical crawl for this website was already in progress." : "The shared technical crawl job could not finish during report generation."],
+    performance: {
+      averageResponseMs: null,
+      slowestResponseMs: null,
+      coreWebVitals: "unavailable",
+      note: "The crawl did not collect performance data.",
+    },
   };
 }
 

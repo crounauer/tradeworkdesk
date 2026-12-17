@@ -55,6 +55,11 @@ export function createMonthlyReport(input: {
   const components: Array<{ name: string; points: number; weight: number }> = [
     { name: "published_pages", points: m.publishedPages > 0 ? 100 : 0, weight: 40 },
   ];
+  if (input.technicalCrawl && input.technicalCrawl.pagesCrawled > 0) {
+    const crawl = input.technicalCrawl;
+    const points = Math.max(0, 100 - crawl.errors * 15 - crawl.warnings * 4 - crawl.notices * 0.25);
+    components.push({ name: "technical_seo", points, weight: 60 });
+  }
   if (m.pageViews >= 20) {
     components.push({ name: "submission_rate", points: m.submissions / m.pageViews >= 0.015 ? 100 : m.submissions / m.pageViews >= 0.008 ? 65 : 30, weight: 30 });
   }

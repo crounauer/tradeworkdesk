@@ -42,11 +42,20 @@ async function publicAddress(hostname: string): Promise<string> {
   return addresses[0].address;
 }
 
-export type PageResponse = { status: number; body: string; location: string | undefined; contentType: string };
+export type PageResponse = {
+  status: number;
+  body: string;
+  location: string | undefined;
+  contentType: string;
+  headers?: Record<string, string | string[] | undefined>;
+  elapsedMs?: number;
+  bodyBuffer?: Buffer;
+};
 export type PageRequest = (url: URL, maxBytes: number) => Promise<PageResponse>;
 
 export async function requestPage(url: URL, maxBytes: number): Promise<PageResponse> {
   const address = await publicAddress(url.hostname);
+  const startedAt = Date.now();
   return new Promise((resolve, reject) => {
     const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, {
       family: 4,
@@ -66,12 +75,18 @@ export async function requestPage(url: URL, maxBytes: number): Promise<PageRespo
         chunks.push(chunk);
       });
       response.on("error", reject);
-      response.on("end", () => resolve({
+      response.on("end", () => {
+        const bodyBuffer = Buffer.concat(chunks);
+        resolve({
         status: response.statusCode || 0,
-        body: Buffer.concat(chunks).toString("utf8"),
+        body: bodyBuffer.toString("utf8"),
         location: response.headers.location,
         contentType: response.headers["content-type"] || "",
-      }));
+        headers: response.headers,
+        elapsedMs: Date.now() - startedAt,
+        bodyBuffer,
+      });
+      });
     });
     request.on("timeout", () => request.destroy(new Error("Website request timed out")));
     request.on("error", reject);

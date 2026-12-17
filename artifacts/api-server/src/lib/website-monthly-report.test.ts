@@ -45,6 +45,26 @@ test("a missing configured form does not penalise the score because the default 
   assert.ok(result.recommendations.some((item) => item.title === "Test your contact form"));
 });
 
+test("technical crawl findings contribute to the report score", () => {
+  const healthy = report({
+    technicalCrawl: {
+      status: "complete", crawledAt: "2026-12-01T00:00:00Z", startUrl: "https://example.test",
+      pagesCrawled: 4, pagesDiscovered: 4, truncated: false, errors: 0, warnings: 0, notices: 0,
+      issues: [], crawlErrors: [],
+      performance: { averageResponseMs: 100, slowestResponseMs: 150, coreWebVitals: "unavailable", note: "Not measured." },
+    },
+  });
+  const broken = report({
+    technicalCrawl: {
+      ...healthy.technicalCrawl!, errors: 4, warnings: 5, notices: 20,
+    },
+  });
+  assert.ok(broken.score! < healthy.score!);
+  assert.ok(healthy.scoreComponents.includes("technical_seo"));
+  assert.equal(healthy.score, 74);
+  assert.equal(broken.score, 42);
+});
+
 test("compares only adjacent reports with the same available score components", () => {
   const previous = report({ periodStart: "2026-10-01", periodEnd: "2026-11-01", metrics: { ...metrics, pageViews: 50, leads: 0 } });
   const next = report({ previous, metrics: { ...metrics, pageViews: 120, leads: 2 } });

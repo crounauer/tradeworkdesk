@@ -5741,6 +5741,7 @@ export default function WebsitePageEditor() {
     slug: "",
     meta_title: "",
     meta_description: "",
+    og_image_url: "",
     no_index: false,
     show_in_nav: true,
     nav_label: "",
@@ -5780,6 +5781,7 @@ export default function WebsitePageEditor() {
         slug: page.slug.replace(/^\//, ""),
         meta_title: page.meta_title ?? "",
         meta_description: page.meta_description ?? "",
+        og_image_url: page.og_image_url ?? "",
         no_index: page.no_index ?? false,
         show_in_nav: page.show_in_nav ?? false,
         nav_label: page.nav_label ?? "",
@@ -5851,6 +5853,7 @@ export default function WebsitePageEditor() {
           ...(page?.page_type !== "home" ? { slug: metaForm.slug || page?.slug } : {}),
           meta_title: metaForm.meta_title || null,
           meta_description: metaForm.meta_description || null,
+          og_image_url: metaForm.og_image_url || null,
           no_index: metaForm.no_index,
           show_in_nav: metaForm.show_in_nav,
           nav_label: metaForm.nav_label || null,
@@ -6000,6 +6003,7 @@ export default function WebsitePageEditor() {
           metaForm.slug !== page.slug.replace(/^\//, "") ||
           metaForm.meta_title !== (page.meta_title ?? "") ||
           metaForm.meta_description !== (page.meta_description ?? "") ||
+          metaForm.og_image_url !== (page.og_image_url ?? "") ||
           metaForm.no_index !== page.no_index ||
           metaForm.show_in_nav !== page.show_in_nav ||
           metaForm.nav_label !== (page.nav_label ?? "")
@@ -6060,6 +6064,7 @@ export default function WebsitePageEditor() {
                 slug: page.slug.replace(/^\//, ""),
                 meta_title: page.meta_title ?? "",
                 meta_description: page.meta_description ?? "",
+                og_image_url: page.og_image_url ?? "",
                 no_index: page.no_index ?? false,
                 show_in_nav: page.show_in_nav ?? false,
                 nav_label: page.nav_label ?? "",
@@ -6308,6 +6313,13 @@ export default function WebsitePageEditor() {
                     />
                     <p className="text-xs text-muted-foreground mt-0.5">{metaForm.meta_description.length}/160 chars</p>
                   </FieldRow>
+                  <ImagePickerField
+                    label="Open Graph Image"
+                    value={metaForm.og_image_url}
+                    onChange={(value) => setMetaForm((form) => ({ ...form, og_image_url: value }))}
+                    fieldName="page_og_image"
+                    hint="Recommended 1200 × 630px. Used when this page is shared on social platforms."
+                  />
                   <div className="flex items-center justify-between">
                     <div>
                       <Label className="text-xs text-muted-foreground">Hide from search engines</Label>
