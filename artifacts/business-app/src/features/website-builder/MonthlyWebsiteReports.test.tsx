@@ -1,8 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ data: [] as unknown[], error: null as Error | null }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: mocks.data, error: mocks.error, isLoading: false }) }));
+const mocks = vi.hoisted(() => ({ data: [] as unknown[], error: null as Error | null, crawlJob: null as Record<string, unknown> | null }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0].endsWith("technical-crawl")
+    ? { data: { job: mocks.crawlJob }, error: null, isLoading: false }
+    : { data: mocks.data, error: mocks.error, isLoading: false },
+  useMutation: () => ({ mutate: vi.fn(), isPending: false, error: null, data: undefined }),
+  useQueryClient: () => ({ setQueryData: vi.fn() }),
+}));
 vi.mock("wouter", () => ({
   Link: ({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>,
 }));
@@ -27,10 +33,12 @@ describe("monthly website reports", () => {
   it("shows recommendations, their links and the low-traffic limitation", () => {
     mocks.data = [{ id: "1", report, email_sent_at: null }];
     mocks.error = null;
+    mocks.crawlJob = null;
     const html = renderToStaticMarkup(<MonthlyWebsiteReports />);
     expect(html).toContain("November 2026");
     expect(html).toContain("Not enough traffic data");
     expect(html).toContain("Review draft pages");
+    expect(html).toContain("Run technical crawl");
     expect(html).toContain('href="/website/pages"');
     expect(html).toContain("Email pending");
     expect(html).toContain("Technical website crawl");
@@ -40,9 +48,24 @@ describe("monthly website reports", () => {
   it("shows report loading errors rather than an empty success state", () => {
     mocks.data = [];
     mocks.error = new Error("Could not load monthly reports.");
+    mocks.crawlJob = null;
     const html = renderToStaticMarkup(<MonthlyWebsiteReports />);
     expect(html).toContain("Could not load monthly reports.");
     expect(html).not.toContain("Your first report");
+  });
+
+  it("shows background crawl progress and prevents a second request", () => {
+    mocks.data = [{ id: "1", report, email_sent_at: null }];
+    mocks.error = null;
+    mocks.crawlJob = {
+      id: "crawl-1", status: "running", requested_at: "2026-12-17T00:00:00Z",
+      started_at: "2026-12-17T00:00:01Z", completed_at: null, next_allowed_at: "2026-12-18T00:00:00Z",
+      pages_crawled: 8, pages_discovered: 20, progress: 40, result: null, error: null,
+    };
+    const html = renderToStaticMarkup(<MonthlyWebsiteReports />);
+    expect(html).toContain("Crawling website");
+    expect(html).toContain("8 of 20 pages checked");
+    expect(html).toContain("disabled");
   });
 
   it("creates a PDF containing the month, metrics and recommendations", async () => {

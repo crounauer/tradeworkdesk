@@ -23,6 +23,12 @@ test("persists one tenant-scoped report, retries a missing recipient, and sends 
       return Response.json({ id: "mail-1" });
     }
     assert.equal(url.hostname, "monthly-reports-test.invalid");
+    if (url.pathname.endsWith("/rpc/request_website_technical_crawl")) {
+      return Response.json([{
+        id: "crawl-1", mode: "cached",
+        result: { status: "complete", crawledAt: "2026-12-01T10:00:00Z", startUrl: "https://example.test", pagesCrawled: 1, pagesDiscovered: 1, truncated: false, errors: 0, warnings: 0, notices: 0, issues: [], crawlErrors: [] },
+      }]);
+    }
     const table = url.pathname.split("/").pop();
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (table === "website_monthly_report_scheduler_state") {
@@ -58,10 +64,6 @@ test("persists one tenant-scoped report, retries a missing recipient, and sends 
     if (["website_pages", "website_forms", "website_form_submissions", "enquiries"].includes(String(table))) {
       assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
       return new Response(null, { status: 200, headers: { "content-range": "0-0/1" } });
-    }
-    if (table === "website_domains" || table === "website_blog_posts") {
-      assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
-      return Response.json([]);
     }
     if (table === "website_traffic_events") {
       assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");

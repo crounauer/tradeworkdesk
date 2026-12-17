@@ -3,7 +3,7 @@ import { supabaseAdmin as db } from "./supabase";
 import { databaseGuardedTask } from "./database-readiness";
 import { sendSimpleNotification } from "./email";
 import { createMonthlyReport, previousCalendarMonth, type MonthlyMetrics, type MonthlyReport } from "./website-monthly-report";
-import { crawlTechnicalWebsite } from "./website-technical-crawl";
+import { getWebsiteTechnicalCrawlForReport } from "./website-technical-crawl-worker";
 
 type Website = { id: string; tenant_id: string; site_name: string | null };
 type ReportRow = {
@@ -48,7 +48,7 @@ async function enqueueReports(start: string, end: string): Promise<void> {
 async function createReport(row: ReportRow, site: Website, now: Date): Promise<MonthlyReport> {
   const start = `${row.period_start}T00:00:00.000Z`;
   const end = `${row.period_end}T00:00:00.000Z`;
-  const [publishedPages, draftPages, forms, submissions, leads, newLeads, previous, domains, pages, posts] = await Promise.all([
+  const [publishedPages, draftPages, forms, submissions, leads, newLeads, previous] = await Promise.all([
     db.from("website_pages").select("id", { count: "exact", head: true }).eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("status", "published"),
     db.from("website_pages").select("id", { count: "exact", head: true }).eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("status", "draft"),
     db.from("website_forms").select("id", { count: "exact", head: true }).eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("is_active", true),
@@ -56,11 +56,8 @@ async function createReport(row: ReportRow, site: Website, now: Date): Promise<M
     db.from("enquiries").select("id", { count: "exact", head: true }).eq("tenant_id", row.tenant_id).in("source", ["website", "website_contact_form", "website_free_survey"]).gte("created_at", start).lt("created_at", end),
     db.from("enquiries").select("id", { count: "exact", head: true }).eq("tenant_id", row.tenant_id).in("source", ["website", "website_contact_form", "website_free_survey"]).eq("status", "new"),
     db.from("website_monthly_reports").select("report").eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("period_end", row.period_start).not("report", "is", null).maybeSingle(),
-    db.from("website_domains").select("domain, is_primary, is_platform_subdomain").eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("is_active", true),
-    db.from("website_pages").select("slug, page_type").eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("status", "published"),
-    db.from("website_blog_posts").select("slug").eq("website_id", row.website_id).eq("tenant_id", row.tenant_id).eq("status", "published"),
   ]);
-  for (const [name, result] of Object.entries({ publishedPages, draftPages, forms, submissions, leads, newLeads, previous, domains, pages, posts })) assertSuccess(result.error, `Load ${name}`);
+  for (const [name, result] of Object.entries({ publishedPages, draftPages, forms, submissions, leads, newLeads, previous })) assertSuccess(result.error, `Load ${name}`);
   for (const [name, result] of Object.entries({ publishedPages, draftPages, forms, submissions, leads, newLeads })) {
     if (result.count == null) throw new Error(`Load ${name}: count unavailable`);
   }
@@ -99,18 +96,7 @@ async function createReport(row: ReportRow, site: Website, now: Date): Promise<M
     publishedPages: publishedPages.count!, draftPages: draftPages.count!,
     activeForms: forms.count!, newLeads: newLeads.count!,
   };
-  const activeDomains = (domains.data || []) as Array<{ domain: string; is_primary: boolean; is_platform_subdomain: boolean | null }>;
-  const customDomains = activeDomains.filter((item) => !item.is_platform_subdomain);
-  const selectedDomain = (customDomains.find((item) => item.is_primary) || customDomains[0] || activeDomains.find((item) => item.is_primary) || activeDomains[0])?.domain;
-  const pagePaths = ((pages.data || []) as Array<{ slug: string; page_type: string }>).map((page) => page.page_type === "home" ? "/" : `/${String(page.slug || "").replace(/^\/+/, "")}`);
-  const postPaths = ((posts.data || []) as Array<{ slug: string }>).map((post) => `/blog/${String(post.slug || "").replace(/^\/+/, "")}`);
-  const technicalCrawl = selectedDomain
-    ? await crawlTechnicalWebsite({ domain: selectedDomain, knownPaths: [...pagePaths, ...postPaths], now })
-    : {
-        status: "unavailable" as const, crawledAt: now.toISOString(), startUrl: null,
-        pagesCrawled: 0, pagesDiscovered: 0, truncated: false, errors: 0, warnings: 0, notices: 0,
-        issues: [], crawlErrors: ["No active website domain is available."],
-      };
+  const technicalCrawl = await getWebsiteTechnicalCrawlForReport(row.website_id, row.tenant_id, now);
   return createMonthlyReport({
     siteName: site.site_name || "Your website", periodStart: row.period_start, periodEnd: row.period_end,
     generatedAt: now.toISOString(), metrics,

@@ -1748,6 +1748,82 @@ router.get(
   },
 );
 
+function technicalCrawlJobResponse(job: Record<string, unknown> | null, mode?: string) {
+  if (!job) return null;
+  return {
+    id: job.id,
+    status: job.status,
+    requested_at: job.requested_at,
+    started_at: job.started_at,
+    completed_at: job.completed_at,
+    next_allowed_at: job.next_allowed_at,
+    pages_crawled: job.pages_crawled,
+    pages_discovered: job.pages_discovered,
+    progress: job.progress,
+    result: job.result,
+    error: job.error,
+    ...(mode ? { mode } : {}),
+  };
+}
+
+router.get(
+  "/website/technical-crawl",
+  requireAuth,
+  requireTenant,
+  requireWebsiteBuilder(),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { data: website, error: websiteError } = await db.from("websites").select("id")
+      .eq("tenant_id", req.tenantId).maybeSingle();
+    if (websiteError) { res.status(500).json({ error: "Failed to load website" }); return; }
+    if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+    const { data, error } = await db.from("website_technical_crawl_jobs")
+      .select("id, status, requested_at, started_at, completed_at, next_allowed_at, pages_crawled, pages_discovered, progress, result, error")
+      .eq("website_id", website.id).eq("tenant_id", req.tenantId).maybeSingle();
+    if (error) {
+      console.error("[website-technical-crawl] Failed to load crawl job:", error);
+      res.status(500).json({ error: "Failed to load technical crawl status" });
+      return;
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.json({ job: technicalCrawlJobResponse(data) });
+  },
+);
+
+router.post(
+  "/website/technical-crawl",
+  requireAuth,
+  requireTenant,
+  requireWebsiteBuilder(),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const { data: website, error: websiteError } = await db.from("websites").select("id, status")
+      .eq("tenant_id", req.tenantId).maybeSingle();
+    if (websiteError) { res.status(500).json({ error: "Failed to load website" }); return; }
+    if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+    if (website.status !== "published") { res.status(409).json({ error: "Publish the website before requesting a technical crawl." }); return; }
+    const { data, error } = await db.rpc("request_website_technical_crawl", {
+      p_website_id: website.id,
+      p_tenant_id: req.tenantId,
+    });
+    if (error) {
+      console.error("[website-technical-crawl] Failed to request crawl:", error);
+      res.status(500).json({ error: "Failed to queue technical crawl" });
+      return;
+    }
+    const job = Array.isArray(data) ? data[0] : data;
+    if (!job) { res.status(500).json({ error: "Failed to queue technical crawl" }); return; }
+    const mode = String(job.mode || "");
+    if (mode === "rate_limited") {
+      res.set("Retry-After", String(Math.max(1, Math.ceil((new Date(job.next_allowed_at).getTime() - Date.now()) / 1000))));
+      res.status(429).json({
+        error: "A technical crawl was requested recently. Please wait 24 hours before trying again.",
+        job: technicalCrawlJobResponse(job, mode),
+      });
+      return;
+    }
+    res.status(mode === "queued" ? 202 : 200).json({ job: technicalCrawlJobResponse(job, mode) });
+  },
+);
+
 router.get(
   "/website/analytics",
   requireAuth,

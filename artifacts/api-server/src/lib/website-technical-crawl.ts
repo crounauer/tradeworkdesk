@@ -103,6 +103,7 @@ export async function crawlTechnicalWebsite(input: {
   knownPaths: string[];
   now?: Date;
   fetchPage?: PageRequest;
+  onProgress?: (pagesCrawled: number, pagesDiscovered: number) => Promise<void>;
 }): Promise<TechnicalCrawl> {
   const startedAt = Date.now();
   const fetched: CrawlPage[] = [];
@@ -230,6 +231,8 @@ export async function crawlTechnicalWebsite(input: {
       if (page.missingImageAlt) issues.push(metadataIssue(page, "image_missing_alt", "warning", "Images missing alt text", `${page.missingImageAlt} image element(s) have no alt text.`));
     } catch (error) {
       crawlErrors.push(`${urlText}: ${error instanceof Error ? error.message : "Page request failed"}`);
+    } finally {
+      if (input.onProgress) await input.onProgress(fetched.length, queued.size);
     }
   }
 

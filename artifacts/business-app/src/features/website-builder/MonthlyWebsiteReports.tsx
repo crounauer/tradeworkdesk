@@ -1,9 +1,26 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+
+export type TechnicalCrawl = {
+  status: "complete" | "partial" | "unavailable";
+  crawledAt: string;
+  startUrl: string | null;
+  pagesCrawled: number;
+  pagesDiscovered: number;
+  truncated: boolean;
+  errors: number;
+  warnings: number;
+  notices: number;
+  crawlErrors: string[];
+  issues: Array<{
+    code: string; severity: "error" | "warning" | "notice"; url: string;
+    title: string; detail: string; relatedUrl?: string;
+  }>;
+};
 
 export type Report = {
   siteName: string;
@@ -16,22 +33,7 @@ export type Report = {
   improvements: string[];
   recommendations: Array<{ priority: "high" | "medium" | "low"; title: string; why: string; action: string; metric: string; href: string }>;
   topPages: Array<{ path: string; views: number }>;
-  technicalCrawl?: {
-    status: "complete" | "partial" | "unavailable";
-    crawledAt: string;
-    startUrl: string | null;
-    pagesCrawled: number;
-    pagesDiscovered: number;
-    truncated: boolean;
-    errors: number;
-    warnings: number;
-    notices: number;
-    crawlErrors: string[];
-    issues: Array<{
-      code: string; severity: "error" | "warning" | "notice"; url: string;
-      title: string; detail: string; relatedUrl?: string;
-    }>;
-  };
+  technicalCrawl?: TechnicalCrawl;
   metrics: {
     pageViews: number; uniqueVisitors: number; sessions: number; bounceRate: number | null;
     submissions: number; leads: number; searchViews: number; publishedPages: number;
@@ -39,9 +41,55 @@ export type Report = {
   };
 };
 type ReportRow = { id: string; report: Report; email_sent_at: string | null; email_failed: boolean };
+type CrawlJob = {
+  id: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  mode?: "queued" | "in_progress" | "cached" | "rate_limited";
+  requested_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  next_allowed_at: string;
+  pages_crawled: number;
+  pages_discovered: number;
+  progress: number;
+  result: TechnicalCrawl | null;
+  error: string | null;
+};
 
 function monthLabel(date: string): string {
   return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function TechnicalCrawlDetails({ crawl, title = "Technical website crawl" }: { crawl: TechnicalCrawl; title?: string }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-sm">{title}</h3>
+        <Badge variant="outline">{crawl.status}</Badge>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+        {[
+          ["Pages crawled", crawl.pagesCrawled], ["Pages found", crawl.pagesDiscovered],
+          ["Errors", crawl.errors], ["Warnings", crawl.warnings], ["Notices", crawl.notices],
+        ].map(([label, value]) => <div key={label} className="rounded border p-2"><p className="text-muted-foreground">{label}</p><strong>{value}</strong></div>)}
+      </div>
+      {crawl.truncated && <p className="text-xs text-amber-700">The crawl reached its safety limit, so some discovered URLs were not checked.</p>}
+      {crawl.crawlErrors.length > 0 && <div className="text-xs text-muted-foreground space-y-1">{crawl.crawlErrors.map((error) => <p key={error}>Crawl note: {error}</p>)}</div>}
+      {crawl.issues.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{crawl.status === "unavailable" ? "The technical crawl could not run. Review the crawl note above." : "No technical issues were found in the crawled pages."}</p>
+      ) : (
+        <div className="space-y-2">
+          {crawl.issues.map((issue, index) => (
+            <details key={`${issue.code}-${issue.url}-${index}`} className="rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer"><strong>{issue.title}</strong> <span className="text-muted-foreground">— {issue.severity} · {issue.url}</span></summary>
+              <p className="mt-2 text-muted-foreground">{issue.detail}</p>
+            </details>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">Crawled {new Date(crawl.crawledAt).toLocaleString("en-GB")}. This bounded, robots-aware check is not a replacement for Search Console or an external crawl.</p>
+    </div>
+  );
 }
 
 export async function createReportPdf(report: Report) {
@@ -101,6 +149,8 @@ export async function createReportPdf(report: Report) {
 export default function MonthlyWebsiteReports() {
   const [selectedId, setSelectedId] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [crawlMessage, setCrawlMessage] = useState("");
+  const queryClient = useQueryClient();
   const { data: reports, isLoading, error } = useQuery<ReportRow[]>({
     queryKey: ["/api/website/monthly-reports"],
     queryFn: async () => {
@@ -112,11 +162,64 @@ export default function MonthlyWebsiteReports() {
   const selected = reports?.find((row) => row.id === selectedId) || reports?.[0];
   const report = selected?.report;
   const m = report?.metrics;
+  const crawlQuery = useQuery<{ job: CrawlJob | null }>({
+    queryKey: ["/api/website/technical-crawl"],
+    queryFn: async () => {
+      const response = await fetch("/api/website/technical-crawl");
+      if (!response.ok) throw new Error("Could not load technical crawl status.");
+      return response.json();
+    },
+    refetchInterval: (query) => {
+      const job = (query.state.data as { job: CrawlJob | null } | undefined)?.job;
+      return job && (job.status === "queued" || job.status === "running") ? 2000 : false;
+    },
+  });
+  const crawlMutation = useMutation<{ job: CrawlJob }, Error>({
+    mutationFn: async () => {
+      const response = await fetch("/api/website/technical-crawl", { method: "POST" });
+      const body = await response.json() as { error?: string; job?: CrawlJob };
+      if (!response.ok) throw new Error(body.error || "Could not start technical crawl.");
+      return { job: body.job! };
+    },
+    onSuccess: ({ job }) => {
+      setCrawlMessage(job.mode === "cached" ? "Showing the crawl completed within the last 24 hours." : job.mode === "in_progress" ? "A crawl is already in progress." : "Technical crawl queued.");
+      queryClient.setQueryData(["/api/website/technical-crawl"], { job });
+    },
+  });
+  const crawlJob = crawlQuery.data?.job || crawlMutation.data?.job;
+  const crawlActive = crawlJob?.status === "queued" || crawlJob?.status === "running";
 
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">Monthly website reports</CardTitle></CardHeader>
       <CardContent className="space-y-4">
+        <div className="rounded-lg border p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-sm">Technical website crawl</h3>
+              <p className="text-xs text-muted-foreground">Runs in the background, limited to one crawl per 24 hours. Recent results are reused.</p>
+            </div>
+            <Button
+              variant="outline"
+              disabled={crawlActive || crawlMutation.isPending}
+              onClick={() => { setCrawlMessage(""); crawlMutation.mutate(); }}
+            >
+              {crawlMutation.isPending ? "Requesting..." : crawlActive ? "Crawl in progress" : "Run technical crawl"}
+            </Button>
+          </div>
+          {crawlQuery.error && <p role="alert" className="text-sm text-destructive">{crawlQuery.error.message}</p>}
+          {crawlMutation.error && <p role="alert" className="text-sm text-destructive">{crawlMutation.error.message}</p>}
+          {crawlMessage && <p className="text-sm text-muted-foreground">{crawlMessage}</p>}
+          {crawlJob && (crawlJob.status === "queued" || crawlJob.status === "running") && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm"><span>{crawlJob.status === "queued" ? "Queued" : "Crawling website"}</span><span>{crawlJob.progress}%</span></div>
+              <div className="h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${crawlJob.progress}%` }} /></div>
+              <p className="text-xs text-muted-foreground">{crawlJob.pages_crawled} of {crawlJob.pages_discovered || "?"} pages checked. This page updates automatically.</p>
+            </div>
+          )}
+          {crawlJob?.status === "failed" && <p className="text-sm text-destructive">Latest crawl failed: {crawlJob.error || "Unknown error"}</p>}
+          {crawlJob?.result && <TechnicalCrawlDetails crawl={crawlJob.result} title="Latest manual crawl" />}
+        </div>
         {isLoading && <p className="text-sm text-muted-foreground">Loading reports...</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
         {!error && reports?.length === 0 && <p className="text-sm text-muted-foreground">Your first report is generated after the first calendar month in which your website is published. Reports cover the previous month (UTC).</p>}
@@ -173,42 +276,7 @@ export default function MonthlyWebsiteReports() {
               ))}
             </div>
             {report.topPages.length > 0 && <div><h3 className="font-semibold text-sm mb-2">Most viewed pages</h3><ul className="space-y-1 text-sm">{report.topPages.map((page) => <li key={page.path}>{page.path} - {page.views} views</li>)}</ul></div>}
-            {report.technicalCrawl && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-sm">Technical website crawl</h3>
-                  <Badge variant="outline">{report.technicalCrawl.status}</Badge>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
-                  {[
-                    ["Pages crawled", report.technicalCrawl.pagesCrawled],
-                    ["Pages found", report.technicalCrawl.pagesDiscovered],
-                    ["Errors", report.technicalCrawl.errors],
-                    ["Warnings", report.technicalCrawl.warnings],
-                    ["Notices", report.technicalCrawl.notices],
-                  ].map(([label, value]) => <div key={label} className="rounded border p-2"><p className="text-muted-foreground">{label}</p><strong>{value}</strong></div>)}
-                </div>
-                {report.technicalCrawl.truncated && <p className="text-xs text-amber-700">The crawl reached its safety limit, so some discovered URLs were not checked.</p>}
-                {report.technicalCrawl.crawlErrors.length > 0 && (
-                  <div className="text-xs text-muted-foreground space-y-1">
-                    {report.technicalCrawl.crawlErrors.map((error) => <p key={error}>Crawl note: {error}</p>)}
-                  </div>
-                )}
-                {report.technicalCrawl.issues.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{report.technicalCrawl.status === "unavailable" ? "The technical crawl could not run. Review the crawl note above." : "No technical issues were found in the crawled pages."}</p>
-                ) : (
-                  <div className="space-y-2">
-                    {report.technicalCrawl.issues.map((issue, index) => (
-                      <details key={`${issue.code}-${issue.url}-${index}`} className="rounded-lg border p-3 text-sm">
-                        <summary className="cursor-pointer"><strong>{issue.title}</strong> <span className="text-muted-foreground">— {issue.severity} · {issue.url}</span></summary>
-                        <p className="mt-2 text-muted-foreground">{issue.detail}</p>
-                      </details>
-                    ))}
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">Crawled {new Date(report.technicalCrawl.crawledAt).toLocaleString("en-GB")}. This bounded, robots-aware check is not a replacement for Search Console or an external crawl.</p>
-              </div>
-            )}
+            {report.technicalCrawl && !crawlJob?.result && <TechnicalCrawlDetails crawl={report.technicalCrawl} />}
             <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). Traffic depends on recorded analytics.</p>
           </>
         )}

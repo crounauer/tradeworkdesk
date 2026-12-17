@@ -43,3 +43,49 @@ test("monthly report API scopes website and report queries to the authenticated 
   reportFailure = true;
   assert.equal((await fetch(url)).status, 500);
 });
+
+test("technical crawl endpoint returns cached jobs and exposes the 24-hour limit", async (t) => {
+  const tenantId = "22222222-2222-4222-8222-222222222222";
+  let mode = "queued";
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.equal(url.hostname, "monthly-reports-route-test.invalid");
+    if (url.pathname.endsWith("/websites")) {
+      assert.equal(url.searchParams.get("tenant_id"), `eq.${tenantId}`);
+      return Response.json([{ id: "site-2", status: "published" }]);
+    }
+    assert.ok(url.pathname.endsWith("/rpc/request_website_technical_crawl"));
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.p_tenant_id, tenantId);
+    return Response.json([{
+      id: "crawl-1", status: mode === "rate_limited" ? "failed" : "succeeded", mode,
+      requested_at: "2026-12-17T00:00:00Z", started_at: "2026-12-17T00:00:01Z",
+      completed_at: "2026-12-17T00:01:00Z", next_allowed_at: "2026-12-18T00:00:00Z",
+      pages_crawled: 3, pages_discovered: 3, progress: 100, result: null, error: "crawl failed",
+    }]);
+  });
+  const route = router.stack.filter((layer) => layer.route?.path === "/website/technical-crawl")[1]?.route;
+  assert.ok(route);
+  const app = express();
+  app.use((req, _res, next) => { Object.assign(req, { tenantId }); next(); });
+  app.post("/website/technical-crawl", route.stack[3].handle);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/website/technical-crawl`;
+
+  mode = "cached";
+  const cached = await fetch(url, { method: "POST" });
+  assert.equal(cached.status, 200);
+  assert.equal((await cached.json() as { job: { mode: string } }).job.mode, "cached");
+
+  mode = "rate_limited";
+  const limited = await fetch(url, { method: "POST" });
+  assert.equal(limited.status, 429);
+  assert.ok(limited.headers.get("retry-after"));
+  assert.match(String((await limited.json() as { error: string }).error), /24 hours/i);
+});
