@@ -248,7 +248,7 @@ export default function QuickRecord() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in max-w-2xl mx-auto">
+    <div className="space-y-6 animate-in fade-in">
       <div className="text-center">
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
           <Zap className="w-4 h-4" />

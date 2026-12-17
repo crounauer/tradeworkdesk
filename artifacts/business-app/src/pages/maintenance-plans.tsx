@@ -218,7 +218,7 @@ export default function MaintenancePlans() {
   const pendingReminderCount = reminders.filter((r) => r.status === "pending").length;
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-6 space-y-6">
       <div className="flex items-center gap-2">
         <ShieldCheck className="w-5 h-5 text-emerald-600" />
         <h1 className="text-2xl font-bold">Maintenance Plans</h1>

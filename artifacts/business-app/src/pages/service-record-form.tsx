@@ -787,7 +787,7 @@ function ServiceRecordFormContent({ oil }: { oil: boolean }) {
   if (oil && appliancesError) return <div role="alert" className="p-8">Unable to load appliances. Please return to the job and try again.</div>;
   if (invalidOilAppliance) return <div role="alert" className="p-8">This appliance is not an oil appliance at this property. <Link href={`/jobs/${jobId}`} className="text-primary">Back to Job</Link></div>;
   if (needsOilSelection || needsOilAppliance) return (
-    <div className="max-w-4xl mx-auto space-y-4 p-6">
+    <div className="space-y-4 p-6">
       <Link href={`/jobs/${jobId}`} className="text-primary">Back to Job</Link>
       <h1 className="text-2xl font-bold">Oil Service Record</h1>
       {needsOilSelection ? (
@@ -812,7 +812,7 @@ function ServiceRecordFormContent({ oil }: { oil: boolean }) {
   const fuelLabel = isGas ? (fuelType === "lpg" ? "LPG" : "Gas") : "Oil";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20 animate-in fade-in">
+    <div className="space-y-6 pb-20 animate-in fade-in">
       <p role={draft.status === "error" ? "alert" : "status"} className="text-sm text-muted-foreground">
         {!draft.enabled
           ? "Draft saving is unavailable until your account and record are loaded. Keep this page open."

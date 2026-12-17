@@ -216,7 +216,7 @@ function NewInvoiceRedirect({ type, prefillJobId }: { type: string; prefillJobId
   }
 
   return (
-    <div className="max-w-md mx-auto p-6 space-y-6">
+    <div className="p-6 space-y-6">
       <div className="flex items-center gap-2">
         <button onClick={() => navigate("/invoices")} className="text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-5 h-5" />
@@ -733,7 +733,7 @@ function InvoiceDetailContent({ invoice, currency, navigate, toast, settings }: 
     : "—";
 
   return (
-    <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-3">
@@ -1633,7 +1633,7 @@ function InvoiceEmailLogSection({ invoiceId, refreshKey }: { invoiceId: string; 
   if (loading || logs.length === 0) return null;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 pb-4">
+    <div className="px-4 sm:px-6 pb-4">
       <Card className="p-4 sm:p-6 border border-border/50 shadow-sm">
         <button className="w-full flex items-center justify-between" onClick={() => setExpanded(!expanded)}>
           <h3 className="font-bold text-base flex items-center gap-2 text-blue-600">

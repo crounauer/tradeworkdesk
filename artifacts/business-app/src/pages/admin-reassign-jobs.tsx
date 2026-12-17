@@ -128,7 +128,7 @@ export default function AdminReassignJobs() {
   ];
 
   return (
-    <div className="space-y-6 max-w-3xl animate-in fade-in">
+    <div className="space-y-6 animate-in fade-in">
       <div>
         <h1 className="text-2xl font-display font-bold text-foreground">Reassign Jobs</h1>
         <p className="text-muted-foreground mt-1">

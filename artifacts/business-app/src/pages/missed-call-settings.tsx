@@ -105,7 +105,7 @@ export default function MissedCallSettings() {
   const suppressedCount = logs.filter((l) => l.suppressed).length;
 
   return (
-    <div className="p-6 space-y-6 max-w-2xl">
+    <div className="p-6 space-y-6">
       <div className="flex items-center gap-2">
         <Phone className="w-5 h-5 text-purple-600" />
         <h1 className="text-2xl font-bold">Missed Call Text-Back</h1>

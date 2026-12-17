@@ -141,7 +141,7 @@ export default function CommissioningRecordForm() {
   if (isLoadingExisting) return <div className="p-8">Loading form...</div>;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20 animate-in fade-in">
+    <div className="space-y-6 pb-20 animate-in fade-in">
       <Link href={`/jobs/${jobId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors">
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Job
       </Link>
@@ -255,7 +255,7 @@ export default function CommissioningRecordForm() {
         </Card>
 
         <div className="sticky bottom-0 z-10 bg-background/80 backdrop-blur-sm border-t py-4 -mx-4 px-4">
-          <div className="max-w-4xl mx-auto flex justify-between gap-3">
+          <div className="flex justify-between gap-3">
             <div>
               {existingRecord && isAdmin && !showDeleteConfirm && (
                 <Button variant="ghost" type="button" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => setShowDeleteConfirm(true)}>

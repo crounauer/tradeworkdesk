@@ -183,7 +183,7 @@ export default function WebsiteSetup() {
 
   if (!hasFeature("website_builder")) {
     return (
-      <div className="p-6 max-w-2xl mx-auto">
+      <div className="p-6">
         <UpgradePrompt
           feature="website_builder"
           title="Website Builder"
@@ -197,7 +197,7 @@ export default function WebsiteSetup() {
     const busy = buildMutation.isPending;
 
     return (
-      <div className="p-6 max-w-xl mx-auto">
+      <div className="p-6">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Globe className="w-8 h-8 text-primary" />

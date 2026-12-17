@@ -62,7 +62,7 @@ export default function JobFiles() {
   if (isLoading) return <div className="p-8">Loading files...</div>;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20 animate-in fade-in">
+    <div className="space-y-6 pb-20 animate-in fade-in">
       <Link href={`/jobs/${jobId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors">
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Job
       </Link>

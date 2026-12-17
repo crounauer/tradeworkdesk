@@ -814,7 +814,7 @@ export default function DhwCylinderCommissioningForm() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-24 space-y-4">
+    <div className="px-3 sm:px-4 pb-24 space-y-4">
       <Link href={`/jobs/${jobId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-primary mt-2">
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Job
       </Link>
@@ -1092,7 +1092,7 @@ export default function DhwCylinderCommissioningForm() {
         </div>
 
         <div className="sticky bottom-0 z-10 bg-background/95 backdrop-blur border-t -mx-3 sm:-mx-4 px-3 sm:px-4 py-3">
-          <div className="max-w-5xl mx-auto flex flex-wrap gap-2 justify-between">
+          <div className="flex flex-wrap gap-2 justify-between">
             <Link href={`/jobs/${jobId}`}>
               <Button type="button" variant="outline">Back to Job</Button>
             </Link>

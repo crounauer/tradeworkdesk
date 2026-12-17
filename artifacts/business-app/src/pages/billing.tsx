@@ -393,7 +393,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-display font-bold">{view === "addons" ? "Add Ons" : "Billing &amp; Subscription"}</h1>
         <p className="text-muted-foreground">{view === "addons" ? "Manage add-on packages and usage credits" : "Manage your subscription and payment details"}</p>

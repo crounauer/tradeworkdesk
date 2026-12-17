@@ -438,7 +438,7 @@ export default function WebsiteBlogEditor() {
   const imagePlaceholderCount = countImagePlaceholders(bodyText);
 
   return (
-    <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5">
+    <div className="p-4 sm:p-6 space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">

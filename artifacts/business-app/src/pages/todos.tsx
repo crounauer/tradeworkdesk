@@ -97,7 +97,7 @@ export default function TodosPage() {
   const completed = todos.filter(t => t.completed);
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+    <div className="px-4 py-6 space-y-6">
       <div className="flex items-center gap-3">
         <ClipboardList className="w-6 h-6 text-primary" />
         <h1 className="text-2xl font-bold">My To-Do List</h1>

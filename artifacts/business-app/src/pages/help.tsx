@@ -638,7 +638,7 @@ export default function HelpPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-3xl">
+    <div className="space-y-6 animate-in fade-in duration-500">
       <div>
         <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
           <HelpCircle className="w-7 h-7 text-primary" />

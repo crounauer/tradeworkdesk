@@ -239,7 +239,7 @@ export default function GettingStartedPage() {
 
   if (isTechnician) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-500 max-w-5xl">
+      <div className="space-y-6 animate-in fade-in duration-500">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
@@ -323,7 +323,7 @@ export default function GettingStartedPage() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-5xl">
+    <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">

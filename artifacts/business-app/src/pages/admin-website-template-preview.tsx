@@ -191,7 +191,7 @@ export default function AdminWebsiteTemplatePreviewPage() {
         </Button>
       </div>
 
-      <div className="mx-auto max-w-7xl space-y-6 p-6">
+      <div className="space-y-6 p-6">
         {data?.validation_report?.warnings?.length ? (
           <Alert>
             <AlertCircle className="h-4 w-4" />
