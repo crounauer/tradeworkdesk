@@ -1,13 +1,10 @@
 #!/usr/bin/env node
 /**
- * Build-time prerender for the "find a tradesperson" location pages.
+ * Build-time prerender for public marketing pages and location pages.
  *
- * Runs AFTER `vite build`. For every country hub (/find/:country) and town
- * (/find/:country/:town) it writes a static index.html into dist/public that
- * contains full SEO <head> tags, JSON-LD and real, crawlable body content, then
- * boots the normal SPA which hydrates and takes over. Static files are served
- * by Vercel in preference to the SPA rewrite, so crawlers get HTML without
- * needing to execute JavaScript.
+ * Runs AFTER `vite build`. It writes a route-specific static index.html into
+ * dist/public containing SEO <head> tags and crawlable heading content, then
+ * boots the normal SPA and replaces the static shell on the client.
  *
  * Content and schema here are kept in sync with src/pages/marketing/location.tsx.
  */
@@ -72,6 +69,51 @@ function nearby(loc, count = 12) {
 
 function featured(countrySlug) {
   return (FEATURED_SLUGS[countrySlug] ?? []).map((s) => byKey.get(`${countrySlug}/${s}`)).filter(Boolean);
+}
+
+function readStringBlocks(sourcePath, pattern) {
+  const source = readFileSync(resolve(ROOT, sourcePath), "utf8");
+  return [...source.matchAll(pattern)].map((match) => match.slice(1));
+}
+
+const CORE_PAGES = [
+  ["/", "Run your trade business without the paperwork", "TradeWorkDesk — Job Management Software for Gas, Oil, Heat Pump Engineers & Plumbers", "The all-in-one platform for heating and plumbing businesses. Manage jobs, customers, digital forms, and compliance from one place."],
+  ["/features", "Tools for heating engineers and plumbers, in one platform", "Features — Heating and Plumbing Business Tools", "Explore TradeWorkDesk's job management, digital forms, customer records, reports and team tools for heating engineers and plumbers."],
+  ["/pricing", "One product. Simple pricing.", "Pricing — Website and job management together", "Job management and a trade website together in one monthly subscription, including two users."],
+  ["/about", "Built by tradespeople, for tradespeople", "About TradeWorkDesk — Built for Gas, Oil, Heat Pump & Plumbing Trades", "TradeWorkDesk was created by a working plumber who could not find job management software built for the trade."],
+  ["/contact", "Get in touch", "Contact Us — Get in Touch", "Contact the TradeWorkDesk team for support, sales questions, or partnership enquiries."],
+  ["/industries", "Software for every heating & plumbing trade", "Industries We Serve — Gas, Oil, Heat Pump & Plumbing Software", "Explore trade-specific job management software for gas, oil, heat pump and plumbing businesses."],
+  ["/alternatives", "Why heating & plumbing engineers choose TradeWorkDesk", "TradeWorkDesk vs Generic Field Service Software — Why Purpose-Built Wins", "See why heating and plumbing engineers choose purpose-built job management software."],
+  ["/find", "Find a Heating & Plumbing Engineer", "Find a Local Heating & Plumbing Engineer", "Search our directory of verified heating engineers, boiler service specialists, gas engineers, and plumbers."],
+  ["/blog", "Blog", "Blog — Guides & Resources for Heating Engineers", "Practical guides, compliance tips, and business advice for gas, oil, and heat pump engineers."],
+  ["/privacy-policy", "Privacy Policy", "Privacy Policy", "Read the TradeWorkDesk privacy policy and learn how we handle your data."],
+  ["/terms-of-service", "Terms of Service", "Terms of Service", "Read the terms that apply to using TradeWorkDesk."],
+];
+
+const TOOL_PAGES = [
+  ["/tools", "Engineering Tools", "Free Engineering Calculators for Heating Engineers", "Free UK heating engineering calculators and checklists for gas, oil and heat pump engineers."],
+  ["/tools/hot-water-cost", "Hot Water Heating Cost", "Hot Water Heating Cost Calculator", "Compare the cost of heating a hot water cylinder using oil, gas or electricity."],
+  ["/tools/radiator-sizing", "Radiator Sizing Calculator", "Radiator Sizing Calculator", "Calculate room heat loss and corrected radiator output at any system flow temperature."],
+  ["/tools/oil-tank-location", "Oil Tank Location Helper", "Oil Tank Location Helper", "Check oil tank siting distances, bund requirements and secondary containment volumes."],
+  ["/tools/ventilation-calculator", "Ventilation Air Calculator", "Ventilation Air Calculator", "Calculate combustion air openings for oil-fired appliances."],
+  ["/tools/gas-flue-siting", "Gas Flue Siting Checklist", "Gas Flue Siting Checklist", "Check gas flue terminal clearances against current requirements."],
+  ["/tools/flue-siting", "Flue Siting Checklist", "Oil Flue Siting Checklist", "Check oil flue terminal clearances from windows, doors, boundaries and other obstacles."],
+  ["/tools/condensate-pipe", "Condensate Pipe Sizing", "Condensate Pipe Sizing Calculator", "Size condensate pipework and check routing, falls, trap depth and freeze protection."],
+  ["/tools/expansion-vessel", "Expansion Vessel Calculator", "Expansion Vessel Calculator", "Calculate the minimum expansion vessel size for a sealed heating system."],
+  ["/tools/pump-head", "Pump Head & Pipe Sizing", "Pump Head & Pipe Sizing Calculator", "Size pipework, check velocities and calculate total pump head."],
+];
+
+function tradePages() {
+  return readStringBlocks(
+    "src/pages/marketing/trade-landing.tsx",
+    /slug:\s*"([^"]+)"\s*,\s*h1:\s*"([^"]+)"\s*,\s*title:\s*"([^"]+)"\s*,\s*description:\s*"([^"]+)"/g,
+  ).map(([slug, h1, title, description]) => [`/${slug}`, h1, title, description]);
+}
+
+function blogPages() {
+  const source = readFileSync(resolve(ROOT, "src", "data", "blog-posts.ts"), "utf8");
+  return [...source.matchAll(/slug:\s*"([^"]+)"\s*,\s*title:\s*"([^"]+)"\s*,\s*description:\s*"([^"]+)"/g)]
+    .map(([, slug, title, description]) => [`/blog/${slug}`, title, title, description]);
 }
 
 function introVariant(loc, countryLabel, nearest) {
@@ -228,6 +270,15 @@ function hubSchema(countrySlug) {
   ];
 }
 
+function simpleBody(page) {
+  const [, h1, , description] = page;
+  return `
+<main>
+  <h1 class="font-display text-4xl font-bold text-slate-900">${esc(h1)}</h1>
+  <p class="mt-4 text-lg text-slate-600">${esc(description)}</p>
+</main>`;
+}
+
 function main() {
   const indexPath = resolve(DIST, "index.html");
   let template = readFileSync(indexPath, "utf8");
@@ -248,7 +299,30 @@ function main() {
     writeFileSync(resolve(outDir, "index.html"), html);
   }
 
+  const prerenderPages = [...CORE_PAGES, ...TOOL_PAGES, ...tradePages(), ...blogPages()];
+  const tradePageCount = prerenderPages.filter(([path]) =>
+    path !== "/" &&
+    !CORE_PAGES.some(([corePath]) => corePath === path) &&
+    !TOOL_PAGES.some(([toolPath]) => toolPath === path) &&
+    !path.startsWith("/blog/")
+  ).length;
+  if (tradePageCount !== 13) {
+    throw new Error(`Expected 13 trade landing pages, found ${tradePageCount}`);
+  }
+
   let count = 0;
+  for (const page of prerenderPages) {
+    const [path, , title, description] = page;
+    render(path, head({
+      title,
+      description,
+      canonical: `${SITE_URL}${path === "/" ? "" : path}`,
+      schema: [],
+      noindex: false,
+    }), simpleBody(page));
+    count++;
+  }
+
   for (const cs of COUNTRY_SLUGS) {
     const label = COUNTRY_LABELS[cs];
     const total = (byCountry.get(cs) ?? []).length;
@@ -274,7 +348,7 @@ function main() {
   }
 
   const indexable = locations.filter((l) => l.indexable).length;
-  console.log(`Prerendered ${count} location pages into ${DIST} (${indexable} towns indexable, ${locations.length - indexable} noindex)`);
+  console.log(`Prerendered ${count} marketing and location pages into ${DIST} (${indexable} towns indexable, ${locations.length - indexable} noindex)`);
 }
 
 main();
