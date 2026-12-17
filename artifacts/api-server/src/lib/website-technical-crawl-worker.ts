@@ -22,13 +22,13 @@ function assertSuccess(error: { message: string } | null, operation: string): vo
   if (error) throw new Error(`${operation}: ${error.message}`);
 }
 
-async function loadCrawlTargets(job: CrawlJob): Promise<{ domain: string; paths: string[] }> {
+async function loadCrawlTargets(job: CrawlJob): Promise<{ domain: string; paths: string[]; adminRoutes: Record<string, string> }> {
   const [domains, pages, posts] = await Promise.all([
     db.from("website_domains").select("domain, is_primary, is_platform_subdomain")
       .eq("website_id", job.website_id).eq("tenant_id", job.tenant_id).eq("is_active", true),
-    db.from("website_pages").select("slug, page_type")
+    db.from("website_pages").select("id, slug, page_type")
       .eq("website_id", job.website_id).eq("tenant_id", job.tenant_id).eq("status", "published"),
-    db.from("website_blog_posts").select("slug")
+    db.from("website_blog_posts").select("id, slug")
       .eq("website_id", job.website_id).eq("tenant_id", job.tenant_id).eq("status", "published"),
   ]);
   for (const [name, result] of Object.entries({ domains, pages, posts })) assertSuccess(result.error, `Load crawl ${name}`);
@@ -36,11 +36,13 @@ async function loadCrawlTargets(job: CrawlJob): Promise<{ domain: string; paths:
   const customDomains = activeDomains.filter((item) => !item.is_platform_subdomain);
   const domain = (customDomains.find((item) => item.is_primary) || customDomains[0] || activeDomains.find((item) => item.is_primary) || activeDomains[0])?.domain;
   if (!domain) throw new Error("No active website domain is available");
-  const pagePaths = ((pages.data || []) as Array<{ slug: string; page_type: string }>)
-    .map((page) => page.page_type === "home" ? "/" : `/${String(page.slug || "").replace(/^\/+/, "")}`);
-  const postPaths = ((posts.data || []) as Array<{ slug: string }>)
-    .map((post) => `/blog/${String(post.slug || "").replace(/^\/+/, "")}`);
-  return { domain, paths: [...new Set(["/", ...pagePaths, ...postPaths])] };
+  const pagesWithPaths = ((pages.data || []) as Array<{ id: string; slug: string; page_type: string }>)
+    .map((page) => ({ path: page.page_type === "home" ? "/" : `/${String(page.slug || "").replace(/^\/+/, "")}`, fixHref: `/website/pages/${page.id}` }));
+  const postsWithPaths = ((posts.data || []) as Array<{ id: string; slug: string }>)
+    .map((post) => ({ path: `/blog/${String(post.slug || "").replace(/^\/+/, "")}`, fixHref: `/website/blog/${post.id}` }));
+  const pageRecords = [...pagesWithPaths, ...postsWithPaths];
+  const adminRoutes = Object.fromEntries(pageRecords.map(({ path, fixHref }) => [new URL(path, `https://${domain}`).href, fixHref]));
+  return { domain, paths: [...new Set(["/", ...pageRecords.map((page) => page.path)])], adminRoutes };
 }
 
 async function completeJob(job: CrawlJob, result: TechnicalCrawl): Promise<void> {
@@ -61,6 +63,7 @@ async function processClaimedJob(job: CrawlJob): Promise<void> {
     const result = await crawlTechnicalWebsite({
       domain: target.domain,
       knownPaths: target.paths,
+      adminRoutes: target.adminRoutes,
       onProgress: async (pagesCrawled, pagesDiscovered) => {
         const progress = pagesDiscovered > 0 ? Math.min(99, Math.round(pagesCrawled / pagesDiscovered * 100)) : 0;
         if (progress === lastProgress && pagesCrawled === job.pages_crawled) return;

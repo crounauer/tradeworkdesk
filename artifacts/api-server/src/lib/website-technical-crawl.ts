@@ -33,6 +33,7 @@ export type TechnicalCrawlIssue = {
   title: string;
   detail: string;
   relatedUrl?: string;
+  fixHref?: string;
 };
 
 export type TechnicalCrawl = {
@@ -104,6 +105,7 @@ export async function crawlTechnicalWebsite(input: {
   now?: Date;
   fetchPage?: PageRequest;
   onProgress?: (pagesCrawled: number, pagesDiscovered: number) => Promise<void>;
+  adminRoutes?: Record<string, string>;
 }): Promise<TechnicalCrawl> {
   const startedAt = Date.now();
   const fetched: CrawlPage[] = [];
@@ -127,6 +129,10 @@ export async function crawlTechnicalWebsite(input: {
   const queued = new Set(queue);
   const visited = new Set<string>();
   const inLinks = new Map<string, Set<string>>();
+  const adminRouteFor = (url: string): string | undefined => {
+    const routes = input.adminRoutes || {};
+    return routes[url] || routes[normalizeUrl(new URL(url, start!))];
+  };
   let robots: ReturnType<typeof robotsParser>;
   try {
     robots = await robotsState(start, fetchPage);
@@ -155,7 +161,10 @@ export async function crawlTechnicalWebsite(input: {
       if (response.status >= 300 && response.status < 400) {
         const target = response.location ? normalizeUrl(publicWebsiteUrl(new URL(response.location, url).href)) : undefined;
         fetched.push({ url: urlText, status: response.status, redirectTarget: target, title: null, metaDescription: null, h1Count: 0, canonical: null, noindex: false, missingImageAlt: 0, missingOpenGraph: [], internalLinks: [] });
-        issues.push(metadataIssue(fetched[fetched.length - 1], "redirect", "notice", "Redirect", `Returned HTTP ${response.status}${target ? ` to ${target}` : "."}`));
+        issues.push({
+          ...metadataIssue(fetched[fetched.length - 1], "redirect", "notice", "Redirect", `Returned HTTP ${response.status}${target ? ` to ${target}` : "."}`),
+          ...(adminRouteFor(urlText) ? { fixHref: adminRouteFor(urlText) } : {}),
+        });
         if (target && sameSite(start, new URL(target)) && !queued.has(target)) {
           queue.push(target);
           queued.add(target);
@@ -171,6 +180,7 @@ export async function crawlTechnicalWebsite(input: {
           title: response.status >= 400 ? `HTTP ${response.status}` : "Non-HTML response",
           detail: `${response.status ? `Returned HTTP ${response.status}.` : "No HTTP status was returned."}${source ? ` Linked from ${source}.` : ""}`,
           ...(source ? { relatedUrl: source } : {}),
+          ...(source && adminRouteFor(source) ? { fixHref: adminRouteFor(source) } : {}),
         });
         continue;
       }
@@ -218,17 +228,26 @@ export async function crawlTechnicalWebsite(input: {
       };
       fetched.push(page);
 
-      if (!page.title) issues.push(metadataIssue(page, "missing_title", "error", "Missing page title", "The page has no non-empty <title> tag."));
-      else if (page.title.length > 60) issues.push(metadataIssue(page, "long_title", "warning", "Page title is too long", `${page.title.length} characters; aim for 60 or fewer.`));
-      if (!page.metaDescription) issues.push(metadataIssue(page, "missing_meta_description", "warning", "Missing meta description", "Add a concise page description."));
-      else if (page.metaDescription.length < 120) issues.push(metadataIssue(page, "short_meta_description", "notice", "Meta description is short", `${page.metaDescription.length} characters; aim for 120-160 where appropriate.`));
-      if (page.h1Count === 0) issues.push(metadataIssue(page, "missing_h1", "error", "Missing H1", "The page has no H1 heading."));
-      else if (page.h1Count > 1) issues.push(metadataIssue(page, "multiple_h1", "notice", "Multiple H1 headings", `The page has ${page.h1Count} H1 headings.`));
-      if (missingOpenGraph.length) issues.push(metadataIssue(page, "missing_open_graph", "notice", "Incomplete Open Graph metadata", `Missing ${missingOpenGraph.join(", ")}.`));
-      if (!page.canonical) issues.push(metadataIssue(page, "missing_canonical", "warning", "Missing canonical URL", "The page has no canonical link."));
-      else if (page.canonical !== page.url) issues.push(metadataIssue(page, "canonical_mismatch", "warning", "Canonical URL differs from page URL", `Canonical points to ${page.canonical}.`));
-      if (page.noindex) issues.push(metadataIssue(page, "noindex", "notice", "Page is noindex", "The robots meta tag contains noindex."));
-      if (page.missingImageAlt) issues.push(metadataIssue(page, "image_missing_alt", "warning", "Images missing alt text", `${page.missingImageAlt} image element(s) have no alt text.`));
+      const addPageIssue = (
+        code: TechnicalIssueCode,
+        severity: TechnicalCrawlIssue["severity"],
+        title: string,
+        detail: string,
+      ) => issues.push({
+        ...metadataIssue(page, code, severity, title, detail),
+        ...(adminRouteFor(page.url) ? { fixHref: adminRouteFor(page.url) } : {}),
+      });
+      if (!page.title) addPageIssue("missing_title", "error", "Missing page title", "The page has no non-empty <title> tag.");
+      else if (page.title.length > 60) addPageIssue("long_title", "warning", "Page title is too long", `${page.title.length} characters; aim for 60 or fewer.`);
+      if (!page.metaDescription) addPageIssue("missing_meta_description", "warning", "Missing meta description", "Add a concise page description.");
+      else if (page.metaDescription.length < 120) addPageIssue("short_meta_description", "notice", "Meta description is short", `${page.metaDescription.length} characters; aim for 120-160 where appropriate.`);
+      if (page.h1Count === 0) addPageIssue("missing_h1", "error", "Missing H1", "The page has no H1 heading.");
+      else if (page.h1Count > 1) addPageIssue("multiple_h1", "notice", "Multiple H1 headings", `The page has ${page.h1Count} H1 headings.`);
+      if (missingOpenGraph.length) addPageIssue("missing_open_graph", "notice", "Incomplete Open Graph metadata", `Missing ${missingOpenGraph.join(", ")}.`);
+      if (!page.canonical) addPageIssue("missing_canonical", "warning", "Missing canonical URL", "The page has no canonical link.");
+      else if (page.canonical !== page.url) addPageIssue("canonical_mismatch", "warning", "Canonical URL differs from page URL", `Canonical points to ${page.canonical}.`);
+      if (page.noindex) addPageIssue("noindex", "notice", "Page is noindex", "The robots meta tag contains noindex.");
+      if (page.missingImageAlt) addPageIssue("image_missing_alt", "warning", "Images missing alt text", `${page.missingImageAlt} image element(s) have no alt text.`);
     } catch (error) {
       crawlErrors.push(`${urlText}: ${error instanceof Error ? error.message : "Page request failed"}`);
     } finally {
@@ -241,14 +260,14 @@ export async function crawlTechnicalWebsite(input: {
   const byTitle = groupDuplicatePages(htmlPages, (page) => page.title);
   const byDescription = groupDuplicatePages(htmlPages, (page) => page.metaDescription);
   for (const pages of byTitle.values()) for (const page of pages) {
-    issues.push(metadataIssue(page, "duplicate_title", "warning", "Duplicate page title", `Shared with ${pages.length - 1} other crawled page(s).`));
+    issues.push({ ...metadataIssue(page, "duplicate_title", "warning", "Duplicate page title", `Shared with ${pages.length - 1} other crawled page(s).`), ...(adminRouteFor(page.url) ? { fixHref: adminRouteFor(page.url) } : {}) });
   }
   for (const pages of byDescription.values()) for (const page of pages) {
-    issues.push(metadataIssue(page, "duplicate_meta_description", "notice", "Duplicate meta description", `Shared with ${pages.length - 1} other crawled page(s).`));
+    issues.push({ ...metadataIssue(page, "duplicate_meta_description", "notice", "Duplicate meta description", `Shared with ${pages.length - 1} other crawled page(s).`), ...(adminRouteFor(page.url) ? { fixHref: adminRouteFor(page.url) } : {}) });
   }
   for (const urlText of input.knownPaths.map((path) => normalizeUrl(new URL(path, start!)))) {
     if (urlText !== normalizeUrl(start) && !inLinks.get(urlText)?.size) {
-      issues.push({ code: "orphan_page", severity: "warning", url: urlText, title: "Orphan page", detail: "No crawled internal page links to this published URL." });
+      issues.push({ code: "orphan_page", severity: "warning", url: urlText, title: "Orphan page", detail: "No crawled internal page links to this published URL.", ...(adminRouteFor(urlText) ? { fixHref: adminRouteFor(urlText) } : {}) });
     }
   }
 

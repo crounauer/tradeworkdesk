@@ -1,11 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ data: [] as unknown[], error: null as Error | null, crawlJob: null as Record<string, unknown> | null }));
+const mocks = vi.hoisted(() => ({
+  data: [] as unknown[], error: null as Error | null,
+  crawlJob: null as Record<string, unknown> | null,
+  pages: [] as Array<{ id: string; slug: string; page_type: string }>,
+  posts: [] as Array<{ id: string; slug: string }>,
+}));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0].endsWith("technical-crawl")
     ? { data: { job: mocks.crawlJob }, error: null, isLoading: false }
-    : { data: mocks.data, error: mocks.error, isLoading: false },
+    : queryKey[0].endsWith("/pages")
+      ? { data: mocks.pages, error: null, isLoading: false }
+      : queryKey[0].endsWith("/blog")
+        ? { data: mocks.posts, error: null, isLoading: false }
+      : { data: mocks.data, error: mocks.error, isLoading: false },
   useMutation: () => ({ mutate: vi.fn(), isPending: false, error: null, data: undefined }),
   useQueryClient: () => ({ setQueryData: vi.fn() }),
 }));
@@ -25,7 +34,7 @@ const report: Report = {
   technicalCrawl: {
     status: "complete", crawledAt: "2026-12-02T09:00:00Z", startUrl: "https://example.co.uk",
     pagesCrawled: 4, pagesDiscovered: 5, truncated: false, errors: 1, warnings: 1, notices: 0, crawlErrors: [],
-    issues: [{ code: "broken_internal_link", severity: "error", url: "https://example.co.uk/missing", title: "HTTP 404", detail: "Returned HTTP 404." }],
+    issues: [{ code: "broken_internal_link", severity: "error", url: "https://example.co.uk/missing", title: "HTTP 404", detail: "Returned HTTP 404.", relatedUrl: "https://example.co.uk/", fixHref: "/website/pages/home-1" }],
   },
 };
 
@@ -34,6 +43,8 @@ describe("monthly website reports", () => {
     mocks.data = [{ id: "1", report, email_sent_at: null }];
     mocks.error = null;
     mocks.crawlJob = null;
+    mocks.pages = [];
+    mocks.posts = [];
     const html = renderToStaticMarkup(<MonthlyWebsiteReports />);
     expect(html).toContain("November 2026");
     expect(html).toContain("Not enough traffic data");
@@ -43,6 +54,8 @@ describe("monthly website reports", () => {
     expect(html).toContain("Email pending");
     expect(html).toContain("Technical website crawl");
     expect(html).toContain("HTTP 404");
+    expect(html).toContain('href="/website/pages/home-1"');
+    expect(html).toContain("Fix in website editor");
   });
 
   it("shows report loading errors rather than an empty success state", () => {
@@ -66,6 +79,25 @@ describe("monthly website reports", () => {
     expect(html).toContain("Crawling website");
     expect(html).toContain("8 of 20 pages checked");
     expect(html).toContain("disabled");
+  });
+
+  it("resolves editor links for crawl results stored before fix links existed", () => {
+    mocks.data = [{
+      id: "1",
+      report: {
+        ...report,
+        technicalCrawl: {
+          ...report.technicalCrawl!,
+          issues: [{ code: "missing_h1", severity: "error", url: "https://example.co.uk/about", title: "Missing H1", detail: "No H1 heading." }],
+        },
+      },
+      email_sent_at: null,
+    }];
+    mocks.error = null;
+    mocks.crawlJob = null;
+    mocks.pages = [{ id: "about-1", slug: "about", page_type: "standard" }];
+    const html = renderToStaticMarkup(<MonthlyWebsiteReports />);
+    expect(html).toContain('href="/website/pages/about-1"');
   });
 
   it("creates a PDF containing the month, metrics and recommendations", async () => {

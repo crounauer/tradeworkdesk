@@ -37,6 +37,10 @@ test("technical crawl reports HTTP, metadata, headings, Open Graph, links and or
   const result = await crawlTechnicalWebsite({
     domain: "example.co.uk",
     knownPaths: ["/", "/orphan"],
+    adminRoutes: {
+      "https://example.co.uk/": "/website/pages/home-1",
+      "https://example.co.uk/orphan": "/website/pages/orphan-1",
+    },
     now: new Date("2026-12-17T00:00:00Z"),
     fetchPage,
   });
@@ -49,6 +53,9 @@ test("technical crawl reports HTTP, metadata, headings, Open Graph, links and or
     "broken_internal_link", "redirect", "short_meta_description", "multiple_h1",
     "missing_open_graph", "missing_canonical", "image_missing_alt", "duplicate_title", "orphan_page", "missing_h1",
   ] as TechnicalIssueCode[]) assert.ok(codes.has(code), `Missing issue ${code}`);
+  assert.equal(result.issues.find((issue) => issue.code === "broken_internal_link")?.fixHref, "/website/pages/home-1");
+  assert.equal(result.issues.find((issue) => issue.code === "orphan_page")?.fixHref, "/website/pages/orphan-1");
+  assert.equal(result.issues.find((issue) => issue.code === "missing_h1")?.fixHref, "/website/pages/orphan-1");
 });
 
 test("technical crawl records unavailable status when robots policy blocks the audit", async () => {

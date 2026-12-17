@@ -18,7 +18,7 @@ export type TechnicalCrawl = {
   crawlErrors: string[];
   issues: Array<{
     code: string; severity: "error" | "warning" | "notice"; url: string;
-    title: string; detail: string; relatedUrl?: string;
+    title: string; detail: string; relatedUrl?: string; fixHref?: string;
   }>;
 };
 
@@ -60,7 +60,25 @@ function monthLabel(date: string): string {
   return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function TechnicalCrawlDetails({ crawl, title = "Technical website crawl" }: { crawl: TechnicalCrawl; title?: string }) {
+function TechnicalCrawlDetails({
+  crawl,
+  title = "Technical website crawl",
+  adminRoutes,
+}: {
+  crawl: TechnicalCrawl;
+  title?: string;
+  adminRoutes: Map<string, string>;
+}) {
+  const fixHref = (issue: TechnicalCrawl["issues"][number]) => {
+    if (issue.fixHref) return issue.fixHref;
+    const target = issue.relatedUrl || issue.url;
+    try {
+      const path = new URL(target).pathname.replace(/\/+$/, "") || "/";
+      return adminRoutes.get(path);
+    } catch {
+      return undefined;
+    }
+  };
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,6 +101,10 @@ function TechnicalCrawlDetails({ crawl, title = "Technical website crawl" }: { c
             <details key={`${issue.code}-${issue.url}-${index}`} className="rounded-lg border p-3 text-sm">
               <summary className="cursor-pointer"><strong>{issue.title}</strong> <span className="text-muted-foreground">— {issue.severity} · {issue.url}</span></summary>
               <p className="mt-2 text-muted-foreground">{issue.detail}</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {fixHref(issue) && <Link href={fixHref(issue)!} className="text-primary underline" onClick={(event) => event.stopPropagation()}>Fix in website editor</Link>}
+                <a href={issue.url} target="_blank" rel="noreferrer" className="text-primary underline" onClick={(event) => event.stopPropagation()}>View live page</a>
+              </div>
             </details>
           ))}
         </div>
@@ -188,6 +210,29 @@ export default function MonthlyWebsiteReports() {
   });
   const crawlJob = crawlQuery.data?.job || crawlMutation.data?.job;
   const crawlActive = crawlJob?.status === "queued" || crawlJob?.status === "running";
+  const { data: editablePages = [] } = useQuery<Array<{ id: string; slug: string; page_type: string }>>({
+    queryKey: ["/api/website/pages"],
+    queryFn: async () => {
+      const response = await fetch("/api/website/pages");
+      if (!response.ok) throw new Error("Could not load website pages.");
+      return response.json();
+    },
+  });
+  const { data: editablePosts = [] } = useQuery<Array<{ id: string; slug: string }>>({
+    queryKey: ["/api/website/blog"],
+    queryFn: async () => {
+      const response = await fetch("/api/website/blog");
+      if (!response.ok) throw new Error("Could not load website posts.");
+      return response.json();
+    },
+  });
+  const adminRoutes = new Map<string, string>([
+    ...editablePages.map((page): [string, string] => [
+      page.page_type === "home" ? "/" : `/${String(page.slug || "").replace(/^\/+|\/+$/g, "")}`,
+      `/website/pages/${page.id}`,
+    ]),
+    ...editablePosts.map((post): [string, string] => [`/blog/${String(post.slug || "").replace(/^\/+/, "")}`, `/website/blog/${post.id}`]),
+  ]);
 
   return (
     <Card>
@@ -218,7 +263,7 @@ export default function MonthlyWebsiteReports() {
             </div>
           )}
           {crawlJob?.status === "failed" && <p className="text-sm text-destructive">Latest crawl failed: {crawlJob.error || "Unknown error"}</p>}
-          {crawlJob?.result && <TechnicalCrawlDetails crawl={crawlJob.result} title="Latest manual crawl" />}
+          {crawlJob?.result && <TechnicalCrawlDetails crawl={crawlJob.result} title="Latest manual crawl" adminRoutes={adminRoutes} />}
         </div>
         {isLoading && <p className="text-sm text-muted-foreground">Loading reports...</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
@@ -276,7 +321,7 @@ export default function MonthlyWebsiteReports() {
               ))}
             </div>
             {report.topPages.length > 0 && <div><h3 className="font-semibold text-sm mb-2">Most viewed pages</h3><ul className="space-y-1 text-sm">{report.topPages.map((page) => <li key={page.path}>{page.path} - {page.views} views</li>)}</ul></div>}
-            {report.technicalCrawl && !crawlJob?.result && <TechnicalCrawlDetails crawl={report.technicalCrawl} />}
+            {report.technicalCrawl && !crawlJob?.result && <TechnicalCrawlDetails crawl={report.technicalCrawl} adminRoutes={adminRoutes} />}
             <p className="text-xs text-muted-foreground">Traffic and submissions cover the calendar month in UTC; the site may not have been live for the whole month. Page, form and follow-up status reflects the time the report was generated ({new Date(report.generatedAt).toLocaleString("en-GB")}). Traffic depends on recorded analytics.</p>
           </>
         )}
