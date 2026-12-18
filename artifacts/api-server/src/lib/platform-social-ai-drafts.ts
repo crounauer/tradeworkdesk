@@ -201,6 +201,31 @@ async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
   if (updateError) throw new Error(`Failed to record approval notification: ${updateError.message}`);
 }
 
+async function clearReusedDraftImage(draft: PlatformDraft): Promise<PlatformDraft> {
+  if (!draft.image_url || draft.entity_type !== "article" || !String(draft.entity_id || "").startsWith("ai-analytics:")) {
+    return draft;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("platform_social_posts")
+    .select("id")
+    .eq("image_url", draft.image_url)
+    .eq("status", "posted")
+    .neq("id", draft.id)
+    .limit(1);
+  if (error) throw new Error(`Failed to validate AI draft image: ${error.message}`);
+  if (!data?.length) return draft;
+
+  const { error: updateError } = await supabaseAdmin
+    .from("platform_social_posts")
+    .update({ image_url: null })
+    .eq("id", draft.id)
+    .eq("status", "draft");
+  if (updateError) throw new Error(`Failed to remove reused AI draft image: ${updateError.message}`);
+
+  return { ...draft, image_url: null };
+}
+
 export async function generatePlatformFacebookDraft(
   userId?: string,
   dateKey = getLondonDateKey(),
@@ -277,6 +302,7 @@ export async function generatePlatformFacebookDraft(
   }
 
   if (!draft) throw new Error("Failed to resolve AI draft");
+  draft = await clearReusedDraftImage(draft);
   const notificationSent = Boolean(draft.approval_notified_at);
   if (!notificationSent) await notifySuperAdmins(draft);
 
