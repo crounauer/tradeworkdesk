@@ -1,4 +1,4 @@
-import { generatePlatformFacebookDraft, getLondonDateKey } from "./platform-social-ai-drafts";
+import { generatePlatformFacebookDrafts, getLondonDateKey } from "./platform-social-ai-drafts";
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 let lastAttemptedDate: string | null = null;
@@ -22,9 +22,9 @@ export function startPlatformSocialAiDraftCron(): void {
     lastAttemptedDate = dateKey;
 
     try {
-      const result = await generatePlatformFacebookDraft(undefined, dateKey);
+      const result = await generatePlatformFacebookDrafts(undefined, dateKey);
       console.log(
-        `[platform-social-ai-draft-cron] ${result.created ? "Created" : "Resolved"} draft ${String(result.draft.id)}`,
+        `[platform-social-ai-draft-cron] ${result.created ? "Created" : "Resolved"} ${result.drafts.length} drafts`,
       );
     } catch (err) {
       console.error("[platform-social-ai-draft-cron] Draft generation failed:", err);

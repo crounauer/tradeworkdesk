@@ -19,7 +19,7 @@ import {
   listPromotionPages,
   resolvePromotionPageUrl,
 } from "../lib/social-website-promotion";
-import { generatePlatformFacebookDraft } from "../lib/platform-social-ai-drafts";
+import { generatePlatformFacebookDrafts } from "../lib/platform-social-ai-drafts";
 
 const SUPPORTED_PLATFORMS = ["x", "facebook", "instagram", "google_business"] as const;
 type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
@@ -3352,9 +3352,10 @@ router.post(
   requirePlanFeature("social_media"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
-      const result = await generatePlatformFacebookDraft(req.userId);
+      const result = await generatePlatformFacebookDrafts(req.userId);
       res.json({
         draft: result.draft,
+        drafts: result.drafts,
         created: result.created,
         notificationSent: result.notificationSent,
       });

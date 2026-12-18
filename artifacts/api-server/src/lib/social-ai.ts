@@ -47,6 +47,8 @@ export interface PlatformAnalyticsFacebookDraft {
   imagePrompt: string;
 }
 
+export type PlatformFacebookDraftSlot = "morning" | "evening";
+
 export interface PlatformWebsiteAnalyticsReport {
   summary: string;
   alerts: string[];
@@ -233,10 +235,28 @@ export function normalizePlatformAnalyticsFacebookDraft(
     : "generate";
 
   const rawLinkUrl = String(draft.linkUrl || "").trim();
-  const linkUrl = /^https:\/\/tradeworkdesk\.co\.uk(?:\/|$)/.test(rawLinkUrl) ? rawLinkUrl : null;
+  let linkUrl = "https://www.tradeworkdesk.co.uk";
+  try {
+    const parsed = new URL(rawLinkUrl);
+    if (parsed.hostname === "tradeworkdesk.co.uk" || parsed.hostname === "www.tradeworkdesk.co.uk") {
+      const path = parsed.pathname === "/" ? "" : parsed.pathname;
+      linkUrl = `https://www.tradeworkdesk.co.uk${path}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // The prompt fallback keeps every post linked to the canonical site.
+  }
+
+  const tradeHashtag = /\b(plumb|plumber|plumbing)\b/i.test(content)
+    ? "#Plumbers"
+    : /\b(gas safe|gas engineer|boiler service)\b/i.test(content)
+      ? "#GasEngineers"
+      : "#HeatingEngineers";
+  const hashtagSuffix = ` #TradeWorkDesk ${tradeHashtag}`;
+  const contentWithoutHashtags = content.replace(/(^|\s)#[A-Za-z0-9_]+/g, " ").replace(/\s+/g, " ").trim();
+  const normalizedContent = `${contentWithoutHashtags.slice(0, 500 - hashtagSuffix.length).trimEnd()}${hashtagSuffix}`;
 
   return {
-    content: content.slice(0, 500),
+    content: normalizedContent,
     rationale: String(draft.rationale || "").trim().slice(0, 1000),
     linkUrl,
     imageAction,
@@ -248,6 +268,7 @@ export function normalizePlatformAnalyticsFacebookDraft(
 export async function generatePlatformAnalyticsFacebookDraft(
   insights: PlatformMarketingInsights,
   imageCandidates: PlatformSocialImageCandidate[],
+  slot: PlatformFacebookDraftSlot = "morning",
 ): Promise<PlatformAnalyticsFacebookDraft> {
   const candidateSummary = imageCandidates.length > 0
     ? imageCandidates.map((candidate, index) =>
@@ -263,12 +284,13 @@ export async function generatePlatformAnalyticsFacebookDraft(
         role: "system",
         content: `You create Facebook drafts for TradeWorkDesk, a UK SaaS platform for boiler, plumbing and heating service businesses.
 Use only the supplied analytics and established facts about TradeWorkDesk. Do not invent metrics, testimonials, prices, awards, customer counts or product features.
-Write concise, credible British English. The post may use one relevant emoji and no more than two hashtags.
+Write concise, credible British English. Use exactly two relevant hashtags: #TradeWorkDesk and one of #Plumbers, #HeatingEngineers or #GasEngineers.
+For the ${slot === "morning" ? "09:00 morning" : "17:00 evening"} post, use an angle that is distinct from the other daily post and suitable for trade-business owners.
 Treat analytics as a clue for the next useful promotion. If traffic is low or empty, promote a clear product benefit without claiming performance.
 Choose an existing recent image only when its post topic is genuinely reusable; otherwise request a new generated image.
 The draft must not publish or imply approval. Return only valid JSON with:
-{ "content": string, "rationale": string, "linkUrl": string|null, "imageAction": "reuse"|"generate", "imageCandidateId": string|null, "imagePrompt": string }
-The content must be at most 500 characters. Use only https://tradeworkdesk.co.uk links.`,
+{ "content": string, "rationale": string, "linkUrl": string, "imageAction": "reuse"|"generate", "imageCandidateId": string|null, "imagePrompt": string }
+The content must be at most 500 characters. Always use https://www.tradeworkdesk.co.uk (including the page path when relevant).`,
       },
       {
         role: "user",

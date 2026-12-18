@@ -55,7 +55,7 @@ test("normalizes a platform analytics draft to trusted links and known image can
     normalizePlatformAnalyticsFacebookDraft({
       content: "A practical Facebook update",
       rationale: "The pricing page is attracting visitors.",
-      linkUrl: "https://tradeworkdesk.co.uk/pricing",
+      linkUrl: "https://www.tradeworkdesk.co.uk/pricing",
       imageAction: "reuse",
       imageCandidateId: "candidate-1",
       imagePrompt: "A clean software workflow",
@@ -65,9 +65,9 @@ test("normalizes a platform analytics draft to trusted links and known image can
       content: "Previous update",
     }]),
     {
-      content: "A practical Facebook update",
+      content: "A practical Facebook update #TradeWorkDesk #HeatingEngineers",
       rationale: "The pricing page is attracting visitors.",
-      linkUrl: "https://tradeworkdesk.co.uk/pricing",
+      linkUrl: "https://www.tradeworkdesk.co.uk/pricing",
       imageAction: "reuse",
       imageCandidateId: "candidate-1",
       imagePrompt: "A clean software workflow",
@@ -75,7 +75,7 @@ test("normalizes a platform analytics draft to trusted links and known image can
   );
 });
 
-test("falls back to image generation and removes untrusted links", () => {
+test("falls back to image generation and canonicalises untrusted links", () => {
   const draft = normalizePlatformAnalyticsFacebookDraft({
     content: "A safe draft",
     rationale: "Useful product update.",
@@ -85,7 +85,7 @@ test("falls back to image generation and removes untrusted links", () => {
     imagePrompt: "A software dashboard",
   }, []);
 
-  assert.equal(draft?.linkUrl, null);
+  assert.equal(draft?.linkUrl, "https://www.tradeworkdesk.co.uk");
   assert.equal(draft?.imageAction, "generate");
   assert.equal(draft?.imageCandidateId, null);
 });
@@ -107,4 +107,19 @@ test("allows a reusable image without an image generation prompt", () => {
   assert.equal(draft?.imageAction, "reuse");
   assert.equal(draft?.imageCandidateId, "candidate-1");
   assert.ok(draft?.imagePrompt);
+});
+
+test("normalises hashtags to TradeWorkDesk and its target trades", () => {
+  const draft = normalizePlatformAnalyticsFacebookDraft({
+    content: "Practical job scheduling for #Plumbing, #Efficiency",
+    rationale: "Relevant to plumbing businesses.",
+    linkUrl: "https://tradeworkdesk.co.uk",
+    imageAction: "generate",
+    imagePrompt: "A plumbing workflow",
+  }, []);
+
+  assert.match(draft?.content || "", /#TradeWorkDesk/);
+  assert.match(draft?.content || "", /#Plumbers/);
+  assert.doesNotMatch(draft?.content || "", /#Efficiency/);
+  assert.equal(draft?.linkUrl, "https://www.tradeworkdesk.co.uk");
 });

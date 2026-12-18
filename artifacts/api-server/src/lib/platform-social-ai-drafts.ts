@@ -3,12 +3,13 @@ import { sendSimpleNotification } from "./email";
 import {
   generatePlatformAnalyticsFacebookDraft,
   generatePlatformSocialImage,
+  type PlatformFacebookDraftSlot,
   type PlatformMarketingInsights,
   type PlatformSocialImageCandidate,
 } from "./social-ai";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const APP_URL = (process.env.APP_URL || "https://tradeworkdesk.co.uk").replace(/\/+$/, "");
+const APP_URL = (process.env.APP_URL || "https://www.tradeworkdesk.co.uk").replace(/\/+$/, "");
 
 type PlatformDraft = Record<string, unknown> & {
   id: string;
@@ -16,7 +17,43 @@ type PlatformDraft = Record<string, unknown> & {
   image_url: string | null;
   approval_notified_at: string | null;
   ai_rationale: string | null;
+  scheduled_for: string | null;
 };
+
+export function getLondonScheduledTime(
+  dateKey: string,
+  slot: PlatformFacebookDraftSlot,
+): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const hour = slot === "morning" ? 9 : 17;
+  const targetWallTime = Date.UTC(year, month - 1, day, hour, 0, 0);
+  let utc = targetWallTime;
+
+  for (let i = 0; i < 2; i += 1) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(utc));
+    const values = new Map(parts.map((part) => [part.type, part.value]));
+    const represented = Date.UTC(
+      Number(values.get("year")),
+      Number(values.get("month")) - 1,
+      Number(values.get("day")),
+      Number(values.get("hour")),
+      Number(values.get("minute")),
+      Number(values.get("second")),
+    );
+    utc += targetWallTime - represented;
+  }
+
+  return new Date(utc).toISOString();
+}
 
 export function getLondonDateKey(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -149,7 +186,14 @@ async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
   const reviewUrl = `${APP_URL}/admin/social?tab=posts&status=draft`;
   const imageLine = draft.image_url ? `\nImage: ${draft.image_url}` : "";
   const rationaleLine = draft.ai_rationale ? `\n\nWhy AI drafted this:\n${draft.ai_rationale}` : "";
-  const body = `A Facebook draft is ready for review.\n\n${draft.content}${imageLine}${rationaleLine}\n\nReview, edit and publish it in TradeWorkDesk:\n${reviewUrl}\n\nNothing has been posted automatically.`;
+  const scheduleLine = draft.scheduled_for
+    ? `\n\nProposed publish time: ${new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(draft.scheduled_for))} Europe/London`
+    : "";
+  const body = `A Facebook draft is ready for review.\n\n${draft.content}${imageLine}${rationaleLine}${scheduleLine}\n\nReview, edit and approve it in TradeWorkDesk:\n${reviewUrl}\n\nNothing has been posted automatically.`;
 
   await Promise.all(recipients.map((email) =>
     sendSimpleNotification(
@@ -173,8 +217,9 @@ async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
 export async function generatePlatformFacebookDraft(
   userId?: string,
   dateKey = getLondonDateKey(),
+  slot: PlatformFacebookDraftSlot = "morning",
 ): Promise<{ draft: PlatformDraft; created: boolean; notificationSent: boolean }> {
-  const entityId = `ai-analytics:${dateKey}`;
+  const entityId = `ai-analytics:${dateKey}:${slot}`;
   const { data: existing, error: existingError } = await supabaseAdmin
     .from("platform_social_posts")
     .select("*")
@@ -201,7 +246,7 @@ export async function generatePlatformFacebookDraft(
       loadMarketingInsights(),
       loadImageCandidates(),
     ]);
-    const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, imageCandidates);
+    const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, imageCandidates, slot);
     const candidate = imageCandidates.find((item) => item.id === aiDraft.imageCandidateId);
     let imageUrl: string | null = aiDraft.imageAction === "reuse" && candidate
       ? candidate.imageUrl
@@ -229,6 +274,7 @@ export async function generatePlatformFacebookDraft(
         final_link_url: aiDraft.linkUrl,
         post_type: "business",
         status: "draft",
+        scheduled_for: getLondonScheduledTime(dateKey, slot),
         entity_type: "article",
         entity_id: entityId,
         ai_source: "marketing_site_analytics",
@@ -257,4 +303,23 @@ export async function generatePlatformFacebookDraft(
   if (!notificationSent) await notifySuperAdmins(draft);
 
   return { draft, created, notificationSent: true };
+}
+
+export async function generatePlatformFacebookDrafts(
+  userId?: string,
+  dateKey = getLondonDateKey(),
+): Promise<{
+  drafts: PlatformDraft[];
+  draft: PlatformDraft;
+  created: boolean;
+  notificationSent: boolean;
+}> {
+  const morning = await generatePlatformFacebookDraft(userId, dateKey, "morning");
+  const evening = await generatePlatformFacebookDraft(userId, dateKey, "evening");
+  return {
+    drafts: [morning.draft, evening.draft],
+    draft: morning.draft,
+    created: morning.created || evening.created,
+    notificationSent: morning.notificationSent && evening.notificationSent,
+  };
 }

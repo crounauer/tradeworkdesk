@@ -2015,10 +2015,10 @@ function PostsTab({ isPlatformMarketing = false }: { isPlatformMarketing?: boole
       setStatusFilter("draft");
       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
       toast({
-        title: result.created ? "Analytics Facebook draft created" : "Today's Facebook draft is ready",
+        title: result.created ? "Two analytics Facebook drafts created" : "Today's Facebook drafts are ready",
         description: result.notificationSent
-          ? "Superadmin approval emails have been sent. Nothing has been published."
-          : "Review the draft before publishing.",
+          ? "Superadmin approval emails have been sent for 09:00 and 17:00. Nothing has been published."
+          : "Review both drafts before scheduling.",
       });
     },
     onError: (err: Error) => {
@@ -2061,8 +2061,9 @@ function PostsTab({ isPlatformMarketing = false }: { isPlatformMarketing?: boole
     if (post.scheduled_for) {
       const dt = new Date(post.scheduled_for);
       if (!Number.isNaN(dt.getTime())) {
-        setEditScheduledDate(dt.toISOString().slice(0, 10));
-        setEditScheduledTime(dt.toISOString().slice(11, 16));
+        const pad = (value: number) => String(value).padStart(2, "0");
+        setEditScheduledDate(`${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`);
+        setEditScheduledTime(`${pad(dt.getHours())}:${pad(dt.getMinutes())}`);
         return;
       }
     }
