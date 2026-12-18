@@ -5,7 +5,6 @@ import {
   generatePlatformSocialImage,
   type PlatformFacebookDraftSlot,
   type PlatformMarketingInsights,
-  type PlatformSocialImageCandidate,
 } from "./social-ai";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -156,24 +155,6 @@ export async function loadMarketingInsights(): Promise<PlatformMarketingInsights
   };
 }
 
-async function loadImageCandidates(): Promise<PlatformSocialImageCandidate[]> {
-  const { data, error } = await supabaseAdmin
-    .from("platform_social_posts")
-    .select("id, image_url, content")
-    .eq("platform", "facebook")
-    .eq("status", "posted")
-    .not("image_url", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(12);
-  if (error) throw new Error(`Failed to load reusable social images: ${error.message}`);
-
-  return (data || []).flatMap((row) => {
-    const imageUrl = String(row.image_url || "").trim();
-    if (!imageUrl) return [];
-    return [{ id: String(row.id), imageUrl, content: String(row.content || "") }];
-  });
-}
-
 async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
   const { data: admins, error } = await supabaseAdmin
     .from("profiles")
@@ -248,19 +229,10 @@ export async function generatePlatformFacebookDraft(
         : "No active platform Facebook account is connected.");
     }
 
-    const [insights, imageCandidates] = await Promise.all([
-      loadMarketingInsights(),
-      loadImageCandidates(),
-    ]);
-    const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, imageCandidates, slot);
-    const candidate = imageCandidates.find((item) => item.id === aiDraft.imageCandidateId);
-    let imageUrl: string | null = aiDraft.imageAction === "reuse" && candidate
-      ? candidate.imageUrl
-      : null;
-    if (!imageUrl && imageCandidates.length > 0) {
-      imageUrl = imageCandidates[0].imageUrl;
-    }
-    if (!imageUrl && aiDraft.imageAction === "generate") {
+    const insights = await loadMarketingInsights();
+    const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, [], slot);
+    let imageUrl: string | null = null;
+    if (aiDraft.imageAction === "generate") {
       try {
         imageUrl = await generatePlatformSocialImage(aiDraft.imagePrompt);
       } catch (error) {

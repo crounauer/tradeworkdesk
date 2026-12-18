@@ -270,12 +270,6 @@ export async function generatePlatformAnalyticsFacebookDraft(
   imageCandidates: PlatformSocialImageCandidate[],
   slot: PlatformFacebookDraftSlot = "morning",
 ): Promise<PlatformAnalyticsFacebookDraft> {
-  const candidateSummary = imageCandidates.length > 0
-    ? imageCandidates.map((candidate, index) =>
-        `${index + 1}. id=${candidate.id}; recent post copy="${candidate.content.slice(0, 160)}"`,
-      ).join("\n")
-    : "No reusable images are available.";
-
   const response = await openai.chat.completions.create({
     model: "gpt-4o-mini",
     max_completion_tokens: 2048,
@@ -287,7 +281,7 @@ Use only the supplied analytics and established facts about TradeWorkDesk. Do no
 Write concise, credible British English. Use exactly two relevant hashtags: #TradeWorkDesk and one of #Plumbers, #HeatingEngineers or #GasEngineers.
 For the ${slot === "morning" ? "09:00 morning" : "17:00 evening"} post, use an angle that is distinct from the other daily post and suitable for trade-business owners.
 Treat analytics as a clue for the next useful promotion. If traffic is low or empty, promote a clear product benefit without claiming performance.
-Choose an existing recent image only when its post topic is genuinely reusable; otherwise request a new generated image.
+Always request a new TradeWorkDesk-specific image. Never reuse or reference tenant-specific images, boiler-company images, location names, or previous post artwork.
 The draft must not publish or imply approval. Return only valid JSON with:
 { "content": string, "rationale": string, "linkUrl": string, "imageAction": "reuse"|"generate", "imageCandidateId": string|null, "imagePrompt": string }
 The content must be at most 500 characters. Always use https://www.tradeworkdesk.co.uk (including the page path when relevant).`,
@@ -303,8 +297,8 @@ The content must be at most 500 characters. Always use https://www.tradeworkdesk
 - Top channels: ${JSON.stringify(insights.topChannels)}
 - Top pages: ${JSON.stringify(insights.topPages)}
 
-Recent reusable image candidates:
-${candidateSummary}`,
+Reusable image candidates are intentionally disabled for platform marketing posts.
+Set imageAction to "generate" and imageCandidateId to null. The image prompt must be specific to TradeWorkDesk software for trade business owners, with no boiler-company branding or local place names.`,
       },
     ],
   });
