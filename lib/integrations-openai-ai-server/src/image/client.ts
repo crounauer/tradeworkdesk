@@ -63,11 +63,22 @@ export async function generateImageBuffer(
       model: FALLBACK_IMAGE_MODEL,
       prompt,
       size: "1024x1024",
-      response_format: "b64_json",
     });
   }
-  const base64 = response.data?.[0]?.b64_json ?? "";
-  return Buffer.from(base64, "base64");
+
+  const image = response.data?.[0];
+  const base64 = image?.b64_json;
+  if (base64) return Buffer.from(base64, "base64");
+
+  if (image?.url) {
+    const imageResponse = await fetch(image.url);
+    if (!imageResponse.ok) {
+      throw new Error(`Failed to download generated image: HTTP ${imageResponse.status}`);
+    }
+    return Buffer.from(await imageResponse.arrayBuffer());
+  }
+
+  throw new Error("Image generation returned no image data");
 }
 
 export async function editImages(
