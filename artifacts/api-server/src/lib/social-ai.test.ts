@@ -89,3 +89,22 @@ test("falls back to image generation and removes untrusted links", () => {
   assert.equal(draft?.imageAction, "generate");
   assert.equal(draft?.imageCandidateId, null);
 });
+
+test("allows a reusable image without an image generation prompt", () => {
+  const draft = normalizePlatformAnalyticsFacebookDraft({
+    content: "A safe draft using a previous image",
+    rationale: "The existing image still matches the topic.",
+    linkUrl: "https://tradeworkdesk.co.uk",
+    imageAction: "reuse",
+    imageCandidateId: "candidate-1",
+    imagePrompt: null,
+  }, [{
+    id: "candidate-1",
+    imageUrl: "https://example.com/image.png",
+    content: "Previous update",
+  }]);
+
+  assert.equal(draft?.imageAction, "reuse");
+  assert.equal(draft?.imageCandidateId, "candidate-1");
+  assert.ok(draft?.imagePrompt);
+});

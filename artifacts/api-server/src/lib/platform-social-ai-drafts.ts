@@ -203,9 +203,19 @@ export async function generatePlatformFacebookDraft(
     ]);
     const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, imageCandidates);
     const candidate = imageCandidates.find((item) => item.id === aiDraft.imageCandidateId);
-    const imageUrl = aiDraft.imageAction === "reuse" && candidate
+    let imageUrl: string | null = aiDraft.imageAction === "reuse" && candidate
       ? candidate.imageUrl
-      : await generatePlatformSocialImage(aiDraft.imagePrompt);
+      : null;
+    if (!imageUrl && imageCandidates.length > 0) {
+      imageUrl = imageCandidates[0].imageUrl;
+    }
+    if (!imageUrl && aiDraft.imageAction === "generate") {
+      try {
+        imageUrl = await generatePlatformSocialImage(aiDraft.imagePrompt);
+      } catch (error) {
+        console.warn("[platform-social-ai-drafts] Image generation unavailable; creating a text-only draft:", error);
+      }
+    }
 
     const { data: inserted, error: insertError } = await supabaseAdmin
       .from("platform_social_posts")

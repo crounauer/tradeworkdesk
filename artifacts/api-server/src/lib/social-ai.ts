@@ -224,7 +224,7 @@ export function normalizePlatformAnalyticsFacebookDraft(
   const draft = raw as Record<string, unknown>;
   const content = String(draft.content || "").trim();
   const imagePrompt = String(draft.imagePrompt || "").trim();
-  if (!content || !imagePrompt) return null;
+  if (!content) return null;
 
   const candidateIds = new Set(imageCandidates.map((candidate) => candidate.id));
   const requestedCandidateId = String(draft.imageCandidateId || "").trim();
@@ -241,7 +241,7 @@ export function normalizePlatformAnalyticsFacebookDraft(
     linkUrl,
     imageAction,
     imageCandidateId: imageAction === "reuse" ? requestedCandidateId : null,
-    imagePrompt: imagePrompt.slice(0, 1000),
+    imagePrompt: (imagePrompt || `Professional social image for TradeWorkDesk: ${content}`).slice(0, 1000),
   };
 }
 
@@ -292,6 +292,7 @@ ${candidateSummary}`,
     const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const draft = normalizePlatformAnalyticsFacebookDraft(JSON.parse(cleaned), imageCandidates);
     if (draft) return draft;
+    console.error("[social-ai] Platform analytics draft response did not match the required shape");
   } catch (err) {
     console.error("[social-ai] Failed to parse platform analytics draft:", err, text);
   }
