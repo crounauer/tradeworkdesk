@@ -170,7 +170,7 @@ async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
   ));
   if (recipients.length === 0) throw new Error("No active superadmin email recipients found");
 
-  const reviewUrl = `${APP_URL}/admin/social?tab=posts&status=draft`;
+  const reviewUrl = `${APP_URL}/admin/social?tab=posts`;
   const imageLine = draft.image_url ? `\nImage: ${draft.image_url}` : "";
   const rationaleLine = draft.ai_rationale ? `\n\nWhy AI drafted this:\n${draft.ai_rationale}` : "";
   const scheduleLine = draft.scheduled_for
@@ -180,7 +180,7 @@ async function notifySuperAdmins(draft: PlatformDraft): Promise<void> {
       timeStyle: "short",
     }).format(new Date(draft.scheduled_for))} Europe/London`
     : "";
-  const body = `A Facebook draft is ready for review.\n\n${draft.content}${imageLine}${rationaleLine}${scheduleLine}\n\nReview, edit and approve it in TradeWorkDesk:\n${reviewUrl}\n\nNothing has been posted automatically.`;
+  const body = `A Facebook draft is ready for review.\n\n${draft.content}${imageLine}${rationaleLine}${scheduleLine}\n\nReview, edit and approve it in TradeWorkDesk:\n${reviewUrl}\n\nThis link opens all platform posts so the post remains visible after you schedule or publish it. Nothing has been posted automatically.`;
 
   await Promise.all(recipients.map((email) =>
     sendSimpleNotification(
