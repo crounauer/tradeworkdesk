@@ -15,4 +15,8 @@ test("pre-schedules drafts for 09:00 and 17:00 Europe/London", () => {
   assert.equal(getLondonScheduledTime("2026-12-18", "evening"), "2026-12-18T17:00:00.000Z");
   assert.equal(getLondonScheduledTime("2026-06-18", "morning"), "2026-06-18T08:00:00.000Z");
   assert.equal(getLondonScheduledTime("2026-06-18", "evening"), "2026-06-18T16:00:00.000Z");
+  assert.equal(
+    getLondonScheduledTime("2026-12-18", "morning", new Date("2026-12-18T16:00:00Z")),
+    "2026-12-19T09:00:00.000Z",
+  );
 });

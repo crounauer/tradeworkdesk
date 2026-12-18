@@ -23,6 +23,7 @@ type PlatformDraft = Record<string, unknown> & {
 export function getLondonScheduledTime(
   dateKey: string,
   slot: PlatformFacebookDraftSlot,
+  notBefore?: Date,
 ): string {
   const [year, month, day] = dateKey.split("-").map(Number);
   const hour = slot === "morning" ? 9 : 17;
@@ -50,6 +51,11 @@ export function getLondonScheduledTime(
       Number(values.get("second")),
     );
     utc += targetWallTime - represented;
+  }
+
+  if (notBefore && utc <= notBefore.getTime()) {
+    const nextDay = new Date(Date.UTC(year, month - 1, day + 1));
+    return getLondonScheduledTime(nextDay.toISOString().slice(0, 10), slot, notBefore);
   }
 
   return new Date(utc).toISOString();
@@ -274,7 +280,7 @@ export async function generatePlatformFacebookDraft(
         final_link_url: aiDraft.linkUrl,
         post_type: "business",
         status: "draft",
-        scheduled_for: getLondonScheduledTime(dateKey, slot),
+        scheduled_for: getLondonScheduledTime(dateKey, slot, new Date()),
         entity_type: "article",
         entity_id: entityId,
         ai_source: "marketing_site_analytics",

@@ -3735,7 +3735,7 @@ router.patch(
 
     let existingQuery = supabaseAdmin
       .from(isPlatformScope ? "platform_social_posts" : "social_posts")
-      .select("id, status, post_type, content, image_url, link_url, final_link_url, scheduled_for, account_id, platform, tenant_id, created_by_user_id, website_page_id, website_page_url, utm_source, utm_medium, utm_campaign, utm_content, post_id, post_url, error")
+      .select("id, status, post_type, content, image_url, link_url, final_link_url, scheduled_for, account_id, platform, created_by_user_id, website_page_id, website_page_url, utm_source, utm_medium, utm_campaign, utm_content, post_id, post_url, error")
       .eq("id", id)
       .limit(1);
 
@@ -3744,7 +3744,11 @@ router.patch(
     }
 
     const { data: existingRow, error: existingError } = await existingQuery.maybeSingle();
-    if (existingError || !existingRow) {
+    if (existingError) {
+      res.status(500).json({ error: existingError.message });
+      return;
+    }
+    if (!existingRow) {
       res.status(404).json({ error: "Post not found" });
       return;
     }
