@@ -1438,12 +1438,13 @@ router.get("/platform/payment-fees", async (_req, res): Promise<void> => {
 });
 
 router.get("/platform/plans/public", async (_req, res): Promise<void> => {
+  const freePlanId = "00000000-0000-0000-0000-000000000000";
   const fullSelect = "id, name, description, monthly_price, annual_price, per_user_price, max_users, is_active, is_popular, is_legacy, sort_order, stripe_price_id, stripe_price_id_annual";
   const basicSelect = "id, name, description, monthly_price, annual_price, max_users, is_active, sort_order";
 
-  let result: any = await supabaseAdmin.from("plans").select(fullSelect).eq("is_active", true).eq("is_legacy", false).order("sort_order", { ascending: true });
+  let result: any = await supabaseAdmin.from("plans").select(fullSelect).eq("is_active", true).eq("is_legacy", false).neq("id", freePlanId).order("sort_order", { ascending: true });
   if (result.error?.code === "42703") {
-    result = await supabaseAdmin.from("plans").select(basicSelect).eq("is_active", true).order("sort_order", { ascending: true });
+    result = await supabaseAdmin.from("plans").select(basicSelect).eq("is_active", true).neq("id", freePlanId).order("sort_order", { ascending: true });
   }
   if (result.error) { res.status(500).json({ error: result.error.message }); return; }
   res.json(result.data || []);
