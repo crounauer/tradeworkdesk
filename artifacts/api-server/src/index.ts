@@ -13,6 +13,7 @@ import { startDomainReconcileCron } from "./lib/domain-reconcile-cron";
 import { startTechnicianDailySummaryScheduler } from "./lib/technician-daily-summary";
 import { startCompanyEnrichmentWorker } from "./lib/company-enrichment";
 import { startWebsiteMonthlyReportScheduler } from "./lib/website-monthly-report-scheduler";
+import { startGoogleReportRetention } from "./lib/website-google-report-retention";
 import { startWebsiteTechnicalCrawlWorker } from "./lib/website-technical-crawl-worker";
 import { startPlatformSocialAiDraftCron } from "./lib/platform-social-ai-draft-cron";
 import { startPlatformWebsiteAnalyticsCron } from "./lib/platform-website-analytics-cron";
@@ -53,6 +54,7 @@ if (Number.isNaN(port) || port <= 0) {
       startTechnicianDailySummaryScheduler();
       startCompanyEnrichmentWorker();
       startWebsiteMonthlyReportScheduler();
+      startGoogleReportRetention();
       startWebsiteTechnicalCrawlWorker();
       startPlatformSocialAiDraftCron();
       startPlatformWebsiteAnalyticsCron();

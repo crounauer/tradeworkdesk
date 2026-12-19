@@ -70,7 +70,7 @@ async function enrichScheduledWebsitePromotion(post: Record<string, unknown>): P
   };
 }
 
-async function processScheduledPosts(): Promise<void> {
+export async function processScheduledPosts(): Promise<void> {
   try {
     const { data: claimedPosts, error: claimError } = await supabaseAdmin
       .from("social_posts")
@@ -120,7 +120,7 @@ async function processScheduledPosts(): Promise<void> {
           continue;
         }
 
-        const attempt = await beginSocialDeliveryAttempt({
+        attempt = await beginSocialDeliveryAttempt({
           post: enrichedPost as any,
           account: account as any,
           scope: {

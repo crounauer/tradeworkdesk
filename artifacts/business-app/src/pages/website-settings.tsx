@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Loader2, Save, Inbox, Eye, EyeOff, Trash2, Plus, CircleHelp } from "lucide-react";
+import GoogleWebsiteConnections from "@/features/website-builder/GoogleWebsiteConnections";
 
 async function apiFetch(url: string, opts?: RequestInit) {
   const res = await fetch(url, opts);
@@ -368,6 +369,7 @@ export default function WebsiteSettings() {
         </TabsContent>
 
         <TabsContent value="analytics" className="space-y-4 pt-4">
+          <GoogleWebsiteConnections />
           <p className="text-sm text-muted-foreground">Add your tracking codes to monitor website visitor behaviour and SEO performance.</p>
           <div className="space-y-1">
             <Label>Google Analytics ID</Label>

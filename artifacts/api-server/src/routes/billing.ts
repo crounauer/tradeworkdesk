@@ -452,7 +452,7 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
 /**
  * POST /api/billing/credits/:addonId/buy
  * Body: { bundles: number }  — number of bundles to purchase
- * Deducts via Stripe if active subscription; always updates credit balance.
+ * Takes payment through Stripe before updating the credit balance.
  */
 router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const addonId = Array.isArray(req.params.addonId) ? req.params.addonId[0] : req.params.addonId;
@@ -476,8 +476,13 @@ router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, require
   const totalCharge = bundlePrice * bundles;
 
   // Stripe: charge now if tenant has active subscription; otherwise start a one-off checkout.
-  const stripeClient = requireStripe(false);
-  if (stripeClient && addon.stripe_price_id && totalCharge > 0) {
+  const stripeClient = await getStripe(false);
+  if (!stripeClient || !addon.stripe_price_id || !Number.isFinite(totalCharge) || totalCharge <= 0) {
+    console.error("[billing/credits/buy] Stripe or credit pricing is not configured");
+    res.status(503).json({ error: "Credit purchases are temporarily unavailable. Please contact support." });
+    return;
+  }
+  {
     const { data: tenantRaw } = await supabaseAdmin
       .from("tenants")
       .select("stripe_customer_id, stripe_subscription_id, contact_email, company_name")
@@ -500,8 +505,12 @@ router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, require
       customerId = customer.id;
       await supabaseAdmin.from("tenants").update({ stripe_customer_id: customerId } as Record<string, unknown>).eq("id", req.tenantId!);
     }
+    if (!customerId) {
+      res.status(503).json({ error: "Could not set up payment. Please contact support." });
+      return;
+    }
 
-    if (customerId && tenant?.stripe_subscription_id) {
+    if (tenant?.stripe_subscription_id) {
       try {
         // Create an invoice item so the charge appears on their next invoice
         await stripeClient.invoiceItems.create({
@@ -516,14 +525,15 @@ router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, require
           auto_advance: true,
         });
         await stripeClient.invoices.finalizeInvoice(invoice.id);
-        await stripeClient.invoices.pay(invoice.id);
+        const paidInvoice = await stripeClient.invoices.pay(invoice.id);
+        if (paidInvoice.status !== "paid") throw new Error("Stripe invoice is not paid");
       } catch (stripeErr) {
         console.error("[billing/credits/buy] Stripe error:", stripeErr);
         res.status(402).json({ error: "Payment failed. Please check your payment method." });
         return;
       }
-    } else if (customerId) {
-      const lineItem = addon.stripe_price_id
+    } else {
+      const lineItem = !useSmall
         ? { price: addon.stripe_price_id, quantity: bundles }
         : {
             price_data: {
