@@ -3399,6 +3399,7 @@ export const GetJobSignaturesResponse = zod.array(GetJobSignaturesResponseItem);
  */
 export const GlobalSearchQueryParams = zod.object({
   q: zod.coerce.string(),
+  customer_offset: zod.coerce.number().int().min(0).optional(),
 });
 
 export const GlobalSearchResponse = zod.object({
@@ -3424,6 +3425,7 @@ export const GlobalSearchResponse = zod.object({
       }),
     )
     .optional(),
+  customers_has_more: zod.boolean().optional(),
   properties: zod
     .array(
       zod.object({

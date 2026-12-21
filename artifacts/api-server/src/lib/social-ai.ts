@@ -1,5 +1,5 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { generateImageBuffer } from "@workspace/integrations-openai-ai-server/image";
+import { generateImageBuffer, IMAGE_MODEL } from "@workspace/integrations-openai-ai-server/image";
 import { supabaseAdmin } from "./supabase";
 import { trackAiUsage } from "./ai-usage";
 import crypto from "crypto";
@@ -201,7 +201,7 @@ async function generateAndStoreSocialImage(
       userId: context.userId,
       operation,
       module: "social",
-      model: "dall-e-3",
+      model: IMAGE_MODEL,
       imagesGenerated: 1,
     });
   }

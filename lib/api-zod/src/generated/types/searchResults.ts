@@ -12,6 +12,7 @@ import type { Property } from "./property";
 
 export interface SearchResults {
   customers?: Customer[];
+  customers_has_more?: boolean;
   properties?: Property[];
   appliances?: Appliance[];
   jobs?: JobListItem[];

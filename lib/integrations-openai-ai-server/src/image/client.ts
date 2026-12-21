@@ -30,41 +30,17 @@ export const openai = new Proxy({} as OpenAI, {
   },
 });
 
-const PRIMARY_IMAGE_MODEL = "gpt-image-1";
-const FALLBACK_IMAGE_MODEL = "dall-e-3";
-
-// OpenAI rejects gpt-image-1 for unverified organisations with
-// "The model 'gpt-image-1' does not exist" (code model_not_found).
-function isModelUnavailableError(error: unknown): boolean {
-  const err = error as { code?: string; message?: string; error?: { code?: string } } | null;
-  const code = err?.code ?? err?.error?.code;
-  if (code === "model_not_found") return true;
-  return typeof err?.message === "string" && err.message.includes("does not exist");
-}
+export const IMAGE_MODEL = "gpt-image-2";
 
 export async function generateImageBuffer(
   prompt: string,
   size: "1024x1024" | "512x512" | "256x256" = "1024x1024"
 ): Promise<Buffer> {
-  let response;
-  try {
-    response = await openai.images.generate({
-      model: PRIMARY_IMAGE_MODEL,
-      prompt,
-      size,
-    });
-  } catch (error) {
-    if (!isModelUnavailableError(error)) throw error;
-    console.warn(
-      `[openai-image] ${PRIMARY_IMAGE_MODEL} unavailable for this API key, falling back to ${FALLBACK_IMAGE_MODEL}`
-    );
-    // dall-e-3 only supports 1024x1024 and larger, and returns URLs unless b64_json is requested.
-    response = await openai.images.generate({
-      model: FALLBACK_IMAGE_MODEL,
-      prompt,
-      size: "1024x1024",
-    });
-  }
+  const response = await openai.images.generate({
+    model: IMAGE_MODEL,
+    prompt,
+    size,
+  });
 
   const image = response.data?.[0];
   const base64 = image?.b64_json;
@@ -95,7 +71,7 @@ export async function editImages(
   );
 
   const response = await openai.images.edit({
-    model: "gpt-image-1",
+    model: IMAGE_MODEL,
     image: images,
     prompt,
   });

@@ -1,2 +1,2 @@
-export { openai, generateImageBuffer, editImages } from "./client";
+export { openai, generateImageBuffer, editImages, IMAGE_MODEL } from "./client";
 //# sourceMappingURL=index.d.ts.map

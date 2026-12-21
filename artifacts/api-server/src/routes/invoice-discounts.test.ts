@@ -21,6 +21,7 @@ type Options = {
   existing?: Record<string, unknown>;
   missing?: boolean;
   lineReadFailure?: boolean;
+  lineDeleteFailure?: boolean;
   draftReadFailure?: boolean;
   job?: Record<string, unknown> | null;
   jobFailure?: boolean;
@@ -68,6 +69,9 @@ async function request(t: TestContext, options: Options = {}) {
         }
       }
     } else if (table === "invoice_line_items") {
+      if (method === "DELETE" && options.lineDeleteFailure) {
+        return Response.json({ message: "Failed to delete old lines" }, { status: 500 });
+      }
       if (method === "GET") {
         if (!options.path?.endsWith("/pdf")) assert.equal(url.searchParams.get("tenant_id"), `eq.${tenantId}`);
         if (options.lineReadFailure) return Response.json({ message: "Failed to read lines" }, { status: 500 });
@@ -388,6 +392,50 @@ test("refreshing a job invoice retains its discount and recalculates the deducti
   assert.equal(invoiceWrite.body.discount_amount, 20);
   assert.equal(invoiceWrite.body.vat_amount, 36);
   assert.equal(invoiceWrite.body.total, 216);
+});
+
+test("continuing a completed job updates the existing GBP 85 draft from current job charges", async t => {
+  const { response, writes } = await request(t, {
+    method: "post", path: "/jobs/:id/create-internal-invoice",
+    body: { reuse_existing: true },
+    existing: { subtotal: 85, total: 85, discount_type: null, discount_value: 0 },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual(await response.json(), { id: invoiceId, invoice_number: "INV-1", refreshed: true });
+  const invoiceWrite = writes.find(w => w.table === "invoices");
+  assert.ok(invoiceWrite);
+  assert.equal(invoiceWrite.method, "PATCH", "update the existing invoice instead of creating a duplicate");
+  assert.equal(invoiceWrite.body.subtotal, 200);
+  assert.equal(invoiceWrite.body.vat_amount, 40);
+  assert.equal(invoiceWrite.body.total, 240);
+  assert.ok(invoiceWrite.body.updated_at);
+  const itemWrite = writes.find(w => w.table === "invoice_line_items" && w.method === "POST");
+  assert.ok(itemWrite);
+  assert.ok(Array.isArray(itemWrite.body));
+  assert.equal(itemWrite.body[0].invoice_id, invoiceId);
+  assert.equal(itemWrite.body[0].unit_price, 200);
+  assert.equal(itemWrite.body[0].total, 200);
+});
+
+for (const status of ["sent", "overdue", "paid"]) {
+  test(`continuing a job does not change its ${status} invoice`, async t => {
+    const { response, writes } = await request(t, {
+      method: "post", path: "/jobs/:id/create-internal-invoice",
+      body: { reuse_existing: true }, existing: { status, total: 85 },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.deepEqual(await response.json(), { id: invoiceId, invoice_number: "INV-1", reused: true });
+    assert.equal(writes.length, 0);
+  });
+}
+
+test("refreshing a job reports failure when old invoice lines cannot be replaced", async t => {
+  const { response } = await request(t, {
+    method: "post", path: "/jobs/:id/create-internal-invoice",
+    body: { reuse_existing: true }, lineDeleteFailure: true,
+  });
+  assert.equal(response.status, 500);
+  assert.match((await response.json() as { error: string }).error, /Failed to replace invoice line items/);
 });
 
 test("refreshing a job cannot discard a fixed discount after prices fall", async t => {

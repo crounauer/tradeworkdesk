@@ -8,4 +8,5 @@
 
 export type GlobalSearchParams = {
   q: string;
+  customer_offset?: number;
 };

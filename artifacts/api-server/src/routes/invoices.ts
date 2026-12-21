@@ -2320,6 +2320,7 @@ router.post("/invoices/:id/create-job", ...protect, async (req: AuthenticatedReq
 // ─── CREATE FINAL INVOICE FROM JOB ─────────────────────────────────────────
 // POST /jobs/:id/create-internal-invoice
 // Creates a draft invoice from the job, including linked quote/converted-invoice lines when present.
+// Continuing a draft refreshes its job charges; issued invoices are only reused.
 router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: AuthenticatedRequest, res): Promise<void> => {
   const jobId = toSingleParam(req.params.id);
 
@@ -2346,7 +2347,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
       .order("created_at", { ascending: false });
     if (existingError) { res.status(500).json({ error: existingError.message }); return; }
     const existing = existingInvoices?.find((doc) => doc.status === "draft") || existingInvoices?.[0];
-    if (existing) {
+    if (existing && existing.status !== "draft") {
       res.json({ id: existing.id, invoice_number: existing.invoice_number, reused: true });
       return;
     }
@@ -2487,6 +2488,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
     const { error: updateErr } = await supabaseAdmin
       .from("invoices")
       .update({
+        updated_at: new Date().toISOString(),
         notes: sourceNotes,
         customer_notes: sourceCustomerNotes,
         works_order: sourceWorksOrder,
@@ -2503,7 +2505,8 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
     if (updateErr) { res.status(500).json({ error: updateErr.message || "Failed to refresh draft invoice" }); return; }
 
     const existingInvoiceId = (existingDraftInvoice as { id: string }).id;
-    await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", existingInvoiceId).eq("tenant_id", req.tenantId!);
+    const { error: deleteErr } = await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", existingInvoiceId).eq("tenant_id", req.tenantId!);
+    if (deleteErr) { res.status(500).json({ error: `Failed to replace invoice line items: ${deleteErr.message}` }); return; }
 
     if (mergedLineItems.length > 0) {
       const refreshedItems = mergedLineItems.map((l, i) =>

@@ -1246,6 +1246,7 @@ export interface CreateSignatureBody {
 }
 export interface SearchResults {
     customers?: Customer[];
+    customers_has_more?: boolean;
     properties?: Property[];
     appliances?: Appliance[];
     jobs?: JobListItem[];
@@ -1970,6 +1971,7 @@ export type UploadFileBody = {
 };
 export type GlobalSearchParams = {
     q: string;
+    customer_offset?: number;
 };
 export type GetCompletedByTechnicianParams = {
     date_from?: string;

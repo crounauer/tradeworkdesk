@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useGlobalSearch } from "@workspace/api-client-react";
+import { globalSearch } from "@workspace/api-client-react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
@@ -16,12 +17,20 @@ function SearchContent() {
     setQuery(initialQuery);
   }, []);
 
-  const { data, isLoading } = useGlobalSearch(
-    { q: query || "  " },
-  );
+  const { data: pages, isLoading, isError, isFetchNextPageError, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
+    queryKey: ["/api/search", query],
+    queryFn: ({ pageParam, signal }) => globalSearch({ q: query, customer_offset: pageParam }, { signal }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) => lastPage.customers_has_more
+      ? allPages.reduce((count, page) => count + (page.customers?.length || 0), 0)
+      : undefined,
+    enabled: query.trim().length >= 2,
+  });
+  const data = pages?.pages[0];
+  const customers = pages?.pages.flatMap((page) => page.customers || []) || [];
 
   const totalResults =
-    (data?.customers?.length || 0) +
+    customers.length +
     (data?.properties?.length || 0) +
     (data?.appliances?.length || 0) +
     (data?.jobs?.length || 0);
@@ -44,7 +53,7 @@ function SearchContent() {
         />
       </div>
 
-      {query.length >= 2 && (
+      {query.trim().length >= 2 && (
         <>
           {isLoading ? (
             <div className="space-y-3">
@@ -52,17 +61,19 @@ function SearchContent() {
                 <div key={i} className="h-16 bg-slate-100 rounded-xl animate-pulse" />
               ))}
             </div>
+          ) : isError && !data ? (
+            <p className="text-destructive text-center py-12">Search failed. Please try again.</p>
           ) : totalResults === 0 ? (
             <p className="text-muted-foreground text-center py-12">No results found for "{query}"</p>
           ) : (
             <div className="space-y-8">
-              {data?.customers && data.customers.length > 0 && (
+              {customers.length > 0 && (
                 <div>
                   <h2 className="font-bold text-lg mb-3 flex items-center gap-2">
-                    <Users className="w-5 h-5 text-blue-500" /> Customers ({data.customers.length})
+                    <Users className="w-5 h-5 text-blue-500" /> Customers ({customers.length}{hasNextPage ? "+" : ""})
                   </h2>
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {data.customers.map((c) => (
+                    {customers.map((c) => (
                       <Link key={c.id} href={`/customers/${c.id}`}>
                         <Card className="p-4 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer">
                           <p className="font-bold">{c.business_name || `${c.first_name} ${c.last_name}`}</p>
@@ -72,6 +83,17 @@ function SearchContent() {
                       </Link>
                     ))}
                   </div>
+                  {isFetchNextPageError && <p className="text-destructive mt-3">Could not load more customers. Please try again.</p>}
+                  {hasNextPage && (
+                    <button
+                      type="button"
+                      className="mt-3 text-sm font-medium text-primary hover:underline disabled:opacity-50"
+                      disabled={isFetchingNextPage}
+                      onClick={() => void fetchNextPage()}
+                    >
+                      {isFetchingNextPage ? "Loading..." : "Load more customers"}
+                    </button>
+                  )}
                 </div>
               )}
 

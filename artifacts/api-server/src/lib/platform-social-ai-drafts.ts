@@ -258,11 +258,7 @@ export async function generatePlatformFacebookDraft(
     const aiDraft = await generatePlatformAnalyticsFacebookDraft(insights, [], slot);
     let imageUrl: string | null = null;
     if (aiDraft.imageAction === "generate") {
-      try {
-        imageUrl = await generatePlatformSocialImage(aiDraft.imagePrompt);
-      } catch (error) {
-        console.warn("[platform-social-ai-drafts] Image generation unavailable; creating a text-only draft:", error);
-      }
+      imageUrl = await generatePlatformSocialImage(aiDraft.imagePrompt);
     }
 
     const { data: inserted, error: insertError } = await supabaseAdmin
@@ -303,6 +299,20 @@ export async function generatePlatformFacebookDraft(
 
   if (!draft) throw new Error("Failed to resolve AI draft");
   draft = await clearReusedDraftImage(draft);
+  if (draft.status === "draft" && !draft.image_url) {
+    const imageUrl = await generatePlatformSocialImage(`Illustrate this Facebook post: ${draft.content}`);
+    const { data: updated, error: imageError } = await supabaseAdmin
+      .from("platform_social_posts")
+      .update({ image_url: imageUrl })
+      .eq("id", draft.id)
+      .eq("status", "draft")
+      .is("image_url", null)
+      .select("*")
+      .maybeSingle();
+    if (imageError) throw new Error(`Failed to save AI draft image: ${imageError.message}`);
+    if (!updated) throw new Error("AI draft changed while generating its image. Please retry.");
+    draft = updated as PlatformDraft;
+  }
   const notificationSent = Boolean(draft.approval_notified_at);
   if (!notificationSent) await notifySuperAdmins(draft);
 

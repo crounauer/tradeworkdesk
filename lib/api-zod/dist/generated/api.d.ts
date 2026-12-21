@@ -9448,10 +9448,13 @@ export declare const GetJobSignaturesResponse: zod.ZodArray<zod.ZodObject<{
  */
 export declare const GlobalSearchQueryParams: zod.ZodObject<{
     q: zod.ZodString;
+    customer_offset: zod.ZodOptional<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
     q: string;
+    customer_offset?: number | undefined;
 }, {
     q: string;
+    customer_offset?: number | undefined;
 }>;
 export declare const GlobalSearchResponse: zod.ZodObject<{
     customers: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
@@ -9506,6 +9509,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         county?: string | null | undefined;
         postcode?: string | null | undefined;
     }>, "many">>;
+    customers_has_more: zod.ZodOptional<zod.ZodBoolean>;
     properties: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         customer_id: zod.ZodString;
@@ -9705,6 +9709,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         technician_name?: string | null | undefined;
     }>>, "many">>;
 }, "strip", zod.ZodTypeAny, {
+    customers_has_more?: boolean | undefined;
     properties?: {
         id: string;
         is_active: boolean;
@@ -9792,6 +9797,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         technician_name?: string | null | undefined;
     })[] | undefined;
 }, {
+    customers_has_more?: boolean | undefined;
     properties?: {
         id: string;
         is_active: boolean;

@@ -579,7 +579,7 @@ export default function JobDetail() {
   const linkedInvoice = linkedInvoiceQuery.data?.invoices.find((doc) => doc.status === "draft")
     || linkedInvoiceQuery.data?.invoices[0];
   const invoiceActionLabel = linkedInvoice
-    ? linkedInvoice.status === "draft" ? "Continue Invoice" : "View Invoice"
+    ? linkedInvoice.status === "draft" ? "Update & Continue Invoice" : "View Invoice"
     : "Create Invoice";
   const handleJobInvoice = async (completeFirst = false) => {
     if (invoiceWorkflowLock.current) return;
@@ -595,7 +595,7 @@ export default function JobDetail() {
     setInvoiceWorkflowBusy(true);
     try {
       if (completeFirst && !(await handleStatusChange("completed", "Complete"))) return;
-      if (linkedInvoice) {
+      if (linkedInvoice && linkedInvoice.status !== "draft") {
         navigate(`/invoices/${linkedInvoice.id}`);
         return;
       }
@@ -701,7 +701,7 @@ export default function JobDetail() {
   const invoiceActionDisabled = !isOnline || invoiceWorkflowBusy || updateJob.isPending
     || linkedInvoiceQuery.isPending || linkedInvoiceQuery.isError || followUpLoading || followUpError;
   const invoiceButton = (
-    <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={() => handleJobInvoice()} disabled={invoiceActionDisabled}>
+    <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={() => handleJobInvoice()} disabled={invoiceActionDisabled} title={linkedInvoice?.status === "draft" ? "Replace draft invoice charges with the latest job pricing before opening." : undefined}>
       {invoiceWorkflowBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Receipt className="w-4 h-4 mr-2" />}
       {invoiceWorkflowBusy ? "Opening Invoice..." : invoiceActionLabel}
     </Button>

@@ -44,18 +44,34 @@ interface ApplianceSearchRow {
 }
 
 const router: IRouter = Router();
+const CUSTOMER_PAGE_SIZE = 10;
+
+function customerSearchFilters(query: string): string {
+  const pattern = (value: string) => `"%${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}%"`;
+  const term = pattern(query);
+  const filters = ["business_name", "first_name", "last_name", "email", "phone", "postcode"]
+    .map((field) => `${field}.ilike.${term}`);
+  const words = query.split(/\s+/);
+  for (let i = 1; i < words.length; i++) {
+    filters.push(`and(first_name.ilike.${pattern(words.slice(0, i).join(" "))},last_name.ilike.${pattern(words.slice(i).join(" "))})`);
+  }
+  return filters.join(",");
+}
 
 router.get("/search", requireAuth, requireTenant, requirePlanFeature("job_management"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const query = GlobalSearchQueryParams.safeParse(req.query);
   if (!query.success) { res.status(400).json({ error: query.error.message }); return; }
 
-  const s = `%${query.data.q}%`;
+  const searchTerm = query.data.q.trim();
+  const s = `%${searchTerm}%`;
   const tid = req.tenantId;
+  const customerOffset = query.data.customer_offset ?? 0;
 
   let customersQ = supabaseAdmin
     .from("customers").select("*").eq("is_active", true)
-    .or(`business_name.ilike.${s},first_name.ilike.${s},last_name.ilike.${s},email.ilike.${s},phone.ilike.${s},postcode.ilike.${s}`)
-    .limit(10);
+    .or(customerSearchFilters(searchTerm))
+    .order("last_name").order("first_name").order("id")
+    .range(customerOffset, customerOffset + CUSTOMER_PAGE_SIZE);
   if (tid) customersQ = customersQ.eq("tenant_id", tid);
 
   let propertiesQ = supabaseAdmin
@@ -88,7 +104,11 @@ router.get("/search", requireAuth, requireTenant, requirePlanFeature("job_manage
     customersQ, propertiesQ, appliancesQ, jobsQuery,
   ]);
 
-  const matchedCustomerIds = (customersRes.data || []).map((customer) => customer.id);
+  const searchError = customersRes.error || propertiesRes.error || appliancesRes.error || jobsRes.error;
+  if (searchError) { res.status(500).json({ error: searchError.message }); return; }
+
+  const customers = (customersRes.data || []).slice(0, CUSTOMER_PAGE_SIZE);
+  const matchedCustomerIds = customers.map((customer) => customer.id);
   const matchedPropertyIds = (propertiesRes.data || []).map((property) => property.id);
 
   let jobsByRelatedRes: { data: JobSearchRow[] | null } = { data: null };
@@ -112,6 +132,7 @@ router.get("/search", requireAuth, requireTenant, requirePlanFeature("job_manage
     }
     jobsByRelatedQuery = jobsByRelatedQuery.or(relatedFilters.join(","));
     const relatedQueryResult = await jobsByRelatedQuery;
+    if (relatedQueryResult.error) { res.status(500).json({ error: relatedQueryResult.error.message }); return; }
     jobsByRelatedRes = { data: (relatedQueryResult.data as JobSearchRow[]) || [] };
   }
 
@@ -136,7 +157,8 @@ router.get("/search", requireAuth, requireTenant, requirePlanFeature("job_manage
   }));
 
   res.json(GlobalSearchResponse.parse({
-    customers: customersRes.data || [],
+    customers,
+    customers_has_more: (customersRes.data?.length || 0) > CUSTOMER_PAGE_SIZE,
     properties: propertiesRes.data || [],
     appliances: mappedAppliances,
     jobs: mappedJobs,

@@ -1751,6 +1751,12 @@ paths:
           required: true
           schema:
             type: string
+        - name: customer_offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
       responses:
         "200":
           description: Search results
@@ -3479,6 +3485,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Customer"
+        customers_has_more:
+          type: boolean
         properties:
           type: array
           items:
