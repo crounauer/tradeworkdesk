@@ -92,7 +92,7 @@ Approval questions
 ${questions.join("\n") || "- No approval needed yet."}
 
 No website changes have been made automatically. Review approved recommendations here:
-${APP_URL}/admin/platform
+${APP_URL}/platform/analytics?tab=marketing-site
 
 Next reviews: daily anomaly monitoring, Monday weekly analysis, and a monthly trend review.`;
 }

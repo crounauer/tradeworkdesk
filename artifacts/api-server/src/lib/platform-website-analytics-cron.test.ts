@@ -121,6 +121,8 @@ test("partial report retries retain the original content and skip successful rec
   ]);
   assert.equal(services.sends[1].key, services.sends[2].key);
   assert.deepEqual(services.sends[1].body, services.sends[2].body);
+  assert.match(String(services.sends[0].body.html), /\/platform\/analytics\?tab=marketing-site/);
+  assert.doesNotMatch(String(services.sends[0].body.html), /\/admin\/platform/);
   assert.ok([...services.deliveries.values()].every(row => JSON.parse(row.value).sent));
 });
 

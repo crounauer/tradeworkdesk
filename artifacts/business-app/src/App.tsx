@@ -898,6 +898,7 @@ function AppRouter() {
         <Route path="/tools/pump-head" component={PumpHeadRoute} />
         <Route path="/tools/hot-water-cost" component={HotWaterCostRoute} />
 
+        <Route path="/admin/platform">{() => <Redirect to="/platform/analytics?tab=marketing-site" />}</Route>
         <Route path="/platform/analytics" component={PlatformAnalyticsRoute} />
         <Route path="/platform/marketing-analytics">{() => <Redirect to="/platform/analytics?tab=marketing" />}</Route>
         <Route path="/platform/website-analytics">{() => <Redirect to="/platform/analytics?tab=websites" />}</Route>
