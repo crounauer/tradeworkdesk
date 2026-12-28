@@ -947,9 +947,7 @@ export default function PlatformTenantDetail() {
           </CardContent>
         </Card>
 
-      {tenant.plan_id && (plans || []).some((p: { id: string; is_legacy?: boolean }) =>
-        p.id === tenant.plan_id && p.is_legacy
-      ) && (
+      {tenant.plans?.is_legacy && (
         <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 text-sm">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <div className="flex-1">

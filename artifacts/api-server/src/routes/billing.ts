@@ -4,23 +4,24 @@ import { getStripe, requireStripe } from "../lib/stripe";
 import { supabaseAdmin } from "../lib/supabase";
 import { getCurrentUserCount, topUpAddonCredits, getStorageUsed, getEffectiveStorageLimit } from "../lib/tenant-limits";
 import { bustInitCache } from "./platform";
-import { matchesMonthlyGbpPrice } from "../lib/plan-stripe-price";
+import { matchesMonthlyGbpPrice, defaultBundleId, checkoutIssue, verifyMonthlyPlan, type MonthlyPlan } from "../lib/plan-stripe-price";
 
 const router = Router();
 
 const APP_URL = process.env.APP_URL || "https://tradeworkdesk.co.uk";
 
 // Returns the combined plan used for new subscriptions.
-async function getActivePlan() {
+async function getActivePlan(id = defaultBundleId) {
   const { data, error } = await supabaseAdmin
     .from("plans")
-    .select("id, stripe_price_id, stripe_per_seat_price_id, monthly_price, per_user_price")
-    .eq("id", "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33")
+    .select("id, stripe_price_id, stripe_per_seat_price_id, monthly_price, per_user_price, max_users")
+    .eq("id", id)
+    .neq("id", "00000000-0000-0000-0000-000000000000")
     .eq("is_active", true)
     .eq("is_legacy", false)
     .maybeSingle();
   if (error) throw new Error(`Failed to load the active plan: ${error.message}`);
-  return data as { id: string; stripe_price_id: string | null; stripe_per_seat_price_id: string | null; monthly_price: number; per_user_price: number | null } | null;
+  return data as (MonthlyPlan & { id: string }) | null;
 }
 
 /**
@@ -101,26 +102,20 @@ export async function syncSeats(tenantId: string): Promise<void> {
 }
 
 router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const stripeClient = await getStripe();
-
-  const plan = await getActivePlan();
+  const plan = await getActivePlan(req.body?.plan_id);
   if (!plan) { res.status(404).json({ error: "No active plan found" }); return; }
-  if (!plan.stripe_price_id || !plan.stripe_per_seat_price_id || plan.per_user_price == null) {
-    res.status(400).json({ error: "Stripe prices are not yet configured for this plan. Please contact support." });
-    return;
+  const stripeClient = await getStripe(false);
+  if (!stripeClient || !plan.stripe_price_id || !plan.stripe_per_seat_price_id) {
+    res.status(400).json({ error: "Checkout is unavailable. Please contact support." }); return;
   }
-
-  const [basePrice, seatPrice] = await Promise.all([
-    stripeClient.prices.retrieve(plan.stripe_price_id),
-    stripeClient.prices.retrieve(plan.stripe_per_seat_price_id),
-  ]);
-  if (!matchesMonthlyGbpPrice(basePrice, Number(plan.monthly_price)) || !matchesMonthlyGbpPrice(seatPrice, Number(plan.per_user_price))) {
-    res.status(400).json({ error: "Stripe prices do not match this plan. Please contact support." });
-    return;
-  }
+  const issue = await verifyMonthlyPlan(plan, id => stripeClient.prices.retrieve(id));
+  if (issue) { res.status(400).json({ error: issue }); return; }
 
   const { data: tenantRaw } = await supabaseAdmin.from("tenants").select("*").eq("id", req.tenantId!).single();
   if (!tenantRaw) { res.status(404).json({ error: "Tenant not found" }); return; }
+  if (tenantRaw.stripe_subscription_id) {
+    res.status(409).json({ error: "This account already has a subscription." }); return;
+  }
   const tenant = tenantRaw as { stripe_customer_id: string | null; contact_email?: string; company_name?: string };
 
   let customerId: string | undefined = tenant.stripe_customer_id ?? undefined;
@@ -157,7 +152,7 @@ router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"
     subscription_data: {
       metadata: {
         additional_user_price_id: plan.stripe_per_seat_price_id,
-        additional_user_amount_pence: String(seatPrice.unit_amount),
+        additional_user_amount_pence: String(Math.round(Number(plan.per_user_price) * 100)),
       },
     },
     success_url: `${APP_URL}/billing?success=1`,
@@ -179,7 +174,7 @@ router.post("/billing/checkout", requireAuth, requireTenant, requireRole("admin"
 router.get("/billing/plans", requireAuth, requireTenant, async (_req: AuthenticatedRequest, res): Promise<void> => {
   const { data, error } = await supabaseAdmin
     .from("plans")
-    .select("id, name, description, monthly_price, annual_price, per_user_price, max_users, is_popular, sort_order")
+    .select("id, name, description, monthly_price, annual_price, per_user_price, max_users, is_popular, sort_order, stripe_price_id, stripe_per_seat_price_id")
     .eq("is_active", true)
     .eq("is_legacy", false)
     .neq("id", "00000000-0000-0000-0000-000000000000")
@@ -187,7 +182,10 @@ router.get("/billing/plans", requireAuth, requireTenant, async (_req: Authentica
     .order("sort_order", { ascending: true });
 
   if (error) { res.status(500).json({ error: error.message }); return; }
-  res.json(data ?? []);
+  res.json((data ?? []).map(plan => {
+    const { stripe_price_id, stripe_per_seat_price_id, ...fields } = plan;
+    return { ...fields, is_default: plan.id === defaultBundleId, checkout_configured: !checkoutIssue(plan) };
+  }));
 });
 
 router.get("/billing/seat-price", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -216,16 +214,7 @@ router.post("/billing/switch-plan", requireAuth, requireTenant, requireRole("adm
   const { plan_id } = req.body as { plan_id: string };
   if (!plan_id) { res.status(400).json({ error: "plan_id is required" }); return; }
 
-  // Validate target plan
-  const { data: newPlan } = await supabaseAdmin
-    .from("plans")
-    .select("id, name, stripe_price_id, monthly_price")
-    .eq("id", plan_id)
-    .eq("is_active", true)
-    .eq("is_legacy", false)
-    .neq("id", "00000000-0000-0000-0000-000000000000")
-    .maybeSingle();
-
+  const newPlan = await getActivePlan(plan_id);
   if (!newPlan) { res.status(404).json({ error: "Plan not found or inactive" }); return; }
 
   // Get current tenant
@@ -239,40 +228,34 @@ router.post("/billing/switch-plan", requireAuth, requireTenant, requireRole("adm
   if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
   if (tenant.plan_id === plan_id) { res.json({ success: true }); return; }
 
-  // Update plan in DB
-  await supabaseAdmin
-    .from("tenants")
-    .update({ plan_id } as Record<string, unknown>)
-    .eq("id", req.tenantId!);
-
-  // If active Stripe subscription, update the subscription item to the new plan price
-  if (tenant.stripe_subscription_id && newPlan.stripe_price_id) {
-    const stripeClient = requireStripe(false);
-    if (stripeClient) {
-      try {
-        // Get all plan price IDs so we can identify the main plan item
-        const { data: allPlans } = await supabaseAdmin
-          .from("plans")
-          .select("stripe_price_id")
-          .not("stripe_price_id", "is", null);
-        const planPriceIds = new Set((allPlans ?? []).map(p => p.stripe_price_id).filter(Boolean));
-
-        const sub = await stripeClient.subscriptions.retrieve(tenant.stripe_subscription_id, {
-          expand: ["items"],
-        });
-        const mainItem = sub.items.data.find(item => planPriceIds.has(item.price.id));
-
-        if (mainItem) {
-          await stripeClient.subscriptions.update(tenant.stripe_subscription_id, {
-            items: [{ id: mainItem.id, price: newPlan.stripe_price_id }],
-            proration_behavior: "always_invoice",
-          });
-        }
-      } catch (err) {
-        // Non-fatal — DB is already updated, log for investigation
-        console.error("[switch-plan] Stripe update failed:", err);
-      }
-    }
+  if (!tenant.stripe_subscription_id) {
+    res.status(409).json({ error: "Complete checkout before changing paid plans." }); return;
+  }
+  const client = await getStripe(false);
+  if (!client || !newPlan.stripe_price_id || !newPlan.stripe_per_seat_price_id) {
+    res.status(409).json({ error: "Checkout is unavailable for this plan." }); return;
+  }
+  const issue = await verifyMonthlyPlan(newPlan, id => client.prices.retrieve(id));
+  if (issue) { res.status(409).json({ error: issue }); return; }
+  const { data: previous } = await supabaseAdmin.from("plans").select("stripe_price_id").eq("id", tenant.plan_id!).maybeSingle();
+  const sub = await client.subscriptions.retrieve(tenant.stripe_subscription_id);
+  const main = sub.items.data.find(item => item.price.id === previous?.stripe_price_id);
+  if (!main || sub.metadata.additional_user_price_id !== newPlan.stripe_per_seat_price_id) {
+    res.status(409).json({ error: "Contact support to review existing subscription pricing before switching." }); return;
+  }
+  try {
+    await client.subscriptions.update(sub.id, {
+      items: [{ id: main.id, price: newPlan.stripe_price_id }],
+      proration_behavior: "always_invoice",
+      payment_behavior: "error_if_incomplete",
+    });
+  } catch {
+    res.status(502).json({ error: "Stripe could not confirm the plan change." }); return;
+  }
+  const { error, data: updated } = await supabaseAdmin.from("tenants")
+    .update({ plan_id } as Record<string, unknown>).eq("id", req.tenantId!).select("id").single();
+  if (error || !updated) {
+    res.status(500).json({ error: "Stripe updated the subscription. Contact support to reconcile your plan." }); return;
   }
 
   bustInitCache(req.tenantId!);

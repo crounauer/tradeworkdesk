@@ -26,3 +26,17 @@ test("rejects incorrect Stripe amounts, currencies, frequencies and inactive pri
   assert.equal(matchesMonthlyGbpPrice({ ...monthly, tax_behavior: "inclusive" }, 17.50), false);
   assert.equal(matchesMonthlyGbpPrice({ ...monthly, recurring: { ...monthly.recurring!, usage_type: "metered" } }, 17.50), false);
 });
+
+import { checkoutIssue, verifyMonthlyPlan } from "./plan-stripe-price";
+
+test("checkout requires distinct matching prices and two included users", async () => {
+  const plan = { monthly_price: 17.5, per_user_price: 2, max_users: 2,
+    stripe_price_id: "base", stripe_per_seat_price_id: "seat" };
+  const retrieve = async (id: string) => id === "base" ? monthly : { ...monthly, unit_amount: 200 };
+  assert.equal(await verifyMonthlyPlan(plan, retrieve), null);
+  assert.ok(checkoutIssue({ ...plan, stripe_price_id: null }));
+  assert.ok(checkoutIssue({ ...plan, stripe_per_seat_price_id: "base" }));
+  assert.ok(checkoutIssue({ ...plan, max_users: 3 }));
+  assert.ok(await verifyMonthlyPlan({ ...plan, per_user_price: 5 }, retrieve));
+  assert.ok(await verifyMonthlyPlan(plan, async () => { throw new Error(); }));
+});

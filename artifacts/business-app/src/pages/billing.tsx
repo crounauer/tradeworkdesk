@@ -61,6 +61,8 @@ interface BillingCreditsRow {
 }
 
 interface AvailablePlan {
+  is_default: boolean;
+  checkout_configured: boolean;
   id: string;
   name: string;
   description: string | null;
@@ -345,12 +347,13 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  const defaultCheckout = availablePlans?.find(plan => plan.is_default && plan.checkout_configured);
   const checkoutMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (planId: string) => {
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ plan_id: planId }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -434,8 +437,8 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
               </div>
               {isAdmin && (
                 <div className="sm:ml-auto">
-                  <Button onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}>
-                    {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Start Paid Plan"}
+                  <Button onClick={() => defaultCheckout && checkoutMutation.mutate(defaultCheckout.id)} disabled={!defaultCheckout || checkoutMutation.isPending}>
+                    {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : defaultCheckout ? "Start Paid Plan" : "Checkout unavailable"}
                   </Button>
                 </div>
               )}
@@ -452,8 +455,8 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
             <p>Start a paid plan to restore full site access.</p>
           </div>
           {isAdmin && (
-            <Button size="sm" onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}>
-              {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Start Paid Plan"}
+            <Button size="sm" onClick={() => defaultCheckout && checkoutMutation.mutate(defaultCheckout.id)} disabled={!defaultCheckout || checkoutMutation.isPending}>
+              {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : defaultCheckout ? "Start Paid Plan" : "Checkout unavailable"}
             </Button>
           )}
         </div>
@@ -481,8 +484,8 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
             <p className="font-semibold">{(isTrialExpiredSuspended || isNoPaidPlanSuspended) ? "Trial ended" : "Account suspended"}</p>
             <p>{(isTrialExpiredSuspended || isNoPaidPlanSuspended) ? "Start a paid plan to restore access." : "Your account has been suspended. Please contact support to resolve this."}</p>
             {isAdmin && (isTrialExpiredSuspended || isNoPaidPlanSuspended) && (
-              <Button size="sm" className="mt-2" onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}>
-                {checkoutMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Start Paid Plan"}
+              <Button size="sm" className="mt-2" onClick={() => defaultCheckout && checkoutMutation.mutate(defaultCheckout.id)} disabled={!defaultCheckout || checkoutMutation.isPending}>
+                {checkoutMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : defaultCheckout ? "Start Paid Plan" : "Checkout unavailable"}
               </Button>
             )}
           </div>
@@ -500,7 +503,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
             <div className={availablePlans.length===1?"grid gap-4":"grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {availablePlans.map(plan => {
                 const isCurrent = currentPlanId === plan.id;
-                const isSwitching = switchPlanMutation.isPending;
+                const isSwitching = switchPlanMutation.isPending || checkoutMutation.isPending;
                 const bullets = PLAN_BULLETS[plan.name] ?? (plan.description ? [plan.description] : []);
                 const PlanIcon = plan.name === "Website Builder" ? Globe : plan.name === "Bundle" ? Package : Briefcase;
                 return (
@@ -554,10 +557,10 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                         size="sm"
                         variant={plan.is_popular ? "default" : "outline"}
                         className="w-full mt-auto"
-                        disabled={isSwitching}
-                        onClick={() => switchPlanMutation.mutate(plan.id)}
+                        disabled={isSwitching || !plan.checkout_configured || !tenantInfo}
+                        onClick={() => tenantInfo?.stripe_subscription_id ? switchPlanMutation.mutate(plan.id) : checkoutMutation.mutate(plan.id)}
                       >
-                        {isSwitching ? <Loader2 className="w-4 h-4 animate-spin" /> : `Switch to ${plan.name}`}
+                        {isSwitching ? <Loader2 className="w-4 h-4 animate-spin" /> : !plan.checkout_configured ? "Checkout unavailable" : tenantInfo?.stripe_subscription_id ? `Switch to ${plan.name}` : "Continue to checkout"}
                       </Button>
                     )}
                     {isCurrent && (
@@ -599,8 +602,8 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
             )}
             <div className="ml-auto flex gap-2">
               {isAdmin && tenantInfo.status === "trial" && (
-                <Button size="sm" onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}>
-                  {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Start Paid Plan"}
+                <Button size="sm" onClick={() => defaultCheckout && checkoutMutation.mutate(defaultCheckout.id)} disabled={!defaultCheckout || checkoutMutation.isPending}>
+                  {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : defaultCheckout ? "Start Paid Plan" : "Checkout unavailable"}
                 </Button>
               )}
               {isAdmin && tenantInfo.status === "active" && tenantInfo.stripe_subscription_id && (

@@ -10,7 +10,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, requireSuperAdmin, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendBetaInviteCodeEmail, sendSimpleNotification, sendWelcomeEmail } from "../lib/email";
 import { notifySuperAdminsPlatformIncident } from "../lib/support-ticket-notifications";
-import { stripe } from "../lib/stripe";
+import { defaultBundleId, verifyMonthlyPlan, type MonthlyPlan } from "../lib/plan-stripe-price";
+import { stripe, getStripe } from "../lib/stripe";
 import { getEffectiveLimits, getEffectiveLimitsFromCache, getCurrentUserCount, getJobsThisMonth, grantTrialUsageCredits } from "../lib/tenant-limits";
 import { addDomainToFly, removeDomainFromFly } from "../lib/fly-certs";
 
@@ -695,7 +696,7 @@ router.get("/platform/stats", requireAuth, requireSuperAdmin, async (_req, res):
     supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
     supabaseAdmin.from("tenants").select("id", { count: "exact", head: true }).eq("status", "active"),
     supabaseAdmin.from("tenants").select("id", { count: "exact", head: true }).eq("status", "trial"),
-    supabaseAdmin.from("plans").select("id, name, monthly_price").eq("is_active", true).order("sort_order"),
+    supabaseAdmin.from("plans").select("id, name, monthly_price").eq("is_active", true).eq("is_legacy", false).order("sort_order"),
   ]);
 
   res.json({
@@ -925,6 +926,8 @@ router.post("/platform/tenants/:id/switch-plan", requireAuth, requireSuperAdmin,
     .select("id, name")
     .eq("id", plan_id)
     .eq("is_active", true)
+    .eq("is_legacy", false)
+    .gt("monthly_price", 0)
     .maybeSingle();
 
   if (!newPlan) { res.status(404).json({ error: "Plan not found or inactive" }); return; }
@@ -933,10 +936,11 @@ router.post("/platform/tenants/:id/switch-plan", requireAuth, requireSuperAdmin,
     .from("tenants")
     .update({ plan_id } as Record<string, unknown>)
     .eq("id", id)
+    .is("stripe_subscription_id", null)
     .select("id, plan_id")
     .single();
 
-  if (tErr || !tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
+  if (tErr || !tenant) { res.status(409).json({ error: "Unable to assign plan. Existing subscriptions must change through billing." }); return; }
 
   await supabaseAdmin.from("platform_audit_log").insert({
     actor_id: req.userId,
@@ -1444,15 +1448,24 @@ router.get("/platform/plans/public", async (_req, res): Promise<void> => {
 
   let result: any = await supabaseAdmin.from("plans").select(fullSelect).eq("is_active", true).eq("is_legacy", false).neq("id", freePlanId).order("sort_order", { ascending: true });
   if (result.error?.code === "42703") {
-    result = await supabaseAdmin.from("plans").select(basicSelect).eq("is_active", true).neq("id", freePlanId).order("sort_order", { ascending: true });
+    result = await supabaseAdmin.from("plans").select(basicSelect).eq("is_active", true).eq("is_legacy", false).neq("id", freePlanId).order("sort_order", { ascending: true });
   }
   if (result.error) { res.status(500).json({ error: result.error.message }); return; }
   res.json(result.data || []);
 });
 
+const freePlanId = "00000000-0000-0000-0000-000000000000";
+
+async function validatePlanPrices(plan: MonthlyPlan) {
+  if (!plan.stripe_price_id && !plan.stripe_per_seat_price_id) return null;
+  const client = await getStripe(false);
+  if (!client) return "Connect Stripe before saving price IDs.";
+  return verifyMonthlyPlan(plan, id => client.prices.retrieve(id));
+}
+
 router.get("/platform/plans", requireAuth, requireSuperAdmin, async (_req, res): Promise<void> => {
   const { data, error } = await supabaseAdmin
-    .from("plans").select("*").order("sort_order");
+    .from("plans").select("*").eq("is_legacy", false).order("sort_order");
   if (error) { res.status(500).json({ error: error.message }); return; }
   res.json(data || []);
 });
@@ -1469,7 +1482,9 @@ router.post("/platform/plans", requireAuth, requireSuperAdmin, async (req: Authe
     monthly_price: monthly_price || 0,
     annual_price: annual_price || 0,
     per_user_price: per_user_price ?? null,
-    max_users: max_users || 5,
+    max_users: max_users || 2,
+    is_active: req.body.is_active === true,
+    is_legacy: false,
     is_popular: is_popular || false,
     sort_order: (count || 0) + 1,
     stripe_price_id: stripe_price_id || null,
@@ -1477,12 +1492,9 @@ router.post("/platform/plans", requireAuth, requireSuperAdmin, async (req: Authe
     stripe_per_seat_price_id: stripe_per_seat_price_id || null,
   };
 
-  let result = await supabaseAdmin.from("plans").insert(fullPayload).select().single();
-
-  if (result.error?.code === "42703") {
-    const { per_user_price: _a, is_popular: _c, ...basePayload } = fullPayload;
-    result = await supabaseAdmin.from("plans").insert(basePayload).select().single();
-  }
+  const issue = await validatePlanPrices(fullPayload);
+  if (issue) { res.status(400).json({ error: issue }); return; }
+  const result = await supabaseAdmin.from("plans").insert(fullPayload).select().single();
 
   const { data, error } = result;
   if (error) { res.status(500).json({ error: error.message }); return; }
@@ -1553,20 +1565,20 @@ router.put("/platform/settings/:key", requireAuth, requireSuperAdmin, async (req
 router.patch("/platform/plans/:id", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { id } = req.params;
   const allowed = ["name", "description", "monthly_price", "annual_price", "per_user_price", "max_users", "is_active", "is_popular", "sort_order", "stripe_price_id", "stripe_price_id_annual", "stripe_per_seat_price_id"];
-  const patchOnlyNew = ["per_user_price", "is_popular"];
+
 
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in req.body) updates[key] = req.body[key];
   }
 
-  let result = await supabaseAdmin.from("plans").update(updates).eq("id", id).select().single();
-
-  if (result.error?.code === "42703") {
-    const fallbackUpdates = { ...updates };
-    for (const key of patchOnlyNew) delete fallbackUpdates[key];
-    result = await supabaseAdmin.from("plans").update(fallbackUpdates).eq("id", id).select().single();
+  const { data: current } = await supabaseAdmin.from("plans").select("*").eq("id", id).eq("is_legacy", false).maybeSingle();
+  if (!current) { res.status(404).json({ error: "Plan not found" }); return; }
+  if (id !== freePlanId) {
+    const issue = await validatePlanPrices({ ...current, ...updates } as MonthlyPlan);
+    if (issue) { res.status(400).json({ error: issue }); return; }
   }
+  const result = await supabaseAdmin.from("plans").update(updates).eq("id", id).eq("is_legacy", false).select().single();
 
   const { data, error } = result;
   if (error || !data) { res.status(404).json({ error: "Plan not found" }); return; }
@@ -1586,14 +1598,18 @@ router.patch("/platform/plans/:id", requireAuth, requireSuperAdmin, async (req: 
 router.delete("/platform/plans/:id", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { id } = req.params;
 
-  const { count } = await supabaseAdmin
+  if (id === defaultBundleId || id === freePlanId) {
+    res.status(409).json({ error: "This plan is required by the application." }); return;
+  }
+  const { count, error: countError } = await supabaseAdmin
     .from("tenants").select("id", { count: "exact", head: true }).eq("plan_id", id);
-  if (count && count > 0) {
+  if (countError || count == null) { res.status(500).json({ error: "Unable to verify plan usage" }); return; }
+  if (count > 0) {
     res.status(409).json({ error: `Cannot delete plan: ${count} tenant(s) are currently using it.` });
     return;
   }
 
-  const { error } = await supabaseAdmin.from("plans").delete().eq("id", id);
+  const { error } = await supabaseAdmin.from("plans").delete().eq("id", id).eq("is_legacy", false).select("id").single();
   if (error) { res.status(500).json({ error: error.message }); return; }
 
   await supabaseAdmin.from("platform_audit_log").insert({
@@ -1610,26 +1626,21 @@ router.delete("/platform/plans/:id", requireAuth, requireSuperAdmin, async (req:
 
 router.post("/platform/plans/:id/sync-stripe", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
   const { id } = req.params;
-  const { stripe_price_id, stripe_price_id_annual } = req.body as { stripe_price_id?: string; stripe_price_id_annual?: string };
-
-  if (!stripe_price_id && !stripe_price_id_annual) {
-    res.status(400).json({ error: "Provide at least stripe_price_id or stripe_price_id_annual" });
-    return;
+  const { data: current } = await supabaseAdmin.from("plans").select("*").eq("id", id).eq("is_legacy", false).maybeSingle();
+  if (!current || id === freePlanId) { res.status(404).json({ error: "Paid plan not found" }); return; }
+  const updates: Record<string, string> = {};
+  for (const key of ["stripe_price_id", "stripe_per_seat_price_id", "stripe_price_id_annual"]) {
+    if (req.body[key]) updates[key] = req.body[key];
   }
-
-  const updates: Record<string, string | null> = {};
-  if (stripe_price_id !== undefined) updates.stripe_price_id = stripe_price_id || null;
-  if (stripe_price_id_annual !== undefined) updates.stripe_price_id_annual = stripe_price_id_annual || null;
-
-  if (stripe) {
-    for (const [field, priceId] of Object.entries(updates)) {
-      if (!priceId) continue;
-      try {
-        await stripe.prices.retrieve(priceId);
-      } catch {
-        res.status(400).json({ error: `Invalid Stripe Price ID for ${field}: ${priceId}` });
-        return;
-      }
+  if (!Object.keys(updates).length) { res.status(400).json({ error: "Provide a Stripe price ID" }); return; }
+  const issue = await validatePlanPrices({ ...current, ...updates } as MonthlyPlan);
+  if (issue) { res.status(400).json({ error: issue }); return; }
+  if (updates.stripe_price_id_annual) {
+    try {
+      const client = await getStripe();
+      await client.prices.retrieve(updates.stripe_price_id_annual);
+    } catch {
+      res.status(400).json({ error: "Cannot verify annual Stripe price" }); return;
     }
   }
 
