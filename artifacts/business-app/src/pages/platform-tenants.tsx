@@ -18,8 +18,16 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function PlatformTenants() {
+  const initialStatus = (() => {
+    try {
+      const status = new URLSearchParams(window.location.search).get("status") || "";
+      return ["trial", "active", "suspended", "cancelled"].includes(status) ? status : "";
+    } catch {
+      return "";
+    }
+  })();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [showAdd, setShowAdd] = useState(false);
   const [addForm, setAddForm] = useState({ company_name: "", contact_name: "", contact_email: "", contact_phone: "" });
   const { toast } = useToast();

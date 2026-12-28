@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Users, CreditCard, Clock, DollarSign, TrendingUp, Mail, Loader2, CheckCircle2, Globe, BarChart3, Target, UserPlus } from "lucide-react";
+import { Building2, Users, CreditCard, Clock, PoundSterling, TrendingUp, Mail, Loader2, CheckCircle2, Globe, BarChart3, Target, UserPlus } from "lucide-react";
 import { Link } from "wouter";
 
 type HealthStatus = "healthy" | "degraded" | "down";
@@ -30,6 +30,38 @@ type PlatformHealthResponse = {
   services: Record<string, PlatformServiceHealth>;
   issues: Array<{ service: string; check: string; error: string; status_code?: number }>;
 };
+
+const metricCardClass = "group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+
+function MetricCard({
+  href,
+  label,
+  value,
+  icon,
+  iconClass,
+}: {
+  href: string;
+  label: string;
+  value: string | number;
+  icon: ReactNode;
+  iconClass: string;
+}) {
+  return (
+    <Link href={href} className={metricCardClass} aria-label={`Open ${label}`}>
+      <Card className="h-full transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
+        <CardContent className="p-6 flex items-center gap-4">
+          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${iconClass}`}>
+            {icon}
+          </div>
+          <div>
+            <p className="text-2xl font-bold">{value}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
 
 function statusPillClass(status: HealthStatus): string {
   if (status === "healthy") return "bg-emerald-100 text-emerald-700";
@@ -204,61 +236,41 @@ export default function PlatformDashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <Card>
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
-                <Building2 className="w-6 h-6 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats?.total_tenants || 0}</p>
-                <p className="text-sm text-muted-foreground">Total Companies</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center">
-                <Building2 className="w-6 h-6 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats?.active_tenants || 0}</p>
-                <p className="text-sm text-muted-foreground">Active</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">
-                <Clock className="w-6 h-6 text-amber-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats?.trial_tenants || 0}</p>
-                <p className="text-sm text-muted-foreground">On Trial</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
-                <Users className="w-6 h-6 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats?.total_users || 0}</p>
-                <p className="text-sm text-muted-foreground">Total Users</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                <DollarSign className="w-6 h-6 text-emerald-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mrrData?.mrr != null ? `$${Number(mrrData.mrr).toLocaleString()}` : "$0"}</p>
-                <p className="text-sm text-muted-foreground">MRR</p>
-              </div>
-            </CardContent>
-          </Card>
+          <MetricCard
+            href="/platform/tenants"
+            label="Total Companies"
+            value={stats?.total_tenants || 0}
+            icon={<Building2 className="w-6 h-6 text-blue-600" />}
+            iconClass="bg-blue-100"
+          />
+          <MetricCard
+            href="/platform/tenants?status=active"
+            label="Active"
+            value={stats?.active_tenants || 0}
+            icon={<Building2 className="w-6 h-6 text-green-600" />}
+            iconClass="bg-green-100"
+          />
+          <MetricCard
+            href="/platform/tenants?status=trial"
+            label="On Trial"
+            value={stats?.trial_tenants || 0}
+            icon={<Clock className="w-6 h-6 text-amber-600" />}
+            iconClass="bg-amber-100"
+          />
+          <MetricCard
+            href="/platform/tenants"
+            label="Total Users"
+            value={stats?.total_users || 0}
+            icon={<Users className="w-6 h-6 text-purple-600" />}
+            iconClass="bg-purple-100"
+          />
+          <MetricCard
+            href="/platform/tenants?status=active"
+            label="MRR"
+            value={mrrData?.mrr != null ? `£${Number(mrrData.mrr).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "£0.00"}
+            icon={<PoundSterling className="w-6 h-6 text-emerald-600" />}
+            iconClass="bg-emerald-100"
+          />
         </div>
       )}
 
