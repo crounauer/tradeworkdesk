@@ -139,6 +139,10 @@ router.delete("/admin/users/:id", requireAuth, requireTenant, requireRole("admin
       return;
     }
     targetProfile = profile as Record<string, unknown>;
+    if (profile.role === "super_admin") {
+      res.status(409).json({ error: "Platform administrator accounts cannot be deleted from a tenant." });
+      return;
+    }
   }
 
   try {

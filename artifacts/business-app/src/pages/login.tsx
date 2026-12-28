@@ -53,6 +53,12 @@ export default function Login() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("password_reset") === "1") {
+      toast({ title: "Password updated", description: "Sign in with your new password." });
+    }
+  }, [toast]);
+
+  useEffect(() => {
     if (mfaPending) {
       initMfaFromPending();
     }

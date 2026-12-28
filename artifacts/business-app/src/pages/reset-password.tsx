@@ -1,6 +1,6 @@
 import { DeskAuth } from "@/components/desk-auth";
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ export default function ResetPassword() {
   const [ready, setReady] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   useEffect(() => {
     let active = true;
@@ -73,11 +74,14 @@ export default function ResetPassword() {
 
       toast({
         title: "Password updated",
-        description: "You can now sign in with your new password.",
+        description: "Sign in with your new password.",
       });
 
-      setPassword("");
-      setConfirmPassword("");
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        console.error("[password-reset] Failed to end recovery session:", signOutError.message);
+      }
+      navigate("/login?password_reset=1");
     } catch (err) {
       toast({
         title: "Reset failed",

@@ -7,7 +7,6 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { usePlanFeatures } from "@/hooks/use-plan-features";
-import AddToHomeScreen from "@/components/add-to-homescreen";
 import { useInitData } from "@/hooks/use-init-data";
 import { useHomepageData } from "@/hooks/use-homepage-data";
 import { useCalendarData } from "@/hooks/use-calendar-data";
@@ -396,7 +395,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <AddToHomeScreen />
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 pb-1">
         <h1 className="flex-1 text-3xl font-display font-bold text-foreground">Dashboard</h1>

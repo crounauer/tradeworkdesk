@@ -21,11 +21,11 @@ export default defineConfig({
     manifest: {
       name: "TradeWorkDesk",
       short_name: "TradeWorkDesk",
-      description: "Professional Boiler Service Management",
+      description: "Websites and job management for UK trade businesses",
       start_url: basePath,
-      display: "standalone",
-      background_color: "#f8fafc",
-      theme_color: "#1d4ed8",
+      display: "browser",
+      background_color: "#f5f7f4",
+      theme_color: "#006b57",
       icons: [{
         src: "icon-192.png",
         sizes: "192x192",

@@ -266,7 +266,7 @@ export default function PlatformDashboard() {
           />
           <MetricCard
             href="/platform/tenants?status=active"
-            label="MRR"
+            label="Billable MRR"
             value={mrrData?.mrr != null ? `£${Number(mrrData.mrr).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "£0.00"}
             icon={<PoundSterling className="w-6 h-6 text-emerald-600" />}
             iconClass="bg-emerald-100"

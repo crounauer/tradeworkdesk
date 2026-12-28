@@ -14,6 +14,7 @@ import { notifySuperAdminsPlatformIncident } from "../lib/support-ticket-notific
 import { defaultBundleId, verifyMonthlyPlan, type MonthlyPlan } from "../lib/plan-stripe-price";
 import { stripe, getStripe } from "../lib/stripe";
 import { getEffectiveLimits, getEffectiveLimitsFromCache, getCurrentUserCount, getJobsThisMonth, grantTrialUsageCredits } from "../lib/tenant-limits";
+import { billableSubscriptionIds, calculateStripeMrr } from "../lib/platform-mrr";
 import { addDomainToFly, removeDomainFromFly } from "../lib/fly-certs";
 
 function sha256hex(data: string): string {
@@ -1103,6 +1104,16 @@ router.post("/platform/tenants", requireAuth, requireSuperAdmin, async (req: Aut
     return;
   }
 
+  const { data: protectedProfile } = await supabaseAdmin.from("profiles")
+    .select("id")
+    .eq("role", "super_admin")
+    .ilike("email", String(contact_email).trim())
+    .maybeSingle();
+  if (protectedProfile) {
+    res.status(409).json({ error: "This email belongs to a platform administrator and cannot be used as a company login." });
+    return;
+  }
+
   let trialDays = 30;
   try {
     const { data: setting } = await supabaseAdmin
@@ -1231,7 +1242,7 @@ router.delete("/platform/tenants/:id", requireAuth, requireSuperAdmin, async (re
   const { data: tenant } = await supabaseAdmin.from("tenants").select("company_name").eq("id", id).single();
   if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
 
-  const { data: users } = await supabaseAdmin.from("profiles").select("id, email").eq("tenant_id", id);
+  const { data: users } = await supabaseAdmin.from("profiles").select("id, email, role, is_active").eq("tenant_id", id);
   const userCount = users?.length || 0;
 
   if (userCount > 0 && !confirm) {
@@ -1245,6 +1256,8 @@ router.delete("/platform/tenants/:id", requireAuth, requireSuperAdmin, async (re
   }
 
   if (userCount > 0 && users) {
+    const protectedUsers = users.filter((user) => user.role === "super_admin");
+    const deletableUsers = users.filter((user) => user.role !== "super_admin");
     const fallbackTenantId = await resolveFallbackTenantId(id);
     if (!fallbackTenantId) {
       res.status(409).json({
@@ -1255,7 +1268,7 @@ router.delete("/platform/tenants/:id", requireAuth, requireSuperAdmin, async (re
     }
 
     const failedAuthDeletes: string[] = [];
-    for (const user of users) {
+    for (const user of deletableUsers) {
       const { error: deleteAuthError } = await supabaseAdmin.auth.admin.deleteUser(user.id);
       if (deleteAuthError) {
         failedAuthDeletes.push(user.id);
@@ -1277,15 +1290,21 @@ router.delete("/platform/tenants/:id", requireAuth, requireSuperAdmin, async (re
 
     if (remainingProfiles && remainingProfiles.length > 0) {
       const remainingProfileIds = remainingProfiles.map((p) => p.id);
+      const protectedProfileIds = new Set(protectedUsers.map((user) => user.id));
       const { error: rehomeProfilesError } = await supabaseAdmin
         .from("profiles")
-        .update({ tenant_id: fallbackTenantId, is_active: false })
+        .update({ tenant_id: fallbackTenantId })
         .in("id", remainingProfileIds)
         .eq("tenant_id", id);
 
       if (rehomeProfilesError) {
         res.status(500).json({ error: rehomeProfilesError.message });
         return;
+      }
+      if (remainingProfileIds.some((profileId) => !protectedProfileIds.has(profileId))) {
+        await supabaseAdmin.from("profiles")
+          .update({ is_active: false })
+          .in("id", remainingProfileIds.filter((profileId) => !protectedProfileIds.has(profileId)));
       }
 
       if (failedAuthDeletes.length > 0) {
@@ -1332,7 +1351,11 @@ router.delete("/platform/tenants/:id", requireAuth, requireSuperAdmin, async (re
     event_type: "tenant_deleted",
     entity_type: "tenant",
     entity_id: id,
-    detail: { company_name: tenant.company_name, users_deleted: userCount },
+    detail: {
+      company_name: tenant.company_name,
+      users_deleted: users?.filter((user) => user.role !== "super_admin").length || 0,
+      super_admins_preserved: users?.filter((user) => user.role === "super_admin").length || 0,
+    },
   });
 
   res.sendStatus(204);
@@ -2385,9 +2408,23 @@ router.get("/me/tenant", requireAuth, async (req: AuthenticatedRequest, res): Pr
 });
 
 router.get("/platform/stats/mrr", requireAuth, requireSuperAdmin, async (_req, res): Promise<void> => {
+  const { data: linkedTenants, error: linkedTenantsError } = await supabaseAdmin
+    .from("tenants")
+    .select("id, status, stripe_subscription_id, notes")
+    .eq("status", "active")
+    .not("stripe_subscription_id", "is", null);
+  if (linkedTenantsError) {
+    res.status(500).json({ error: "Unable to calculate MRR" });
+    return;
+  }
+
+  const subscriptionIds = billableSubscriptionIds(
+    (linkedTenants || []) as Array<{ status: string; stripe_subscription_id: string | null; notes: string | null }>,
+  );
+
   if (stripe) {
     try {
-      let mrr = 0;
+      const subscriptions: Array<Parameters<typeof calculateStripeMrr>[0][number]> = [];
       let hasMore = true;
       let startingAfter: string | undefined;
       while (hasMore) {
@@ -2397,23 +2434,12 @@ router.get("/platform/stats/mrr", requireAuth, requireSuperAdmin, async (_req, r
           ...(startingAfter ? { starting_after: startingAfter } : {}),
           expand: ["data.items.data.price"],
         });
-        for (const sub of subs.data) {
-          for (const item of sub.items.data) {
-            const price = item.price as unknown as { unit_amount?: number; recurring?: { interval?: string; interval_count?: number } };
-            if (price.unit_amount && price.recurring) {
-              const interval = price.recurring.interval;
-              const count = price.recurring.interval_count || 1;
-              const unitCents = price.unit_amount / 100;
-              if (interval === "month") mrr += unitCents / count;
-              else if (interval === "year") mrr += unitCents / (12 * count);
-            }
-          }
-        }
+        subscriptions.push(...subs.data as unknown as Array<Parameters<typeof calculateStripeMrr>[0][number]>);
         hasMore = subs.has_more;
         if (subs.data.length > 0) startingAfter = subs.data[subs.data.length - 1].id;
         else break;
       }
-      res.json({ mrr: Math.round(mrr * 100) / 100, source: "stripe" });
+      res.json({ mrr: calculateStripeMrr(subscriptions, subscriptionIds), source: "stripe" });
       return;
     } catch (err) {
       console.warn("[mrr] Stripe MRR fetch failed, falling back to DB:", err);
@@ -2422,10 +2448,16 @@ router.get("/platform/stats/mrr", requireAuth, requireSuperAdmin, async (_req, r
 
   const { data: tenants } = await supabaseAdmin
     .from("tenants")
-    .select("id, plan_id, status, plans(monthly_price)")
+    .select("id, plan_id, status, stripe_subscription_id, notes, plans(monthly_price)")
     .in("status", ["active", "trial"]);
 
-  const mrr = (tenants || []).reduce((sum: number, t: { plans?: { monthly_price?: number }[] | { monthly_price?: number } | null }) => {
+  const mrr = (tenants || []).reduce((sum: number, t: {
+    status: string;
+    stripe_subscription_id: string | null;
+    notes: string | null;
+    plans?: { monthly_price?: number }[] | { monthly_price?: number } | null;
+  }) => {
+    if (t.status !== "active" || !t.stripe_subscription_id || hasSuperAdminAccessOverride(t.notes)) return sum;
     const planData = Array.isArray(t.plans) ? t.plans[0] : t.plans;
     return sum + (planData?.monthly_price || 0);
   }, 0);
