@@ -17,7 +17,7 @@ import {
   Globe, Layout, FileText, Image, MessageSquare, Settings,
   ExternalLink, ChevronRight, Loader2, Eye, Zap, Trash2, CheckCircle2,
   CalendarCheck, Star, ShieldPlus, MailOpen, PhoneCall, Palette,
-  Bot,
+  Bot, ArrowRight, MonitorSmartphone, MapPin, Search, Sparkles,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -195,60 +195,135 @@ export default function WebsiteSetup() {
 
   if (!website) {
     const busy = buildMutation.isPending;
+    const includedPages = ["Home", "Services", "How It Works", "Projects", "Reviews", "Areas We Cover", "Contact"];
 
     return (
-      <div className="p-6">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Globe className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold mb-2">Build Your Website</h1>
-          <p className="text-muted-foreground max-w-sm mx-auto text-sm">
-            We'll create a complete, professional website in seconds — pre-filled with your
-            business details, services, and contact information. Just review and publish.
-          </p>
-        </div>
-
-        {/* Pages being created */}
-        <div className="mb-6">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Pages included</p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {["Home", "Services", "How It Works", "Projects", "Reviews", "Areas We Cover", "Contact"].map((page) => (
-              <div key={page} className="flex items-center gap-2 text-sm text-foreground">
-                <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                {page}
+      <div className="p-4 sm:p-6 lg:p-8">
+        <div className="overflow-hidden rounded-2xl bg-[#102b2b] text-white shadow-sm">
+          <div className="grid lg:grid-cols-[1.05fr_.95fr]">
+            <div className="flex flex-col justify-between p-6 sm:p-8 lg:p-10">
+              <div>
+                <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#b9ebd5]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ready to build in seconds
+                </div>
+                <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+                  Turn your business into a website customers trust.
+                </h1>
+                <p className="mt-5 max-w-lg text-base leading-7 text-white/70">
+                  We create a complete trade website from your company details, services and coverage. Review it, make it yours, then publish.
+                </p>
               </div>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground mt-3">You can add, remove, or reorder pages at any time.</p>
-        </div>
 
-        {/* Features */}
-        <div className="grid grid-cols-2 gap-2 mb-8 text-sm text-muted-foreground">
-          {[
-            { icon: "📞", text: "Contact form included" },
-            { icon: "🔍", text: "SEO optimised" },
-            { icon: "📱", text: "Mobile friendly" },
-            { icon: "🌐", text: "Free web address" },
-          ].map(({ icon, text }) => (
-            <div key={text} className="flex items-center gap-2">
-              <span>{icon}</span> {text}
+              <div className="mt-9 grid gap-4 border-t border-white/15 pt-6 sm:grid-cols-3">
+                <div>
+                  <p className="text-2xl font-bold">7</p>
+                  <p className="text-xs text-white/60">ready-to-edit pages</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">1 click</p>
+                  <p className="text-xs text-white/60">to create your first draft</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">£0</p>
+                  <p className="text-xs text-white/60">to get a free web address</p>
+                </div>
+              </div>
             </div>
-          ))}
+
+            <div className="relative min-h-[360px] overflow-hidden bg-[#b9ebd5] p-6 sm:p-8 lg:p-10">
+              <div className="absolute -right-20 -top-16 h-56 w-56 rounded-full bg-[#006b57]/20 blur-2xl" />
+              <div className="relative mx-auto max-w-[470px] rounded-xl border border-[#102b2b]/15 bg-white shadow-[0_24px_60px_rgba(16,43,43,.25)]">
+                <div className="flex items-center gap-1.5 border-b border-slate-200 px-4 py-3">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+                  <div className="ml-3 h-5 flex-1 rounded bg-slate-100" />
+                </div>
+                <div className="overflow-hidden">
+                  <div className="flex items-center justify-between px-5 py-4">
+                    <div className="flex items-center gap-2 text-[#102b2b]">
+                      <div className="grid h-7 w-7 place-items-center rounded-md bg-[#006b57] text-white">
+                        <Globe className="h-4 w-4" />
+                      </div>
+                      <span className="text-xs font-bold">Your Business</span>
+                    </div>
+                    <div className="h-7 w-24 rounded-full bg-[#006b57]" />
+                  </div>
+                  <div className="relative bg-[#102b2b] px-6 py-9 text-white">
+                    <div className="absolute right-0 top-0 h-full w-1/3 bg-[linear-gradient(135deg,transparent,rgba(185,235,213,.22))]" />
+                    <p className="relative max-w-[300px] text-2xl font-bold leading-tight">
+                      Reliable heating expertise, when you need it.
+                    </p>
+                    <p className="relative mt-3 max-w-[280px] text-xs leading-5 text-white/65">
+                      Services, qualifications and customer reviews—ready for local search.
+                    </p>
+                    <div className="relative mt-5 flex gap-2">
+                      <div className="h-8 w-24 rounded-md bg-white" />
+                      <div className="h-8 w-20 rounded-md border border-white/30" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 bg-[#f5f7f4] p-5">
+                    {[["Services", Layout], ["Local areas", MapPin], ["Reviews", Star]].map(([label, Icon]) => {
+                      const PreviewIcon = Icon as typeof Layout;
+                      return (
+                        <div key={String(label)} className="rounded-lg bg-white p-3 text-[#102b2b] shadow-sm">
+                          <PreviewIcon className="h-4 w-4 text-[#006b57]" />
+                          <p className="mt-3 text-[11px] font-semibold">{String(label)}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div className="relative mx-auto mt-5 flex max-w-[430px] items-center justify-center gap-2 text-xs font-medium text-[#102b2b]">
+                <MonitorSmartphone className="h-4 w-4" />
+                Looks sharp on phones, tablets and desktops
+              </div>
+            </div>
+          </div>
         </div>
 
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => buildMutation.mutate()}
-          disabled={busy}
-        >
-          {buildMutation.isPending ? (
-            <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Building your website…</>
-          ) : (
-            <><Zap className="w-4 h-4 mr-2" /> Build My Website</>
-          )}
-        </Button>
+        <div className="grid gap-8 py-8 lg:grid-cols-[1fr_340px] lg:items-start">
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Your first draft includes</h2>
+            <p className="mt-1 text-sm text-muted-foreground">A complete structure, pre-filled from your business details. Change every word, image and page later.</p>
+            <div className="mt-5 grid gap-x-8 gap-y-0 border-t border-border sm:grid-cols-2">
+              {includedPages.map((page, index) => (
+                <div key={page} className="flex items-center gap-4 border-b border-border py-3.5">
+                  <span className="w-5 text-xs font-semibold text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="flex-1 text-sm font-medium">{page}</span>
+                  <CheckCircle2 className="h-4 w-4 text-[#006b57]" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-l-4 border-[#006b57] bg-[#eef8f4] p-6">
+            <h2 className="text-lg font-bold text-[#102b2b]">Ready when you are</h2>
+            <p className="mt-2 text-sm leading-6 text-[#475b59]">
+              Nothing goes live until you approve it. Build the draft, review your pages, then publish.
+            </p>
+            <div className="my-5 space-y-3 text-sm text-[#102b2b]">
+              <div className="flex items-center gap-3"><MailOpen className="h-4 w-4 text-[#006b57]" /> Contact enquiries</div>
+              <div className="flex items-center gap-3"><Search className="h-4 w-4 text-[#006b57]" /> Search-ready pages</div>
+              <div className="flex items-center gap-3"><Globe className="h-4 w-4 text-[#006b57]" /> Free platform address</div>
+            </div>
+            <Button
+              size="lg"
+              className="h-12 w-full justify-between bg-[#006b57] text-white hover:bg-[#005444]"
+              onClick={() => buildMutation.mutate()}
+              disabled={busy}
+            >
+              <span className="flex items-center">
+                {buildMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                {buildMutation.isPending ? "Building your website…" : "Build My Website"}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+            <p className="mt-3 text-center text-xs text-[#475b59]">Usually ready in less than a minute.</p>
+          </div>
+        </div>
       </div>
     );
   }
