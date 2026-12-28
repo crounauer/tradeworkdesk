@@ -543,14 +543,16 @@ export default function WebsiteSetup() {
           </AlertDialogHeader>
           <AlertDialogFooter className="pt-2">
             <AlertDialogCancel disabled={publishMutation.isPending}>Cancel</AlertDialogCancel>
-            <Button
-              variant="outline"
-              onClick={() => publishMutation.mutate({ publishAllPages: false })}
-              disabled={publishMutation.isPending}
-            >
-              {publishMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Go live with current pages
-            </Button>
+            {publishedPagesCount > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => publishMutation.mutate({ publishAllPages: false })}
+                disabled={publishMutation.isPending}
+              >
+                {publishMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                Go live with current pages
+              </Button>
+            )}
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();

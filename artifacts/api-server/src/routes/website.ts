@@ -1441,6 +1441,20 @@ router.post(
     const website = await getWebsiteForTenant(req.tenantId!);
     if (!website) { res.status(404).json({ error: "Website not found" }); return; }
 
+    const { count: publishedPageCount, error: publishedPageError } = await db
+      .from("website_pages")
+      .select("id", { count: "exact", head: true })
+      .eq("website_id", website.id)
+      .eq("status", "published");
+    if (publishedPageError) {
+      res.status(500).json({ error: "Could not verify published pages" });
+      return;
+    }
+    if ((publishedPageCount || 0) === 0) {
+      res.status(409).json({ error: "Publish at least one page before making the website live." });
+      return;
+    }
+
     const { data, error } = await db
       .from("websites")
       .update({ status: "published", published_at: new Date().toISOString() })
