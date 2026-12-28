@@ -21,7 +21,7 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import { supabaseAdmin } from "../lib/supabase";
-import { addDomainToFly } from "../lib/fly-certs";
+import { addDomainToFly, getDomainCertificateStatus } from "../lib/fly-certs";
 import { triggerTenantIndexNowAutoSubmit } from "../lib/indexnow-tenant";
 import { triggerRendererRevalidate } from "../lib/renderer-revalidate";
 import { generatePagesFromFigma, validateGeneratedPages } from "../lib/figma-page-generator";
@@ -482,7 +482,7 @@ function toSubdomainSlug(name: string): string {
  * Auto-provision a platform subdomain (e.g. gasboilersuk.tradeworkdesk.co.uk)
  * for a newly created website. Always active — no DNS verification needed.
  */
-async function provisionPlatformSubdomain(websiteId: string, tenantId: string, companyName: string): Promise<void> {
+async function provisionPlatformSubdomain(websiteId: string, tenantId: string, companyName: string): Promise<{ domain: string; sslStatus: "active" | "pending" }> {
   const base = process.env.PLATFORM_SUBDOMAIN_BASE || "tradeworkdesk.co.uk";
   const baseSlug = toSubdomainSlug(companyName) || "site";
 
@@ -500,7 +500,7 @@ async function provisionPlatformSubdomain(websiteId: string, tenantId: string, c
 
   const domain = `${slug}.${base}`;
 
-  await db.from("website_domains").insert({
+  const { data: inserted, error: insertError } = await db.from("website_domains").insert({
     website_id: websiteId,
     tenant_id: tenantId,
     domain,
@@ -508,15 +508,25 @@ async function provisionPlatformSubdomain(websiteId: string, tenantId: string, c
     is_primary: false,
     is_active: true,
     verification_status: "verified",
-    ssl_status: "active",
+    ssl_status: "pending",
     cf_ownership_verified: false,
     cf_ssl_verified: false,
     activated_at: new Date().toISOString(),
-  });
+  }).select("id").single();
+  if (insertError || !inserted) {
+    throw new Error(insertError?.message || "Failed to save platform subdomain");
+  }
 
   // Register with Fly so the renderer serves traffic for this subdomain
   const firstAttempt = await addDomainToFly(domain);
-  if (firstAttempt.ok) return;
+  if (firstAttempt.ok) {
+    const certificate = await getDomainCertificateStatus(domain);
+    if (certificate.issued) {
+      await db.from("website_domains").update({ ssl_status: "active" }).eq("id", inserted.id);
+      return { domain, sslStatus: "active" };
+    }
+    return { domain, sslStatus: "pending" };
+  }
 
   // Retry once for transient Fly API failures during website creation.
   const secondAttempt = await addDomainToFly(domain);
@@ -525,7 +535,9 @@ async function provisionPlatformSubdomain(websiteId: string, tenantId: string, c
       `[fly-certs] addDomainToFly(${domain}) failed after retry:`,
       secondAttempt.error || firstAttempt.error || "Unknown error",
     );
+    throw new Error(secondAttempt.error || "Failed to provision platform subdomain certificate");
   }
+  return { domain, sslStatus: "pending" };
 }
 
 function requireWebsiteBuilder() {
@@ -641,6 +653,19 @@ router.get(
       .select("id, domain, verification_status, ssl_status, is_primary, is_active, is_platform_subdomain, www_redirect, cf_hostname_id, verification_token")
       .eq("website_id", website.id)
       .order("created_at", { ascending: true }) as { data: Record<string, unknown>[] | null };
+
+    for (const domain of domains || []) {
+      if (!domain.is_platform_subdomain || domain.ssl_status === "active") continue;
+      let certificate = await getDomainCertificateStatus(String(domain.domain));
+      if (!certificate.ok) {
+        const provisioned = await addDomainToFly(String(domain.domain));
+        if (provisioned.ok) certificate = await getDomainCertificateStatus(String(domain.domain));
+      }
+      if (certificate.issued) {
+        domain.ssl_status = "active";
+        await db.from("website_domains").update({ ssl_status: "active" }).eq("id", domain.id);
+      }
+    }
 
     // Provide a preview URL using the renderer base URL (no custom domain required)
     let rendererBase = (process.env.RENDERER_BASE_URL || "").replace(/\/$/, "");

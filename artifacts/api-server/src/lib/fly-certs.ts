@@ -67,6 +67,36 @@ export async function addDomainToFly(hostname: string): Promise<{ ok: boolean; e
   }
 }
 
+export async function getDomainCertificateStatus(hostname: string): Promise<{
+  ok: boolean;
+  status?: string;
+  issued: boolean;
+  error?: string;
+}> {
+  if (!isConfigured()) {
+    return { ok: false, issued: false, error: "Fly certificates API not configured" };
+  }
+  try {
+    const response = await getCertificate(hostname);
+    if (!response.ok) {
+      return { ok: false, issued: false, error: `HTTP ${response.status}` };
+    }
+    const body = await response.json() as { certificate_authority?: string; status?: string };
+    const status = String(body.status || "").toLowerCase();
+    return {
+      ok: true,
+      status,
+      issued: status === "issued" || status === "active",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      issued: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 /**
  * Remove a hostname and all Fly-managed certificates from the renderer app.
  */

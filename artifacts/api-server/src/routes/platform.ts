@@ -15,7 +15,7 @@ import { defaultBundleId, verifyMonthlyPlan, type MonthlyPlan } from "../lib/pla
 import { stripe, getStripe } from "../lib/stripe";
 import { getEffectiveLimits, getEffectiveLimitsFromCache, getCurrentUserCount, getJobsThisMonth, grantTrialUsageCredits } from "../lib/tenant-limits";
 import { billableSubscriptionIds, calculateStripeMrr } from "../lib/platform-mrr";
-import { addDomainToFly, removeDomainFromFly } from "../lib/fly-certs";
+import { addDomainToFly, getDomainCertificateStatus, removeDomainFromFly } from "../lib/fly-certs";
 
 function sha256hex(data: string): string {
   return crypto.createHash("sha256").update(data).digest("hex");
@@ -3964,7 +3964,16 @@ router.post("/platform/tenants/:id/reprovision-subdomain", requireAuth, requireS
       res.status(502).json({ error: syncResult.error || "Failed to provision certificate on renderer", domain: existing.domain });
       return;
     }
-    res.json({ ok: true, domain: existing.domain, action: existing.is_active ? "re-synced" : "reactivated" });
+    const certificate = await getDomainCertificateStatus(existing.domain);
+    await db.from("website_domains")
+      .update({ ssl_status: certificate.issued ? "active" : "pending" })
+      .eq("id", existing.id);
+    res.json({
+      ok: true,
+      domain: existing.domain,
+      action: existing.is_active ? "re-synced" : "reactivated",
+      ssl_status: certificate.issued ? "active" : "pending",
+    });
     return;
   }
 
@@ -4006,7 +4015,7 @@ router.post("/platform/tenants/:id/reprovision-subdomain", requireAuth, requireS
     is_primary: false,
     is_active: true,
     verification_status: "verified",
-    ssl_status: "active",
+    ssl_status: "pending",
     cf_ownership_verified: false,
     cf_ssl_verified: false,
     activated_at: new Date().toISOString(),
@@ -4017,6 +4026,10 @@ router.post("/platform/tenants/:id/reprovision-subdomain", requireAuth, requireS
     res.status(502).json({ error: syncResult.error || "Failed to provision certificate on renderer", domain });
     return;
   }
+  const certificate = await getDomainCertificateStatus(domain);
+  await db.from("website_domains")
+    .update({ ssl_status: certificate.issued ? "active" : "pending" })
+    .eq("domain", domain);
 
   await supabaseAdmin.from("platform_audit_log").insert({
     actor_id: req.userId,
@@ -4027,7 +4040,7 @@ router.post("/platform/tenants/:id/reprovision-subdomain", requireAuth, requireS
     detail: { tenant_id: tenantId, domain, action: "created" },
   });
 
-  res.json({ ok: true, domain, action: "created" });
+  res.json({ ok: true, domain, action: "created", ssl_status: certificate.issued ? "active" : "pending" });
 });
 
 router.post("/platform/domains/sync-renderer", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {

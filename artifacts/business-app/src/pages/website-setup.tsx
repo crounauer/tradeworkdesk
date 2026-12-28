@@ -330,6 +330,7 @@ export default function WebsiteSetup() {
 
   // Website exists — show overview
   const platformDomain = website.domains.find((d) => d.is_platform_subdomain);
+  const platformDomainReady = platformDomain?.ssl_status === "active";
   const activeCustomDomain = website.domains.find((d) => !d.is_platform_subdomain && (d.verification_status === "verified" || d.is_active));
   const pendingDomains = website.domains.filter((d) => !d.is_platform_subdomain && d.verification_status !== "verified" && !d.is_active);
   const hasPartnerLink = DOMAIN_EMAIL_PARTNER_URL.trim().length > 0;
@@ -339,7 +340,7 @@ export default function WebsiteSetup() {
   const hasDraftPages = draftPagesCount > 0;
   const liveUrl = activeCustomDomain?.domain
     ? `https://${activeCustomDomain.domain}?twd_edit=1`
-    : platformDomain?.domain
+    : platformDomain?.domain && platformDomainReady
     ? `https://${platformDomain.domain}?twd_edit=1`
     : website.preview_url
       ? `${website.preview_url}${website.preview_url.includes("?") ? "&" : "?"}twd_edit=1`
@@ -424,8 +425,15 @@ export default function WebsiteSetup() {
         </div>
       )}
 
+      {website.status === "published" && platformDomain && !platformDomainReady && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your site is published, but its secure address is still being prepared. Use Preview until
+          {" "}<strong>{platformDomain.domain}</strong> is ready. This check refreshes automatically.
+        </div>
+      )}
+
       {/* Draft warning — no custom domain yet, show the free subdomain */}
-      {website.status === "published" && !activeCustomDomain && platformDomain && (
+      {website.status === "published" && !activeCustomDomain && platformDomain && platformDomainReady && (
         <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
           <Globe className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" />
           <div>
@@ -525,7 +533,7 @@ export default function WebsiteSetup() {
 
       {/* Go live confirmation */}
       <AlertDialog open={showPublishOptions} onOpenChange={(o) => !publishMutation.isPending && setShowPublishOptions(o)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Choose how to go live</AlertDialogTitle>
             <AlertDialogDescription>
@@ -533,7 +541,7 @@ export default function WebsiteSetup() {
               You currently have {draftPagesCount} draft page{draftPagesCount === 1 ? "" : "s"}.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="pt-2">
             <AlertDialogCancel disabled={publishMutation.isPending}>Cancel</AlertDialogCancel>
             <Button
               variant="outline"
