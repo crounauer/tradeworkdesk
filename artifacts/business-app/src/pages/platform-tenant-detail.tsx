@@ -701,7 +701,7 @@ export default function PlatformTenantDetail() {
                         <span className="font-semibold text-sm">{plan.name}</span>
                       </div>
                       <div>
-                        <span className="text-xl font-bold">£{Number(plan.monthly_price).toFixed(0)}</span>
+                        <span className="text-xl font-bold">£{Number(plan.monthly_price).toFixed(2)}</span>
                         <span className="text-muted-foreground text-xs">/mo</span>
                       </div>
                       {!isCurrent ? (
