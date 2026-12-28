@@ -1,13 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getTransactionalSenderEmail, isCcAdminRequested, normalizeAdditionalRecipients } from "./email";
+import { getTransactionalSenderEmail, isCcAdminRequested, normalizeAdditionalRecipients, renderEmailButton } from "./email";
 import { buildSummaryBody, jobMatchesTargetDate } from "./technician-daily-summary";
 import { validateJobEmailSendRequest } from "../routes/jobs";
 
 test("uses a dedicated transactional sender email by default", () => {
   process.env.TRANSACTIONAL_FROM_EMAIL = "notifications@mail.tradeworkdesk.co.uk";
   assert.equal(getTransactionalSenderEmail(), "notifications@mail.tradeworkdesk.co.uk");
+});
+
+test("email buttons include Gmail-safe inline text and link styling", () => {
+  const html = renderEmailButton("https://example.com/confirm?a=1&b=2", "Confirm Email Address");
+  assert.match(html, /color:#ffffff !important/);
+  assert.match(html, /background-color:#1d4ed8/);
+  assert.match(html, /&amp;/);
+  assert.match(html, />Confirm Email Address<\/a>/);
 });
 
 test("allows a message-only customer email with no attachments", () => {

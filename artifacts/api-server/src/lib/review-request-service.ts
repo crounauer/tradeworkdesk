@@ -2,7 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { databaseGuardedTask } from "./database-readiness";
 import { hasActiveAddon, addAddonCreditsAmount, deductAddonCreditsAmount, getAddonCredits } from "./tenant-limits";
 import { countSmsSegments, isUkMobileNumber } from "./sms-segments";
-import { getTenantEmailFailureMessage, isEmailSuppressedForTenant, notifyEmailDeliveryFailure, sendResendEmailWithRetry, writeTenantEmailAudit } from "./email";
+import { baseHtml, getTenantEmailFailureMessage, isEmailSuppressedForTenant, notifyEmailDeliveryFailure, renderEmailButton, sendResendEmailWithRetry, writeTenantEmailAudit } from "./email";
 
 const APP_URL = process.env.APP_URL || "https://tradeworkdesk.co.uk";
 
@@ -226,13 +226,12 @@ async function sendEmailReviewRequest(rr: ReviewRequestRow, settings: ReviewSett
     },
   );
 
-  const html = `<div style="font-family:sans-serif;font-size:14px;color:#1e293b;max-width:600px;margin:0 auto;padding:24px">
+  const html = baseHtml(subject, `
+    <h2>How did we do?</h2>
     <p style="margin:0 0 16px">${textToHtml(body)}</p>
-    <p style="margin:24px 0">
-      <a href="${reviewLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600">Leave a Review</a>
-    </p>
+    <p style="margin:24px 0">${renderEmailButton(reviewLink, "Leave a Review")}</p>
     <img src="${openPixel}" alt="" width="1" height="1" style="display:block;border:0;opacity:0" />
-  </div>`;
+  `, { name: companyName });
 
   try {
     const sendResult = await sendResendEmailWithRetry({

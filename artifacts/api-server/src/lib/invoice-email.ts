@@ -3,7 +3,7 @@
  * Send invoice / quote PDFs to customers via email, following the same
  * pattern used by sendJobFormsEmail() in email.ts.
  */
-import { applyTemplateVariables, getTemplateOverride, getTenantEmailFailureMessage, notifyEmailDeliveryFailure, renderTemplateBodyHtml, sendAdminCcCopy, sendResendEmailWithRetry, writeTenantEmailAudit, type EmailCompanyDetails } from "./email";
+import { applyTemplateVariables, getTemplateOverride, getTenantEmailFailureMessage, notifyEmailDeliveryFailure, renderEmailButton, renderTemplateBodyHtml, sendAdminCcCopy, sendResendEmailWithRetry, writeTenantEmailAudit, type EmailCompanyDetails } from "./email";
 const DEFAULT_FROM_NAME = "TradeWorkDesk";
 const PLATFORM_INVOICE_FROM_EMAIL = (process.env.INVOICE_FROM_EMAIL || "invoices@mail.tradeworkdesk.co.uk").trim().toLowerCase();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -218,7 +218,7 @@ export async function sendInvoiceDocumentEmail(opts: {
       <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#065f46;">Accept this quote</p>
         <p style="margin:0 0 16px;font-size:13px;color:#334155;">Click below to accept the quotation and confirm the booking.</p>
-        <a href="${escHtml(opts.acceptQuoteUrl)}" style="display:inline-block;background:#059669;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:7px;">Accept Quote</a>
+        ${renderEmailButton(opts.acceptQuoteUrl, "Accept Quote", "success")}
       </div>` : ""}
       ${isQuote && opts.portalUrl ? `
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px;margin:20px 0;">
@@ -229,12 +229,12 @@ export async function sendInvoiceDocumentEmail(opts: {
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online (quickest)</p>
         <p style="margin:0 0 16px;font-size:13px;color:#334155;">Log in to your customer portal to pay by card or bank transfer.</p>
-        <a href="${escHtml(opts.portalUrl)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:7px;">Pay Online Now</a>
+        ${renderEmailButton(opts.portalUrl, "Pay Online Now")}
       </div>` : `
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#334155;">View Invoice Online</p>
         <p style="margin:0 0 16px;font-size:13px;color:#64748b;">Log in to your customer portal to view your invoice and service history.</p>
-        <a href="${escHtml(opts.portalUrl)}" style="display:inline-block;background:#475569;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:7px;">View Invoice</a>
+        ${renderEmailButton(opts.portalUrl, "View Invoice", "neutral")}
       </div>` : ""}
       ${bankDetailsHtml ? `<p style="margin:16px 0 8px;font-size:14px;color:#475569;"><strong>${isQuote ? "Pay your deposit" : (opts.hasPaymentProvider ? "Or pay" : "Pay")} by bank transfer</strong> using the details below:</p>${bankDetailsHtml}` : ""}
       <p>If you have any questions, please don't hesitate to get in touch.</p>
@@ -530,7 +530,7 @@ export async function sendInvoiceReminderEmail(opts: {
       ${opts.portalUrl ? `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online</p>
-        <a href="${escHtml(opts.portalUrl)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:7px;">Pay Online Now</a>
+        ${renderEmailButton(opts.portalUrl, "Pay Online Now")}
       </div>` : ""}
       <p>If you have already made this payment, please disregard this email.</p>
       <hr class="divider"/>

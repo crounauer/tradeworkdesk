@@ -499,7 +499,7 @@ function renderCompanyHeader(company?: EmailCompanyDetails): string {
   return `
     <div class="header" style="background:#1d4ed8;padding:28px 32px;color:#fff;">
       ${logoHtml}
-      <div style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0;">${companyName}</div>
+      <div style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0;">${escHtml(companyName)}</div>
     </div>`;
 }
 
@@ -508,11 +508,11 @@ function renderDocumentLinks(company?: EmailCompanyDetails): string {
   const links: string[] = [];
   if (company.rates_url) {
     const href = company.rates_url.startsWith("http") ? company.rates_url : `https://${company.rates_url}`;
-    links.push(`<a href="${escHtml(href)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;border-radius:6px;padding:10px 20px;font-weight:600;font-size:13px;margin-right:10px;" target="_blank">View Our Rates</a>`);
+    links.push(renderEmailButton(href, "View Our Rates"));
   }
   if (company.trading_terms_url) {
     const href = company.trading_terms_url.startsWith("http") ? company.trading_terms_url : `https://${company.trading_terms_url}`;
-    links.push(`<a href="${escHtml(href)}" style="display:inline-block;background:#475569;color:#fff;text-decoration:none;border-radius:6px;padding:10px 20px;font-weight:600;font-size:13px;" target="_blank">View Our Trading Terms</a>`);
+    links.push(renderEmailButton(href, "View Our Trading Terms", "neutral"));
   }
   if (links.length === 0) return "";
   return `
@@ -522,14 +522,14 @@ function renderDocumentLinks(company?: EmailCompanyDetails): string {
     </div>`;
 }
 
-function baseHtml(title: string, body: string, company?: EmailCompanyDetails): string {
+export function baseHtml(title: string, body: string, company?: EmailCompanyDetails): string {
   const transactionalSender = getTransactionalSenderEmail();
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title}</title>
+  <title>${escHtml(title)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
     .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
@@ -541,7 +541,7 @@ function baseHtml(title: string, body: string, company?: EmailCompanyDetails): s
     .body { padding: 32px; color: #1e293b; line-height: 1.6; }
     .body h2 { margin-top: 0; font-size: 18px; }
     .body p { margin: 0 0 16px; }
-    .btn { display: inline-block; background: #1d4ed8; color: #fff; text-decoration: none; border-radius: 8px; padding: 12px 24px; font-weight: 600; font-size: 14px; }
+    .btn { display: inline-block; background-color: #1d4ed8; color: #ffffff !important; text-decoration: none; border-radius: 8px; padding: 12px 24px; font-weight: 600; font-size: 14px; line-height: 20px; }
     .footer { padding: 20px 32px; background: #f1f5f9; font-size: 12px; color: #64748b; text-align: center; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
     .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 16px 0; }
@@ -685,10 +685,11 @@ export async function sendConfirmationEmail(
   company?: EmailCompanyDetails,
 ): Promise<void> {
   const html = baseHtml("Confirm your TradeWorkDesk account", `
-    <h2>Welcome to TradeWorkDesk, ${contactName}!</h2>
-    <p>Your company account for <strong>${companyName}</strong> has been created. Please confirm your email address to activate your account and start your 30-day free trial.</p>
+    <h2>Welcome to TradeWorkDesk, ${escHtml(contactName)}!</h2>
+    <p>Your company account for <strong>${escHtml(companyName)}</strong> has been created. Please confirm your email address to activate your account and start your 30-day free trial.</p>
+    <p>Your trial includes 10 SMS segments, 10 successful UK address lookups and 100 AI credits. Once an allowance is used up, you can purchase more credits.</p>
     <p style="margin-top:24px;">
-      <a href="${confirmUrl}" class="btn">Confirm Email Address</a>
+      ${renderEmailButton(confirmUrl, "Confirm Email Address")}
     </p>
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">This link expires in 24 hours. If you didn't create a TradeWorkDesk account, you can safely ignore this email.</p>
@@ -709,15 +710,16 @@ export async function sendWelcomeEmail(
   const html = baseHtml("Welcome to TradeWorkDesk", `
     <h2>Welcome to TradeWorkDesk, ${companyName}!</h2>
     <p>Your company account is ready. Set a password to sign in. You're on a 30-day free trial until <strong>${trialDate}</strong>.</p>
-    <p>During your trial you have full access to all features:</p>
+    <p>Your trial includes access to the core TradeWorkDesk features:</p>
     <ul>
       <li>Job management &amp; scheduling</li>
       <li>Customer &amp; property records</li>
       <li>Service records &amp; commissioning forms</li>
       <li>Reports &amp; analytics</li>
     </ul>
+    <p>Your trial also includes 10 SMS segments, 10 successful UK address lookups and 100 AI credits. Once an allowance is used up, further use requires a paid credit package.</p>
     <p style="margin-top:24px;">
-      <a href="${escHtml(setPasswordUrl)}" class="btn" style="display:inline-block;background-color:#1d4ed8;color:#ffffff !important;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;">Set your password</a>
+      ${renderEmailButton(setPasswordUrl, "Set your password")}
     </p>
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">If you have any questions, reply to this email and we'll be happy to help.</p>
@@ -757,7 +759,7 @@ export async function sendBetaInviteCodeEmail(
       ${notesHtml}
     </div>
     <p style="margin-top:24px;">
-      <a href="${escHtml(inviteUrl)}" class="btn">Register with Invite</a>
+      ${renderEmailButton(inviteUrl, "Register with Invite")}
     </p>
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">If the button does not work, use this link: <br/><a href="${escHtml(inviteUrl)}">${escHtml(inviteUrl)}</a></p>
@@ -788,7 +790,7 @@ export async function sendTeamInviteEmail(
       ${expiry ? `<p><strong>This invite expires:</strong> ${expiry}</p>` : ""}
     </div>
     <p style="margin-top:24px;">
-      <a href="${escHtml(inviteUrl)}" class="btn" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;">Accept Invite</a>
+      ${renderEmailButton(inviteUrl, "Accept Invite")}
     </p>
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">If the button does not work, use this link: <br/><a href="${escHtml(inviteUrl)}">${escHtml(inviteUrl)}</a></p>
@@ -820,7 +822,7 @@ export async function sendInvoiceEmail(
       <p><strong>Next renewal:</strong> ${date}</p>
     </div>
     <p>
-      <a href="${invoiceUrl}" class="btn">View Invoice</a>
+      ${renderEmailButton(invoiceUrl, "View Invoice")}
     </p>
   `);
   const from = company ? buildTenantFrom(company) : FROM;
@@ -845,7 +847,7 @@ export async function sendTrialExpiryReminder(
     </div>
     <p>Upgrading takes less than 2 minutes. Your data will remain intact.</p>
     <p style="margin-top:24px;">
-      <a href="${billingUrl}" class="btn">Upgrade Now</a>
+      ${renderEmailButton(billingUrl, "Upgrade Now")}
     </p>
   `);
   const from = company ? buildTenantFrom(company) : FROM;
@@ -874,7 +876,7 @@ export async function sendRenewalReminder(
     </div>
     <p>To update your payment details or manage your subscription:</p>
     <p style="margin-top:24px;">
-      <a href="${billingUrl}" class="btn">Manage Billing</a>
+      ${renderEmailButton(billingUrl, "Manage Billing")}
     </p>
   `);
   const from = company ? buildTenantFrom(company) : FROM;
@@ -909,7 +911,7 @@ export async function sendLowCreditsAlert(
     </div>
     <p>Top up your credits on the Billing page to keep using this feature without interruption.</p>
     <p style="margin-top:24px;">
-      <a href="${billingUrl}" class="btn">Top Up Credits</a>
+      ${renderEmailButton(billingUrl, "Top Up Credits")}
     </p>
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">Credits are purchased in bundles of ${bundleSize.toLocaleString()} ${unitLabel}. You can buy as many bundles as you need.</p>
@@ -925,6 +927,20 @@ export async function sendLowCreditsAlert(
 
 function escHtml(str: string): string {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+export function renderEmailButton(
+  href: string,
+  label: string,
+  tone: "primary" | "success" | "warning" | "neutral" = "primary",
+): string {
+  const colors = {
+    primary: "#1d4ed8",
+    success: "#059669",
+    warning: "#b45309",
+    neutral: "#475569",
+  } as const;
+  return `<a href="${escHtml(href)}" class="btn" style="display:inline-block;background-color:${colors[tone]};color:#ffffff !important;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;text-align:center;mso-line-height-rule:exactly;">${escHtml(label)}</a>`;
 }
 
 function normalizeTemplateText(value: unknown): string | null {
@@ -1211,10 +1227,10 @@ export function renderJobConfirmationHtml(
       <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#1e293b;">Please confirm this appointment</p>
       <p style="margin:0 0 14px;font-size:13px;color:#475569;">Use one of the options below so the office can plan your visit accurately.</p>
       <p style="margin:0 0 10px;">
-        <a href="${escHtml(responseLinks.confirmUrl)}" style="display:inline-block;background:#059669;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:13px;">Confirm appointment</a>
+        ${renderEmailButton(responseLinks.confirmUrl, "Confirm appointment", "success")}
       </p>
       <p style="margin:0;">
-        <a href="${escHtml(responseLinks.requestChangeUrl)}" style="display:inline-block;background:#b45309;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:13px;">Request date change</a>
+        ${renderEmailButton(responseLinks.requestChangeUrl, "Request date change", "warning")}
       </p>
     </div>
   ` : "";
@@ -1289,10 +1305,10 @@ export async function sendJobConfirmationEmail(
           <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#1e293b;">Please confirm this appointment</p>
           <p style="margin:0 0 14px;font-size:13px;color:#475569;">Use one of the options below so the office can plan your visit accurately.</p>
           <p style="margin:0 0 10px;">
-            <a href="${escHtml(responseLinks.confirmUrl)}" style="display:inline-block;background:#059669;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:13px;">Confirm appointment</a>
+            ${renderEmailButton(responseLinks.confirmUrl, "Confirm appointment", "success")}
           </p>
           <p style="margin:0;">
-            <a href="${escHtml(responseLinks.requestChangeUrl)}" style="display:inline-block;background:#b45309;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:13px;">Request date change</a>
+            ${renderEmailButton(responseLinks.requestChangeUrl, "Request date change", "warning")}
           </p>
         </div>
       ` : ""}
@@ -1786,7 +1802,7 @@ export async function sendNewRegistrationNotification(
     </div>
     <p>They are now on a 30-day free trial. You can view their account in the platform admin panel.</p>
     <p style="margin-top:24px;">
-      <a href="https://www.tradeworkdesk.co.uk/platform" style="display:inline-block;background:#1d4ed8;color:#ffffff !important;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;line-height:1;-webkit-text-size-adjust:none;mso-line-height-rule:exactly;">Open Platform Admin</a>
+      ${renderEmailButton("https://www.tradeworkdesk.co.uk/platform", "Open Platform Admin")}
     </p>
   `);
   await send(to, `TradeWorkDesk — New registration: ${newCompanyName}`, html, { emailType: "new_registration_notification" });
@@ -1810,7 +1826,7 @@ export async function sendPortalInviteEmail(to: string, customerName: string, co
       <h2>You've been invited to the Customer Portal</h2>
       ${renderTemplateBodyHtml(applyTemplateVariables(overriddenBody, templateVariables))}
       <p style="margin-top:24px;">
-        <a href="${escHtml(registerUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;">Create Your Account</a>
+        ${renderEmailButton(registerUrl, "Create Your Account")}
       </p>
       <hr class="divider"/>
       <p style="font-size:13px; color:#64748b;">This invitation link expires in 7 days. If you didn't expect this email, you can safely ignore it.</p>
@@ -1831,7 +1847,7 @@ export async function sendPortalInviteEmail(to: string, customerName: string, co
         </ul>
       </div>
       <p style="margin-top:24px;">
-        <a href="${escHtml(registerUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;">Create Your Account</a>
+        ${renderEmailButton(registerUrl, "Create Your Account")}
       </p>
       <hr class="divider"/>
       <p style="font-size:13px; color:#64748b;">This invitation link expires in 7 days. If you didn't expect this email, you can safely ignore it.</p>
@@ -1909,7 +1925,7 @@ export async function sendPaymentFailedEmail(to: string, companyName: string, am
     </div>
     <p>You can update your payment details in the billing portal:</p>
     <p style="margin-top:24px;">
-      <a href="${billingUrl}" class="btn">Update Payment Method</a>
+      ${renderEmailButton(billingUrl, "Update Payment Method")}
     </p>
     <p style="font-size:13px; color:#64748b;">If you believe this is an error, please contact your bank or reply to this email for assistance.</p>
   `);
@@ -1940,7 +1956,7 @@ export async function sendServiceDueReminderEmail(
       <p><strong>Service due:</strong> ${dueDate}</p>
     </div>
     <p>Regular servicing keeps your appliance running safely and efficiently. To book your service, please get in touch.</p>
-    ${bookingUrl ? `<p style="margin-top:24px;"><a href="${escHtml(bookingUrl)}" class="btn">Book Your Service</a></p>` : ""}
+    ${bookingUrl ? `<p style="margin-top:24px;">${renderEmailButton(bookingUrl, "Book Your Service")}</p>` : ""}
     <hr class="divider"/>
     <p style="font-size:13px; color:#64748b;">This reminder has been sent by <strong>${escHtml(companyDisplay)}</strong>. If you have already booked, please ignore this email.</p>
     ${renderDocumentLinks(companyDetails)}
