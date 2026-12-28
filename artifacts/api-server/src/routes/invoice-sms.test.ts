@@ -162,10 +162,7 @@ test("invoice SMS sends a tenant-scoped, revocable public PDF link only after pr
   logFails = true;
   creditWriteFails = true;
   const partial = await send();
-  assert.equal(partial.status, 200);
-  const result = await partial.json() as { invoice_warning: string };
-  assert.match(result.invoice_warning, /link may not work/i);
-  assert.match(result.invoice_warning, /message history/i);
-  assert.match(result.invoice_warning, /credit balance/i);
+  assert.equal(partial.status, 503);
+  assert.match(await partial.text(), /reserve SMS credits/i);
   assert.equal(invoice.status, "draft");
 });

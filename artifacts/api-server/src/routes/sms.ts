@@ -196,7 +196,14 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
   }
 
   const senderId = (sender_id || "TradeWork").slice(0, 11); // SMS Works max 11 chars
-  const reserved = await deductAddonCreditsAmount(req.tenantId!, "sms_messaging", reservedCredits, !!req.invoiceSms);
+  let reserved = false;
+  try {
+    reserved = await deductAddonCreditsAmount(req.tenantId!, "sms_messaging", reservedCredits, !!req.invoiceSms);
+  } catch (error) {
+    console.error("[invoice-sms] Credit reservation failed:", error);
+    res.status(503).json({ error: "Unable to reserve SMS credits. Please try again." });
+    return;
+  }
   if (!reserved) {
     res.status(402).json({ error: "Insufficient SMS credits. Purchase more credits and try again." });
     return;
