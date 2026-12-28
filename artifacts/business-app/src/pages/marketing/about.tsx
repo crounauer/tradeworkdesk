@@ -4,6 +4,7 @@ import { SEOHead, SITE_URL } from "@/components/seo-head";
 import { breadcrumbSchema, organizationSchema } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Shield, Users, Wrench, Award } from "lucide-react";
+import { trialAllowanceSummary } from "@/lib/addon-display";
 
 const values = [
   {
@@ -88,7 +89,7 @@ export default function AboutPage() {
         <div className="max-w-3xl mx-auto px-4 text-center text-white">
           <h2 className="font-display text-3xl font-bold">Want to see what we've built?</h2>
           <p className="mt-4 text-lg text-blue-100">
-            Start your 30-day free trial and explore every feature. No credit card required.
+            Start your 30-day free trial and explore the core features. No credit card required. {trialAllowanceSummary}
           </p>
           <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"><Link href="/register">
               Start 30-Day Free Trial

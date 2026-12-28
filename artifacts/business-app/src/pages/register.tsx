@@ -598,7 +598,7 @@ export default function Register() {
                   </Button>
                 </div>
                 <p className="text-xs text-center text-muted-foreground">
-                  No credit card required. Full access during your trial, including starter usage credits for SMS, address lookup, and AI writing.
+                  No credit card required. Core features are available, with the stated starter allowances for SMS, address lookup and AI writing.
                 </p>
               </form>
             )}

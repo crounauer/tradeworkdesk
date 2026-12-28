@@ -1,4 +1,5 @@
 import { Explorer, Estimate, Workflow } from "@/components/connected-desk";
+import { trialAllowanceSummary } from "@/lib/addon-display";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { MarketingLayout } from "@/components/marketing-layout";
@@ -346,7 +347,7 @@ export default function HomePage() {
           <summary>Do I need a payment card?</summary>
           <p>
             No. Try the software for 30 days before choosing whether to start
-            paid billing.
+            paid billing. {trialAllowanceSummary}
           </p>
         </details>
         <details>
@@ -359,7 +360,7 @@ export default function HomePage() {
         <details>
           <summary>What costs extra?</summary>
           <p>
-            Extra users and usage beyond included credits can cost more.{" "}
+            Extra users and usage beyond the trial allowances cost more.{" "}
             <Link href="/pricing" className="underline">
               Check pricing and usage costs
             </Link>
@@ -374,7 +375,9 @@ export default function HomePage() {
           </h2>
           <p className="mt-4 text-lg text-blue-100">
             Bring your website and job management together. Start your 30-day
-            free trial today — no credit card required.
+            free trial today — no credit card required. You receive 10 SMS
+            segments, 10 address lookups and 100 AI credits; further usage
+            requires a paid credit package.
           </p>
           <Button asChild
               size="lg"

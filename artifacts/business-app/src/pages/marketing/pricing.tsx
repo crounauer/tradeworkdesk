@@ -1,4 +1,4 @@
-import { futureStorageOffer, salesPause } from "@/lib/addon-display";
+import { futureStorageOffer, salesPause, trialAllowanceSummary } from "@/lib/addon-display";
 import {Estimate} from "@/components/connected-desk";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -77,7 +77,7 @@ function buildFaqs(plan: Plan | undefined) {
   return [
     {
       question: "Is there a free trial?",
-      answer: "Yes. Every account starts with a 30-day free trial with full access to all features. No credit card required to start.",
+      answer: "Yes. Every account starts with a 30-day trial. No credit card is required. " + trialAllowanceSummary,
     },
     {
       question: "How does per-user billing work?",
@@ -270,6 +270,10 @@ export default function PricingPage() {
               <h2 id="package-heading" className="text-2xl font-bold text-slate-950">Included with your subscription</h2>
               <p className="mt-3 text-slate-700">Create shopping lists, join Community discussions and attach photos to jobs without a separate subscription.</p>
               <p className="mt-2 text-sm text-slate-700">{futureStorageOffer}</p>
+              <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-slate-800">
+                <p className="font-semibold text-slate-950">Free-trial usage allowances</p>
+                <p className="mt-1">{trialAllowanceSummary}</p>
+              </div>
             </div>
             <div>
               <h3 className="text-xl font-semibold text-slate-950">Optional extras</h3>

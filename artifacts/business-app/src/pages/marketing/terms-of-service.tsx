@@ -1,6 +1,7 @@
 import { MarketingLayout } from "@/components/marketing-layout";
 import { SEOHead, SITE_URL } from "@/components/seo-head";
 import { breadcrumbSchema } from "@/lib/schema";
+import { trialAllowanceSummary } from "@/lib/addon-display";
 
 export default function TermsOfServicePage() {
   return (
@@ -42,7 +43,7 @@ export default function TermsOfServicePage() {
 
           <section id="section-3">
             <h2 className="font-display text-xl font-bold text-slate-900">4. Subscriptions and Payment</h2>
-            <p><strong>Free trial:</strong> New accounts receive a 30-day free trial with full access to the features of your chosen plan. No payment information is required during the trial.</p>
+            <p><strong>Free trial:</strong> New accounts receive access to the core features of their chosen plan for 30 days. No payment information is required. {trialAllowanceSummary}</p>
             <p><strong>Billing:</strong> The subscription combines job management and a business website and is billed monthly after the trial. It includes two users; additional users are charged monthly. Prices exclude VAT.</p>
             <p><strong>Price changes:</strong> Your base subscription and additional-user prices are fixed for the first 12 months. After that, each may increase by up to £2 per month once a year, with at least 30 days' notice. You may cancel before an increase takes effect.</p>
             <p><strong>Refunds:</strong> Monthly subscriptions are not refundable.</p>
