@@ -1293,7 +1293,6 @@ router.post("/auth/register", async (req, res): Promise<void> => {
           resolvedCompanyName,
           contact_name,
           contact_email,
-          resolvedCompanyType,
         ).catch((e) => console.error("[email] Super-admin notification failed:", e));
       }
     }

@@ -938,7 +938,10 @@ export function renderEmailButton(
     warning: "#b45309",
     neutral: "#475569",
   } as const;
-  return `<a href="${escHtml(href)}" class="btn" style="display:inline-block;background-color:${colors[tone]};color:#ffffff !important;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;text-align:center;mso-line-height-rule:exactly;">${escHtml(label)}</a>`;
+  const browserHref = href.startsWith("https://www.tradeworkdesk.co.uk/")
+    ? href.replace("https://www.tradeworkdesk.co.uk/", "https://tradeworkdesk.co.uk/")
+    : href;
+  return `<a href="${escHtml(browserHref)}" class="btn" style="display:inline-block;background-color:${colors[tone]};color:#ffffff !important;text-decoration:none;border-radius:8px;padding:12px 24px;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;text-align:center;mso-line-height-rule:exactly;">${escHtml(label)}</a>`;
 }
 
 function normalizeTemplateText(value: unknown): string | null {
@@ -1786,15 +1789,12 @@ export async function sendNewRegistrationNotification(
   newCompanyName: string,
   contactName: string,
   contactEmail: string,
-  companyType: string,
 ): Promise<void> {
-  const typeLabel = companyType === "sole_trader" ? "Sole Trader" : "Company";
   const html = baseHtml("New Registration", `
     <h2>New Company Registered</h2>
     <p>A new account has just been created on TradeWorkDesk.</p>
     <div class="info-box">
       <p><strong>Company:</strong> ${escHtml(newCompanyName)}</p>
-      <p><strong>Type:</strong> ${typeLabel}</p>
       <p><strong>Contact:</strong> ${escHtml(contactName)}</p>
       <p><strong>Email:</strong> ${escHtml(contactEmail)}</p>
     </div>

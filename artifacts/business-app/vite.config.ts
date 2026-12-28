@@ -18,31 +18,7 @@ export default defineConfig({
     registerType: "autoUpdate",
     injectRegister: null,
     includeAssets: ["favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png"],
-    manifest: {
-      name: "TradeWorkDesk",
-      short_name: "TradeWorkDesk",
-      description: "Websites and job management for UK trade businesses",
-      start_url: basePath,
-      display: "browser",
-      background_color: "#f5f7f4",
-      theme_color: "#006b57",
-      icons: [{
-        src: "icon-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any"
-      }, {
-        src: "icon-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any"
-      }, {
-        src: "icon-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable"
-      }]
-    },
+    manifest: false,
     workbox: {
       skipWaiting: true,
       clientsClaim: true,

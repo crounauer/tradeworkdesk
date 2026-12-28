@@ -18,6 +18,12 @@ test("email buttons include Gmail-safe inline text and link styling", () => {
   assert.match(html, />Confirm Email Address<\/a>/);
 });
 
+test("TradeWorkDesk email buttons open outside the legacy PWA scope", () => {
+  const html = renderEmailButton("https://www.tradeworkdesk.co.uk/platform", "Open Platform Admin");
+  assert.match(html, /href="https:\/\/tradeworkdesk\.co\.uk\/platform"/);
+  assert.doesNotMatch(html, /href="https:\/\/www\.tradeworkdesk\.co\.uk\//);
+});
+
 test("shared platform email header uses the current desk brand instead of the legacy flame", () => {
   const html = baseHtml("Brand check", "<p>Hello</p>");
   assert.match(html, /tradeworkdesk-email-mark\.png/);
