@@ -36,6 +36,7 @@ export default async function SiteLayout({ site, children, basePath, previewToke
   let hasHeaderBlockContent = false;
   const fonts = resolveThemeFonts(themeObject);
   const siteTheme = resolveSiteTheme(themeObject, website.template_slug || undefined);
+  if (!headerContent) headerContent = { ctaLabel: "Book a visit", ctaHref: "#contact" };
 
   try {
     if (!headerContent) {
@@ -69,7 +70,7 @@ export default async function SiteLayout({ site, children, basePath, previewToke
       <CookieConsentBanner analyticsId={website.google_analytics_id} />
       {fonts.googleHref ? <link rel="stylesheet" href={fonts.googleHref} /> : null}
       <div style={{ backgroundColor: siteTheme.backgroundColor, ...(fonts.body ? { fontFamily: fonts.body } : {}) }}>
-      {(hasThemeHeaderContent || hasHeaderBlockContent) ? (
+      {(hasThemeHeaderContent || hasHeaderBlockContent || headerContent) ? (
         <SiteHeader
           siteName={website.site_name}
           logoUrl={website.logo_url}

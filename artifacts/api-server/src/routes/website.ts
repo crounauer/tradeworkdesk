@@ -148,6 +148,12 @@ const SKIPPED_BLOCK_TYPES = new Set(["site.header", "site.footer"]);
 const SHARED_BLOCK_TYPES = new Set(["contact", "services_grid"]);
 const GLOBAL_SITE_HEADER_THEME_KEY = "__site_header_content";
 const GLOBAL_SITE_FOOTER_THEME_KEY = "__site_footer_content";
+const DEFAULT_SITE_HEADER_CONTENT = {
+  variant: "default",
+  logoText: "",
+  ctaLabel: "Book a visit",
+  ctaHref: "#contact",
+};
 
 function normalizeTenantBlockType(blockType: unknown): string {
   const normalized = String(blockType || "").trim().toLowerCase();
@@ -167,6 +173,17 @@ function normalizeGlobalSiteBlockType(blockType: unknown): "site.header" | "site
   return null;
 }
 
+function withCompanyHeaderDefaults(
+  content: Record<string, unknown>,
+  companyName: string,
+): Record<string, unknown> {
+  const configured = String(content.logoText || content.logo_text || "").trim();
+  const isPlaceholder = !configured || configured.toLowerCase() === "your business";
+  return isPlaceholder
+    ? { ...content, logoText: companyName }
+    : { ...content };
+}
+
 function mergeGlobalSiteBlocksIntoTheme(
   theme: Record<string, unknown> | null | undefined,
   globalBlocks: Partial<Record<"site.header" | "site.footer", Record<string, unknown>>>,
@@ -177,6 +194,7 @@ function mergeGlobalSiteBlocksIntoTheme(
   if (globalBlocks["site.header"]) {
     next[GLOBAL_SITE_HEADER_THEME_KEY] = globalBlocks["site.header"];
   }
+
   if (globalBlocks["site.footer"]) {
     next[GLOBAL_SITE_FOOTER_THEME_KEY] = globalBlocks["site.footer"];
   }
@@ -219,6 +237,7 @@ function clearBlockColourOverrides(content: Record<string, unknown> | null | und
 
 function readGlobalSiteBlocksFromTheme(
   theme: Record<string, unknown> | null | undefined,
+  companyName?: string,
 ): Array<Record<string, unknown>> {
   const themeObj = (theme && typeof theme === "object") ? theme : {};
   const blocks: Array<Record<string, unknown>> = [];
@@ -232,9 +251,9 @@ function readGlobalSiteBlocksFromTheme(
   };
 
   const header = themeObj[GLOBAL_SITE_HEADER_THEME_KEY];
-  if (header && typeof header === "object") {
-    contentByType["site.header"] = header as Record<string, unknown>;
-  }
+  contentByType["site.header"] = header && typeof header === "object"
+    ? withCompanyHeaderDefaults(header as Record<string, unknown>, companyName || "")
+    : withCompanyHeaderDefaults({ ...DEFAULT_SITE_HEADER_CONTENT }, companyName || "");
 
   const footer = themeObj[GLOBAL_SITE_FOOTER_THEME_KEY];
   if (footer && typeof footer === "object") {
@@ -271,7 +290,7 @@ async function persistGlobalSiteBlocksForWebsite(args: {
 
   const { data: websiteRow } = await db
     .from("websites")
-    .select("theme")
+    .select("theme, site_name")
     .eq("id", websiteId)
     .eq("tenant_id", tenantId)
     .maybeSingle() as { data: { theme?: Record<string, unknown> | null } | null };
@@ -940,10 +959,13 @@ router.post(
               const rawBlockType = String(blockDef.type || blockDef.block_type || "text");
               const globalType = normalizeGlobalSiteBlockType(rawBlockType);
               if (globalType && !globalBlocksFromTemplate[globalType]) {
-                const globalContent = (blockDef.content as Record<string, unknown>)
+                    const rawGlobalContent = (blockDef.content as Record<string, unknown>)
                   || (blockDef.props as Record<string, unknown>)
                   || {};
-                globalBlocksFromTemplate[globalType] = globalContent;
+                    const globalContent = globalType === "site.header"
+                      ? withCompanyHeaderDefaults(rawGlobalContent, companyName)
+                      : rawGlobalContent;
+                    globalBlocksFromTemplate[globalType] = globalContent;
                 globalBlockOrderFromTemplate.push(globalType);
               }
               if (shouldSkipTenantBlock(rawBlockType)) return;
@@ -1005,9 +1027,29 @@ router.post(
         : buildTemplateDefaultTheme(templateSlug, resolvedTemplate.design_tokens || {}) || generateDefaultTheme(resolvedTemplate.design_tokens || {});
 
       if (defaultTheme) {
+        const { data: themedWebsite } = await db
+          .from("websites")
+          .select("theme")
+          .eq("id", website.id)
+          .maybeSingle() as { data: { theme?: Record<string, unknown> | null } | null };
+        const savedTheme = (themedWebsite?.theme && typeof themedWebsite.theme === "object")
+          ? themedWebsite.theme
+          : {};
+        const preservedGlobalTheme = {
+          ...defaultTheme,
+          ...(savedTheme[GLOBAL_SITE_HEADER_THEME_KEY]
+            ? { [GLOBAL_SITE_HEADER_THEME_KEY]: savedTheme[GLOBAL_SITE_HEADER_THEME_KEY] }
+            : {}),
+          ...(savedTheme[GLOBAL_SITE_FOOTER_THEME_KEY]
+            ? { [GLOBAL_SITE_FOOTER_THEME_KEY]: savedTheme[GLOBAL_SITE_FOOTER_THEME_KEY] }
+            : {}),
+          ...(savedTheme[GLOBAL_SITE_BLOCK_ORDER_THEME_KEY]
+            ? { [GLOBAL_SITE_BLOCK_ORDER_THEME_KEY]: savedTheme[GLOBAL_SITE_BLOCK_ORDER_THEME_KEY] }
+            : {}),
+        };
         await db
           .from("websites")
-          .update({ theme: defaultTheme })
+          .update({ theme: preservedGlobalTheme })
           .eq("id", website.id);
         console.log("[website] Applied theme");
       }
@@ -1328,6 +1370,13 @@ router.patch(
       .single() as { data: Record<string, unknown> | null; error: unknown };
 
     if (error) { res.status(500).json({ error: "Failed to update website" }); return; }
+
+    const activeDomains = await getActiveDomainsForWebsite(String(website.id));
+    void triggerRendererRevalidate({
+      domains: activeDomains,
+      websiteIds: [String(website.id)],
+      reason: "website_settings_update",
+    });
 
     res.json(data);
   }
@@ -2393,12 +2442,15 @@ router.get(
 
     const { data: websiteRow } = await db
       .from("websites")
-      .select("theme")
+      .select("theme, site_name")
       .eq("id", String(page.website_id || ""))
       .eq("tenant_id", req.tenantId)
-      .maybeSingle() as { data: { theme?: Record<string, unknown> | null } | null };
+      .maybeSingle() as { data: { theme?: Record<string, unknown> | null; site_name?: string | null } | null };
 
-    const globalBlocks = readGlobalSiteBlocksFromTheme(websiteRow?.theme || {});
+    const globalBlocks = readGlobalSiteBlocksFromTheme(
+      websiteRow?.theme || {},
+      String(websiteRow?.site_name || ""),
+    );
     const tenantBlocks = blocks || [];
 
     res.json({

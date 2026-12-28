@@ -104,8 +104,11 @@ export default function SiteHeader({ siteName, logoUrl, pages, theme, headerCont
   const homeHref = basePath ? (previewToken ? `${basePath}?token=${previewToken}` : basePath) : "/";
   const contactPage = pages.find((p) => p.page_type === "contact" || p.slug?.includes("contact"));
   const ctaHref = contactPage ? pageHref(contactPage) : (basePath ? `${basePath}?page=contact${previewToken ? `&token=${previewToken}` : ""}` : "/contact");
-  const headerLogoText = readHeaderString(headerContent, ["logoText", "logo_text"], siteName);
-  const headerPhone = readHeaderString(headerContent, ["phone", "header_phone"], company?.phone || "");
+  const configuredLogoText = readHeaderString(headerContent, ["logoText", "logo_text"], "");
+  const headerLogoText = !configuredLogoText || configuredLogoText.toLowerCase() === "your business"
+    ? siteName
+    : configuredLogoText;
+  const headerPhone = company?.phone || readHeaderString(headerContent, ["phone", "header_phone"], "");
   const headerCtaLabel = readHeaderString(headerContent, ["ctaLabel", "cta_label"], "Call Now");
   const configuredHeaderCtaHref = readHeaderString(headerContent, ["ctaHref", "cta_url", "cta_href"], ctaHref);
   const headerCtaHref = configuredHeaderCtaHref === "#contact" ? ctaHref : configuredHeaderCtaHref;
@@ -182,6 +185,11 @@ export default function SiteHeader({ siteName, logoUrl, pages, theme, headerCont
 
             {hasHeaderCta ? (
               <div className="snav-phone" style={{ alignItems: "center", gap: 14, flexShrink: 0 }}>
+                {headerPhone ? (
+                  <a href={`tel:${headerPhone.replace(/\s/g, "")}`} style={{ color: navText, textDecoration: "none", fontWeight: 700, fontSize: "0.875rem", whiteSpace: "nowrap" }}>
+                    {headerPhone}
+                  </a>
+                ) : null}
                 <a href={headerCtaHref} style={{ padding: "8px 16px", backgroundColor: ctaBg, color: ctaText, borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: "0.875rem", border: `1px solid ${ctaBorder}` }}>
                   {headerCtaLabel}
                 </a>

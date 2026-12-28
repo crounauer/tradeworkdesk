@@ -66,3 +66,34 @@ test("explicit booking, phone, external and other anchor destinations remain unc
     assert.deepEqual(ctaLinks({ headerContent: { ctaLabel: "Book a visit", ctaHref: href } }), [href, href]);
   }
 });
+
+test("company phone is always shown in the local plumbing header", () => {
+  const html = renderToStaticMarkup(
+    <SiteHeader
+      siteName="Ruddy Plumbing"
+      logoUrl={null}
+      pages={[contactPage]}
+      company={{ phone: "+447805364901", email: null }}
+      theme={{}}
+      headerContent={{ ctaLabel: "Book a visit", ctaHref: "#contact", phone: "0111 1111111" }}
+      templateSlug="local-plumbing-pro"
+    />,
+  );
+  assert.match(html, /href="tel:\+447805364901"/);
+  assert.doesNotMatch(html, /0111 1111111/);
+});
+
+test("company name replaces generic logo placeholder text", () => {
+  const html = renderToStaticMarkup(
+    <SiteHeader
+      siteName="Ruddy Plumbing"
+      logoUrl={null}
+      pages={[contactPage]}
+      theme={{}}
+      headerContent={{ logoText: "Your Business", ctaLabel: "Book a visit", ctaHref: "#contact" }}
+      templateSlug="local-plumbing-pro"
+    />,
+  );
+  assert.match(html, /Ruddy Plumbing/);
+  assert.doesNotMatch(html, /Your Business/);
+});

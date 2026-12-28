@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Palette, Save } from "lucide-react";
-import { getAccessibleTextColor, getContrastRatio, hasAccessibleContrast, sanitizeThemeColors } from "@/lib/color-contrast";
+import { getAccessibleTextColor, hasAccessibleContrast, sanitizeThemeColors } from "@/lib/color-contrast";
 
 type Theme = Record<string, string>;
 type FontOption = { label: string; stack: string; google?: string };
@@ -781,67 +781,41 @@ export function WebsiteThemeCard() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              {CONTRAST_PAIRS.map((pair) => {
-                const background = value(pair.backgroundKey);
-                const text = value(pair.textKey);
-                const ratio = getContrastRatio(background, text);
-                const passes = hasAccessibleContrast(background, text);
-                const recommendedText = getAccessibleTextColor(background, text);
-
-                return (
-                  <div key={pair.label} className="flex items-center justify-between gap-2 rounded border px-3 py-2 text-xs">
-                    <span className="truncate">{pair.label}</span>
-                    <div className="flex flex-shrink-0 items-center gap-2">
-                      <Badge variant={passes ? "default" : "destructive"} className={passes ? "bg-green-600" : ""}>
-                        {ratio ? `${ratio.toFixed(2)}:1` : "Check"}
-                      </Badge>
-                      {!passes && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => setTheme((t) => ({ ...t, [pair.textKey]: recommendedText }))}
-                        >
-                          Fix
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
             </div>
           </div>
         </div>
       </CardContent>
       <AlertDialog open={!!pendingPalette} onOpenChange={(open) => !open && setPendingPalette(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Apply {pendingPalette?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Choose whether colours already customised on individual blocks should stay as they are, or be reset so every block inherits this palette.
+            <AlertDialogTitle className="text-xl">Apply {pendingPalette?.name}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-6">
+              This will update the main colours across your website. Choose what should happen to colours you changed on individual page sections.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {pendingPalette && (
-            <div className="flex items-center gap-2 rounded-lg border p-3">
-              {[
-                pendingPalette.theme.primary_color,
-                pendingPalette.theme.accent_color,
-                pendingPalette.theme.muted_background,
-                pendingPalette.theme.footer_background,
-              ].map((color) => (
-                <span
-                  key={`dialog-${pendingPalette.name}-${color}`}
-                  className="h-8 w-8 rounded-full border"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
+            <div className="rounded-xl border bg-slate-50 p-5">
+              <p className="mb-4 text-xs font-medium text-slate-500">New website colours</p>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {[
+                  ["Main", pendingPalette.theme.primary_color],
+                  ["Accent", pendingPalette.theme.accent_color],
+                  ["Light section", pendingPalette.theme.muted_background],
+                  ["Footer", pendingPalette.theme.footer_background],
+                ].map(([label, color]) => (
+                  <div key={`dialog-${pendingPalette.name}-${label}`}>
+                    <span
+                      className="block h-16 w-full rounded-lg border shadow-sm"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="mt-2 block text-center text-xs font-medium text-slate-600">{label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={saveMutation.isPending || resetBlockColoursMutation.isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="gap-2 pt-2 sm:flex-wrap">
+            <AlertDialogCancel className="sm:mr-auto" disabled={saveMutation.isPending || resetBlockColoursMutation.isPending}>Cancel</AlertDialogCancel>
             <Button
               type="button"
               variant="outline"
@@ -849,7 +823,7 @@ export function WebsiteThemeCard() {
               disabled={saveMutation.isPending || resetBlockColoursMutation.isPending}
             >
               {saveMutation.isPending && !resetBlockColoursMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Keep Block Customisations
+              Keep My Section Colours
             </Button>
             <Button
               type="button"
@@ -857,7 +831,7 @@ export function WebsiteThemeCard() {
               disabled={saveMutation.isPending || resetBlockColoursMutation.isPending}
             >
               {resetBlockColoursMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Reset Block Colours
+              Use New Colours Everywhere
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
