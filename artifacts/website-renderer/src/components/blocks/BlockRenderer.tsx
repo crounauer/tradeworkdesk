@@ -275,6 +275,22 @@ function renderGallery(context: BlockRenderContext): ReactElement | null {
   return <GalleryBlock content={content} />;
 }
 
+function renderProjectShowcase(context: BlockRenderContext): ReactElement | null {
+  const existingProjects = Array.isArray(context.content.projects)
+    ? (context.content.projects as Array<Record<string, unknown>>)
+    : [];
+  const siteProjects = (context.site?.gallery || []).map((item, index) => ({
+    title: item.caption || `Project ${index + 1}`,
+    image_url: item.image_url,
+    location: item.category || undefined,
+    description: item.alt_text && item.alt_text !== item.caption ? item.alt_text : undefined,
+  }));
+  const content = existingProjects.length > 0
+    ? context.content
+    : { ...context.content, projects: siteProjects, layout: context.content.layout || "card-grid" };
+  return <ProjectShowcaseBlock content={content} />;
+}
+
 function renderBlogIndex(context: BlockRenderContext): ReactElement | null {
   return <BlogIndexBlock content={context.content} site={context.site} />;
 }
@@ -328,9 +344,9 @@ const blockRegistry: Record<string, BlockRendererFn> = {
   process: (context) => render(ProcessBlock, context),
   steps: (context) => render(ProcessBlock, context),
   how_it_works: (context) => render(ProcessBlock, context),
-  project_showcase: (context) => render(ProjectShowcaseBlock, context),
-  case_study: (context) => render(ProjectShowcaseBlock, context),
-  projects: (context) => render(ProjectShowcaseBlock, context),
+  project_showcase: renderProjectShowcase,
+  case_study: renderProjectShowcase,
+  projects: renderProjectShowcase,
   online_booking: (context) => render(OnlineBookingBlock, context),
   booking: (context) => render(OnlineBookingBlock, context),
   sticky_mobile_cta: (context) => render(StickyMobileCtaBlock, context),

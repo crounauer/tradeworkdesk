@@ -168,6 +168,9 @@ export default function WebsiteGalleryPage() {
             <Label className="text-sm">Visible on website</Label>
             <Switch checked={draft.is_visible} onCheckedChange={(v) => setDraft((d) => ({ ...d, is_visible: v }))} />
           </div>
+          <p className="text-xs text-muted-foreground">
+            Visible images automatically appear in Gallery and Projects blocks. Hide an image here to remove it from those blocks.
+          </p>
           <Button
             onClick={() => createMutation.mutate({ ...draft, sort_order: nextSortOrder })}
             disabled={createMutation.isPending || !draft.image_url}
