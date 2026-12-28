@@ -21,14 +21,15 @@ export default function PrivacyPolicyPage() {
         <h1 className="font-display text-3xl md:text-4xl font-bold text-slate-900 mb-2">Privacy Policy</h1>
         <p className="text-sm text-slate-500 mb-10">Last updated: 28 October 2026</p>
 
-        <div className="prose prose-slate max-w-none space-y-8 text-slate-700 leading-relaxed">
-          <section>
+        <details className="desk-contents"><summary>On this page</summary><nav aria-label="On this page"><a href="#section-0">1. Who We Are</a><a href="#section-1">2. What Data We Collect</a><a href="#section-2">3. How We Use Your Data</a><a href="#section-3">4. Data Sharing</a><a href="#section-4">5. Data Retention</a><a href="#section-5">6. Facebook Data and Deletion</a><a href="#section-6">7. Your Rights</a><a href="#section-7">8. Cookies</a><a href="#section-8">9. Security</a><a href="#section-9">10. Changes to This Policy</a><a href="#section-10">11. Complaints</a></nav></details>
+        <div className="desk-document prose prose-slate max-w-none space-y-8 text-slate-700 leading-relaxed">
+          <section id="section-0">
             <h2 className="font-display text-xl font-bold text-slate-900">1. Who We Are</h2>
             <p>TradeWorkDesk ("we", "us", "our") is operated as a trading name from Scotland and is in the process of being incorporated as Work Desk Digital Group Ltd. We operate the TradeWorkDesk platform at www.tradeworkdesk.co.uk. We are the data controller for the personal data we process through our platform.</p>
             <p>For data protection enquiries, contact us at: privacy@tradeworkdesk.co.uk</p>
           </section>
 
-          <section>
+          <section id="section-1">
             <h2 className="font-display text-xl font-bold text-slate-900">2. What Data We Collect</h2>
             <p>We collect the following categories of personal data:</p>
             <p><strong>Account information:</strong> Name, email address, phone number, company name, and role when you register for an account.</p>
@@ -38,7 +39,7 @@ export default function PrivacyPolicyPage() {
             <p><strong>Payment information:</strong> When you subscribe to a paid plan, payment details are processed by our payment provider (Stripe). We do not store your full card details on our servers.</p>
           </section>
 
-          <section>
+          <section id="section-2">
             <h2 className="font-display text-xl font-bold text-slate-900">3. How We Use Your Data</h2>
             <p>We use your data for the following purposes:</p>
             <ul className="list-disc pl-6 space-y-1">
@@ -52,7 +53,7 @@ export default function PrivacyPolicyPage() {
             <p>Our legal bases for processing under UK GDPR are: performance of a contract (providing the service you've subscribed to), legitimate interests (improving our platform, preventing fraud), and legal obligation (tax and accounting requirements).</p>
           </section>
 
-          <section>
+          <section id="section-3">
             <h2 className="font-display text-xl font-bold text-slate-900">4. Data Sharing</h2>
             <p>We do not sell your personal data. We share data only with:</p>
             <ul className="list-disc pl-6 space-y-1">
@@ -63,20 +64,20 @@ export default function PrivacyPolicyPage() {
             <p>All third-party providers are bound by data processing agreements and process data only on our instructions.</p>
           </section>
 
-          <section>
+          <section id="section-4">
             <h2 className="font-display text-xl font-bold text-slate-900">5. Data Retention</h2>
             <p>We retain your account data for as long as your account is active. When you cancel your account, we retain your data for 30 days to allow reactivation, after which it is securely deleted.</p>
             <p>Job records and service documentation are retained for a minimum of 6 years in line with UK limitation periods and industry best practice for gas safety records.</p>
           </section>
 
-          <section>
+          <section id="section-5">
             <h2 className="font-display text-xl font-bold text-slate-900">6. Facebook Data and Deletion</h2>
             <p>If you connect a Facebook Page to TradeWorkDesk, we process the Page name and ID and an encrypted Page access token. We use these details only to connect the Page and publish posts you create or schedule through the platform.</p>
             <p>To remove a Facebook Page connection and its access token from TradeWorkDesk, sign in, open <strong>Social Media</strong>, select <strong>Accounts</strong>, and use the delete (bin) button next to the Facebook Page. You can also ask us to delete Facebook-related data by emailing <a className="underline" href="mailto:privacy@tradeworkdesk.co.uk">privacy@tradeworkdesk.co.uk</a> from your account email and identifying the connected Page.</p>
             <p>Removing a connection deletes the stored Page connection and access token from TradeWorkDesk; it does not delete posts already published to Facebook or remove Facebook's own records. To revoke access on Facebook as well, remove TradeWorkDesk from your Facebook account's Business Integrations settings. You can separately request deletion of other personal data under the rights described below.</p>
           </section>
 
-          <section>
+          <section id="section-6">
             <h2 className="font-display text-xl font-bold text-slate-900">7. Your Rights</h2>
             <p>Under UK GDPR, you have the right to:</p>
             <ul className="list-disc pl-6 space-y-1">
@@ -90,12 +91,12 @@ export default function PrivacyPolicyPage() {
             <p>To exercise any of these rights, contact us at privacy@tradeworkdesk.co.uk. We will respond within 30 days.</p>
           </section>
 
-          <section>
+          <section id="section-7">
             <h2 className="font-display text-xl font-bold text-slate-900">8. Cookies</h2>
             <p>We use essential cookies and local storage to keep you logged in and maintain your session — these are always active and don't require consent. We also use anonymous, first-party analytics to understand site traffic; these only run if you accept them via the cookie banner shown on your first visit. You can decline analytics at any time without affecting how the site works.</p>
           </section>
 
-          <section>
+          <section id="section-8">
             <h2 className="font-display text-xl font-bold text-slate-900">9. Security</h2>
             <p>We implement appropriate technical and organisational measures to protect your data, including:</p>
             <ul className="list-disc pl-6 space-y-1">
@@ -109,12 +110,12 @@ export default function PrivacyPolicyPage() {
             <p>Our architecture separates responsibilities across dedicated services: managed data/auth systems, edge web delivery, and containerised application APIs. This reduces single points of failure and limits blast radius during incidents.</p>
           </section>
 
-          <section>
+          <section id="section-9">
             <h2 className="font-display text-xl font-bold text-slate-900">10. Changes to This Policy</h2>
             <p>We may update this privacy policy from time to time. Material changes will be communicated via email or a notice in the platform. The "Last updated" date at the top of this page indicates when the policy was last revised.</p>
           </section>
 
-          <section>
+          <section id="section-10">
             <h2 className="font-display text-xl font-bold text-slate-900">11. Complaints</h2>
             <p>If you have concerns about how we handle your data, please contact us first at privacy@tradeworkdesk.co.uk. You also have the right to lodge a complaint with the Information Commissioner's Office (ICO) at ico.org.uk.</p>
           </section>

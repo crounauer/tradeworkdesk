@@ -149,8 +149,8 @@ export default function ComparisonPage() {
           <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900 mt-4 max-w-4xl">{config.h1}</h1>
           <p className="mt-6 text-lg leading-relaxed text-slate-600 max-w-3xl">{config.summary}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/register"><Button>Start 30-Day Free Trial <ArrowRight className="ml-2 w-4 h-4" /></Button></Link>
-            <Link href="/pricing"><Button variant="outline">View current pricing</Button></Link>
+            <Button asChild><Link href="/register">Start 30-Day Free Trial <ArrowRight className="ml-2 w-4 h-4" /></Link></Button>
+            <Button asChild variant="outline"><Link href="/pricing">View current pricing</Link></Button>
           </div>
         </div>
       </section>
@@ -177,7 +177,7 @@ export default function ComparisonPage() {
             current vendor documentation and a live demonstration before purchase.
           </p>
           <div className="mt-8 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[760px]">
+            <table className="desk-comparison w-full" aria-label="Capability comparison">
               <thead className="bg-slate-100 text-left">
                 <tr>
                   <th className="p-4 font-semibold">Capability</th>
@@ -188,9 +188,9 @@ export default function ComparisonPage() {
               <tbody>
                 {config.rows.map((row) => (
                   <tr key={row.capability} className="border-t border-slate-200 align-top">
-                    <td className="p-4 font-medium text-slate-900">{row.capability}</td>
-                    <td className="p-4 text-sm text-slate-700"><CheckCircle2 className="inline w-4 h-4 text-emerald-600 mr-2" />{row.tradeWorkDesk}</td>
-                    <td className="p-4 text-sm text-slate-600">{row.alternative}</td>
+                    <th scope="row" className="p-4 font-semibold text-left text-slate-900">{row.capability}</th>
+                    <td className="p-4 text-sm text-slate-700"><span className="desk-col" aria-hidden="true">TradeWorkDesk</span><CheckCircle2 className="inline w-4 h-4 text-emerald-600 mr-2" />{row.tradeWorkDesk}</td>
+                    <td className="p-4 text-sm text-slate-600"><span className="desk-col" aria-hidden="true">Alternative to verify</span>{row.alternative}</td>
                   </tr>
                 ))}
               </tbody>

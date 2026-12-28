@@ -131,10 +131,10 @@ export default function FeaturesPage() {
                 Tools for heating engineers and plumbers, in one platform
               </h1>
               <p className="mt-6 text-lg text-slate-600 leading-relaxed">
-                TradeWorkDesk isn't a generic field service app — it's purpose-built for gas, oil,
-                heat pump engineers and plumbers working in the UK market.
+                Keep customer records, organise your team and manage your website alongside gas, oil, plumbing and heat pump jobs.
               </p>
             </div>
+            <img className="lg:w-1/2 rounded-xl border" src="/desk/customers.webp" width="1110" height="600" alt="Customer contacts in a demonstration account"/>
           </div>
         </div>
       </section>
@@ -148,7 +148,7 @@ export default function FeaturesPage() {
                   <t.icon className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h3 className="font-display font-semibold text-slate-900">{t.title}</h3>
+                  <h2 className="font-display font-semibold text-slate-900">{t.title}</h2>
                   <p className="text-sm text-slate-500 mt-1">{t.desc}</p>
                 </div>
               </div>
@@ -170,7 +170,7 @@ export default function FeaturesPage() {
                 <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mb-5">
                   <group.icon className="w-7 h-7 text-primary" />
                 </div>
-                <h2 className="font-display text-2xl md:text-3xl font-bold text-slate-900">
+                <h2 id={group.title==="Website Builder"?"website":undefined} className="font-display text-2xl md:text-3xl font-bold text-slate-900">
                   {group.title}
                 </h2>
                 <p className="mt-3 text-slate-600 text-lg">{group.description}</p>
@@ -209,15 +209,13 @@ export default function FeaturesPage() {
           <p className="mt-4 text-lg text-blue-100">
             Start your free trial. No credit card required.
           </p>
-          <Link href="/register">
-            <Button
+          <Button asChild
               size="lg"
               className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"
-            >
+            ><Link href="/register">
               Start Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </section>
     </MarketingLayout>

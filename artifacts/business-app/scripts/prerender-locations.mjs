@@ -77,9 +77,9 @@ function readStringBlocks(sourcePath, pattern) {
 }
 
 const CORE_PAGES = [
-  ["/", "Run your trade business without the paperwork", "TradeWorkDesk — Job Management Software for Gas, Oil, Heat Pump Engineers & Plumbers", "The all-in-one platform for heating and plumbing businesses. Manage jobs, customers, digital forms, and compliance from one place."],
+  ["/", "Your website. Your jobs. Your business, together.", "Job Management Software & Websites for UK Trades", "Build a website and run your UK heating or plumbing business. Manage jobs, customers, digital forms, and compliance from one place."],
   ["/features", "Tools for heating engineers and plumbers, in one platform", "Features — Heating and Plumbing Business Tools", "Explore TradeWorkDesk's job management, digital forms, customer records, reports and team tools for heating engineers and plumbers."],
-  ["/pricing", "One product. Simple pricing.", "Pricing — Website and job management together", "Job management and a trade website together in one monthly subscription, including two users."],
+  ["/pricing", "Your website and jobs, one price.", "Pricing — Website and job management together", "Job management and a trade website together in one monthly subscription, including two users."],
   ["/about", "Built by tradespeople, for tradespeople", "About TradeWorkDesk — Built for Gas, Oil, Heat Pump & Plumbing Trades", "TradeWorkDesk was created by a working plumber who could not find job management software built for the trade."],
   ["/contact", "Get in touch", "Contact Us — Get in Touch", "Contact the TradeWorkDesk team for support, sales questions, or partnership enquiries."],
   ["/industries", "Choose the workflow for your trade and business", "TradeWorkDesk Workflows for Heating & Plumbing Trades", "Choose the right TradeWorkDesk workflow for gas, oil, heat-pump or plumbing work, sole traders, multi-engineer teams and landlord gas-safety services."],
@@ -492,7 +492,10 @@ function main() {
     .replace(/\s*<link rel="modulepreload"[^>]*>/g, "");
 
   function render(pathname, headHtml, bodyHtml) {
-    let html = template.replace("</head>", `    ${headHtml}\n  </head>`);
+    const fonts = ["manrope", "source"].map(name =>
+      `<link rel="preload" href="/desk/${name}.woff2" as="font" type="font/woff2" crossorigin>`
+    ).join("\n");
+    let html = template.replace("</head>", `    ${fonts}\n    ${headHtml}\n  </head>`);
     html = html.replace('<div id="root"></div>', `<div id="root"><div class="twd-prerender max-w-4xl mx-auto px-4 py-10 space-y-6">${bodyHtml}</div></div>`);
     const outDir = resolve(DIST, pathname.replace(/^\//, ""));
     mkdirSync(outDir, { recursive: true });

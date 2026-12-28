@@ -74,31 +74,28 @@ export default function DirectoryPage() {
     <MarketingLayout>
       <SEOHead
         title="Find a Local Heating & Plumbing Engineer"
-        description="Search our directory of verified heating engineers, boiler service specialists, gas engineers, and plumbers. Find a trusted tradesperson near you."
+        description="Search our directory of local heating engineers, boiler service specialists, gas engineers, and plumbers. Find a trusted tradesperson near you."
         canonical={`${SITE_URL}/find`}
       />
 
       {/* Hero */}
       <section className="bg-gradient-to-br from-slate-50 via-blue-50/30 to-white py-12 md:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
-            <Wrench className="w-4 h-4" />
-            Trusted Tradespeople
-          </div>
+
           <h1 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-slate-900 mb-4">
             Find a Heating &amp; Plumbing Engineer
           </h1>
           <p className="text-lg text-slate-600 mb-8">
-            Browse local, verified heating engineers, boiler specialists, gas engineers, and plumbers — all using TradeWorkDesk.
+            Browse local heating engineers, boiler specialists, gas engineers, and plumbers — all using TradeWorkDesk.
           </p>
 
           {/* Search */}
-          <div className="max-w-xl mx-auto space-y-3">
+          <div className="desk-search mx-auto" role="search">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <Input
                 type="search"
-                placeholder="Search by name or trade…"
+                aria-label="Search tradespeople" placeholder="Search by name or trade…"
                 className="pl-9 h-12 text-base"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
@@ -109,14 +106,14 @@ export default function DirectoryPage() {
                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 <Input
                   type="search"
-                  placeholder="Postcode or town…"
+                  aria-label="Postcode or town" placeholder="Postcode or town…"
                   className="pl-9 h-11 text-base"
                   value={location}
                   onChange={e => setLocation(e.target.value)}
                 />
               </div>
               <Select value={radius || "any"} onValueChange={(v) => setRadius(v === "any" ? "" : v)}>
-                <SelectTrigger className="w-36 h-11 bg-white">
+                <SelectTrigger aria-label="Search distance" className="w-36 h-11 bg-white">
                   <SelectValue placeholder="Any distance" />
                 </SelectTrigger>
                 <SelectContent>
@@ -259,7 +256,7 @@ export default function DirectoryPage() {
                 <div key={cs} className="rounded-xl border border-slate-200 bg-white p-6">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-semibold text-slate-900">{COUNTRY_LABELS[cs]}</h3>
-                    <span className="text-xs text-slate-400">{total} towns</span>
+                    <span className="text-xs text-slate-600">{total} towns</span>
                   </div>
                   <div className="flex flex-wrap gap-2 mb-4">
                     {featured.map((f) => (

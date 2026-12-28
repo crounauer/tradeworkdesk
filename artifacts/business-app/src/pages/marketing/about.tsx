@@ -46,15 +46,13 @@ export default function AboutPage() {
 
       <section className="bg-gradient-to-br from-slate-50 to-white py-12 md:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-start gap-10 lg:gap-14">
+          <div className="desk-story">
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
                 Built by tradespeople, for tradespeople
               </h1>
-              <p className="mt-6 text-lg text-slate-600 leading-relaxed">
-                TradeWorkDesk was created in 2025 by Simon Ruddy, a working plumber who couldn't find job
-                management software that fit how the trade actually works — so paper forms, lost records,
-                and software built for other industries got replaced with something purpose-built instead.
+              </div><div className="min-w-0"><p className="mt-6 text-lg text-slate-600 leading-relaxed">
+                In 2025, plumber Simon Ruddy set out to replace the paper forms and scattered records he used on jobs. He built TradeWorkDesk to fit the way heating and plumbing businesses work.
               </p>
               <p className="mt-4 text-lg text-slate-600 leading-relaxed">
                 With a background in web design and coding alongside hands-on trade experience, Simon was
@@ -92,12 +90,10 @@ export default function AboutPage() {
           <p className="mt-4 text-lg text-blue-100">
             Start your 30-day free trial and explore every feature. No credit card required.
           </p>
-          <Link href="/register">
-            <Button size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12">
+          <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"><Link href="/register">
               Start 30-Day Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </section>
     </MarketingLayout>

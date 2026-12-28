@@ -21,12 +21,10 @@ export default function BlogPostPage() {
         <div className="max-w-3xl mx-auto px-4 py-20 text-center">
           <h1 className="font-display text-3xl font-bold text-slate-900">Post not found</h1>
           <p className="mt-4 text-slate-600">The blog post you're looking for doesn't exist.</p>
-          <Link href="/blog">
-            <Button className="mt-6">
+          <Button asChild className="mt-6"><Link href="/blog">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Blog
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </MarketingLayout>
     );
@@ -85,7 +83,7 @@ export default function BlogPostPage() {
       />
 
       <article className="bg-white">
-        <div className="bg-gradient-to-br from-slate-50 to-white py-12 md:py-16 border-b border-slate-200">
+        <div className="bg-slate-50 py-12 md:py-16 border-b border-slate-200">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row gap-8 sm:gap-12 items-start">
               <div className="flex-1 min-w-0">
@@ -126,7 +124,7 @@ export default function BlogPostPage() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-12">
-          <div className="prose prose-slate prose-lg max-w-none">
+          <div className="desk-reading prose prose-slate prose-lg">
             {paragraphs.map((p, i) => {
               const trimmed = p.trim();
               if (trimmed.startsWith("## ")) {
@@ -237,9 +235,7 @@ export default function BlogPostPage() {
                   <Button variant="outline">{item.label}<ArrowRight className="w-4 h-4 ml-2" /></Button>
                 </Link>
               ))}
-              <Link href="/register">
-                <Button>Start 30-Day Free Trial<ArrowRight className="w-4 h-4 ml-2" /></Button>
-              </Link>
+              <Button asChild><Link href="/register">Start 30-Day Free Trial<ArrowRight className="w-4 h-4 ml-2" /></Link></Button>
             </div>
           </div>
         </div>

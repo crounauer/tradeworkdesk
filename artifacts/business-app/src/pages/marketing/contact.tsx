@@ -7,12 +7,14 @@ const contactMethods = [
   {
     icon: Mail,
     title: "Email",
+    href: "mailto:support@tradeworkdesk.co.uk",
     detail: "support@tradeworkdesk.co.uk",
     desc: "We aim to respond within 4 hours during business hours.",
   },
   {
     icon: Phone,
     title: "Phone",
+    href: "tel:+443302238283",
     detail: "0330 223 8283",
     desc: "Monday to Friday, 8am - 6pm GMT.",
   },
@@ -59,18 +61,18 @@ export default function ContactPage() {
 
       <section className="bg-white py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl">
+          <div className="desk-contact">
             {contactMethods.map((method) => (
               <div
                 key={method.title}
-                className="flex items-start gap-5 p-6 rounded-2xl border border-slate-200 hover:border-primary/30 hover:shadow-md transition-all"
+                className="flex items-start gap-5"
               >
                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                   <method.icon className="w-6 h-6 text-primary" />
                 </div>
                 <div>
                   <h2 className="font-display font-semibold text-lg text-slate-900">{method.title}</h2>
-                  <p className="text-primary font-medium mt-1">{method.detail}</p>
+                  <p className="text-primary font-medium mt-1">{method.href ? <a href={method.href}>{method.detail}</a> : method.detail}</p>
                   <p className="text-sm text-slate-500 mt-1">{method.desc}</p>
                 </div>
               </div>
@@ -85,9 +87,9 @@ export default function ContactPage() {
             Prefer to try it yourself?
           </h2>
           <p className="mt-4 text-slate-600">
-            Start a 30-day free trial — no credit card required. Most questions are
-            answered once you see the platform in action.
+            Explore the software for 30 days. No card required.
           </p>
+          <a href="/register" className="desk-btn mt-6">Start free trial</a>
         </div>
       </section>
     </MarketingLayout>

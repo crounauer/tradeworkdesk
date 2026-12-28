@@ -117,8 +117,7 @@ export default function IndustriesPage() {
               Choose the workflow for your trade and business
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed">
-              Use this hub to select a focused product page. Individual gas, oil, heat-pump and plumbing workflows have
-              their own guides, while company and sole-trader pages cover the operational needs of each business type.
+              Choose your trade to see which forms, records and job tools you can use. Explore the guides for sole traders and teams if you work across several trades.
             </p>
           </div>
         </div>
@@ -133,7 +132,7 @@ export default function IndustriesPage() {
             Every trade has unique compliance requirements, workflows, and terminology.
             Our software reflects that — not a generic tool with your trade bolted on.
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="desk-industries">
             {tradePages.map((page) => (
               <Link key={page.href} href={page.href}>
                 <div className="group h-full p-6 rounded-2xl border border-slate-200 hover:border-primary/30 hover:shadow-md transition-all cursor-pointer">
@@ -192,12 +191,10 @@ export default function IndustriesPage() {
           <p className="mt-4 text-lg text-blue-100">
             30-day free trial. No credit card required. Set up in under 5 minutes.
           </p>
-          <Link href="/register">
-            <Button size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12">
+          <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"><Link href="/register">
               Start 30-Day Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </section>
     </MarketingLayout>

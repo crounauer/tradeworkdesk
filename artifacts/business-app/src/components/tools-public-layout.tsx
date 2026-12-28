@@ -53,7 +53,7 @@ export function ToolsPublicLayout({ children }: { children: ReactNode }) {
             <Link href={workflow.page} className="text-sm font-medium text-white underline underline-offset-4 hover:text-white/90">
               {workflow.label}
             </Link>
-            <Link href="/login" className="text-sm text-white/70 hover:text-white transition-colors">
+            <Link href="/login" className="text-sm text-white hover:text-white transition-colors">
               Already have an account? Log in
             </Link>
           </div>

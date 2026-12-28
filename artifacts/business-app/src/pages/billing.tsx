@@ -1,3 +1,4 @@
+import "@/components/connected-desk.css"
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -393,9 +394,9 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
   }
 
   return (
-    <div className="space-y-6">
+    <div className={view==="plans"?"desk desk-setup space-y-6":"space-y-6"}>
       <div>
-        <h1 className="text-2xl font-display font-bold">{view === "addons" ? "Add Ons" : "Billing &amp; Subscription"}</h1>
+        <h1 className="text-2xl font-display font-bold">{view === "addons" ? "Add Ons" : "Billing & subscription"}</h1>
         <p className="text-muted-foreground">{view === "addons" ? "Manage add-on packages and usage credits" : "Manage your subscription and payment details"}</p>
       </div>
 
@@ -492,11 +493,11 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
       {showPlansContent && availablePlans && availablePlans.length > 0 && isAdmin && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Choose Your Plan</CardTitle>
-            <p className="text-sm text-muted-foreground">Select the plan that works for your business. Changes take effect immediately.</p>
+            <h2 className="text-xl font-bold">Your subscription</h2>
+            <p className="text-sm text-muted-foreground">Review your plan and the cost of extra users. Plan changes take effect immediately.</p>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={availablePlans.length===1?"grid gap-4":"grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
               {availablePlans.map(plan => {
                 const isCurrent = currentPlanId === plan.id;
                 const isSwitching = switchPlanMutation.isPending;
@@ -523,7 +524,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                           <Badge className="bg-primary text-primary-foreground text-xs px-2 py-0.5">Popular</Badge>
                         )}
                         {isCurrent && (
-                          <Badge className="bg-green-600 text-white text-xs px-2 py-0.5">Current</Badge>
+                          <Badge className="bg-green-800 text-white text-xs px-2 py-0.5">Current</Badge>
                         )}
                       </div>
                     </div>
@@ -561,7 +562,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                     )}
                     {isCurrent && (
                       <div className="flex items-center gap-1.5 text-xs text-primary font-medium mt-auto pt-1">
-                        <Check className="w-3.5 h-3.5" /> Active plan
+                        <Check className="w-3.5 h-3.5" /> {tenantInfo?.status==="trial"?"Trial plan":"Active plan"}
                       </div>
                     )}
                   </div>

@@ -26,7 +26,16 @@ export function SEOHead({
   const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
   const canonicalUrl = canonical || SITE_URL;
 
-  const schemas = schema ? (Array.isArray(schema) ? schema : [schema]) : [];
+  const isPublicGuide = canonicalUrl === SITE_URL + "/find" ||
+    canonicalUrl === SITE_URL + "/tools" || canonicalUrl.startsWith(SITE_URL + "/tools/");
+  const schemas = schema ? (Array.isArray(schema) ? schema : [schema]) :
+    isPublicGuide && !noindex ? [{
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      description,
+      url: canonicalUrl,
+    }] : [];
 
   return (
     <Helmet>

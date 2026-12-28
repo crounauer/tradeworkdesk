@@ -1,3 +1,4 @@
+import {Estimate} from "@/components/connected-desk";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { MarketingLayout } from "@/components/marketing-layout";
@@ -162,7 +163,7 @@ export default function PricingPage() {
     const perUser  = plan?.per_user_price ? fmtPounds(plan.per_user_price) : null;
     const maxUsers = plan?.max_users ?? 2;
     return (
-      <div className={"relative rounded-2xl border-2 p-8 flex flex-col " + (accent ? "border-primary bg-primary text-white shadow-2xl" : "border-slate-200 bg-white text-slate-900")}>
+      <div className={"relative rounded-2xl border-2 p-8 flex flex-col " + (accent ? "border-primary bg-primary text-white shadow-none" : "border-slate-200 bg-white text-slate-900")}>
         {badge && (
           <span className={"absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-xs font-bold " + (accent ? "bg-amber-400 text-amber-900" : "bg-primary text-white")}>
             {badge}
@@ -178,7 +179,7 @@ export default function PricingPage() {
           {price ? (
             <div className="mt-5 flex items-end gap-1.5">
               <span className={"font-display text-5xl font-bold " + (accent ? "text-white" : "text-slate-900")}>{price}</span>
-              <div className={"pb-1 text-sm " + (accent ? "text-blue-200" : "text-slate-500")}>
+              <div className={"pb-1 text-sm " + (accent ? "text-white" : "text-slate-500")}>
                 <div>/month</div>
                 <div>incl. {maxUsers} users</div>
               </div>
@@ -189,25 +190,23 @@ export default function PricingPage() {
             </div>
           )}
           {perUser && (
-            <p className={"mt-1 text-xs " + (accent ? "text-blue-300" : "text-slate-400")}>
+            <p className={"mt-1 text-xs " + (accent ? "text-white" : "text-slate-400")}>
               + {perUser}/month per additional user
             </p>
           )}
           <ul className={"mt-6 space-y-2 " + (accent ? "" : "")}>
             {features.map((f) => (
               <li key={f} className={"flex items-start gap-2.5 text-sm " + (accent ? "text-blue-50" : "text-slate-700")}>
-                <CheckCircle className={"w-4 h-4 shrink-0 mt-0.5 " + (accent ? "text-blue-300" : "text-primary")} />
+                <CheckCircle className={"w-4 h-4 shrink-0 mt-0.5 " + (accent ? "text-white" : "text-primary")} />
                 {f}
               </li>
             ))}
           </ul>
         </div>
-        <Link href="/register">
-          <Button className={"w-full mt-8 font-semibold text-sm py-5 " + (accent ? "bg-white text-primary hover:bg-blue-50" : "bg-primary text-white hover:bg-primary/90")}>
+        <Button asChild className={"w-full mt-8 font-semibold text-sm py-5 " + (accent ? "bg-white text-primary hover:bg-blue-50" : "bg-primary text-white hover:bg-primary/90")}><Link href="/register">
             Start 30-Day Free Trial
             <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        </Link>
+          </Link></Button>
       </div>
     );
   }
@@ -233,8 +232,8 @@ export default function PricingPage() {
           <span className="inline-block px-3 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full mb-4">
             Simple pricing
           </span>
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
-            One product. Simple pricing.
+          <h1 className="desk-pricing-title font-display text-4xl md:text-5xl font-bold text-slate-900">
+            Your website and jobs, one price.
           </h1>
           <p className="mt-4 text-lg text-slate-600 max-w-2xl mx-auto">
             Job management and your business website together, with two users included.
@@ -246,13 +245,14 @@ export default function PricingPage() {
       <section className="bg-white py-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           {plansLoading ? (
-            <div className="flex justify-center py-20">
+            <div role="status" aria-label="Loading subscription price" className="flex justify-center py-20 min-h-[540px]">
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
           ) : isError || !bundlePlan ? (
             <p className="text-center text-destructive">Pricing is currently unavailable. Please try again later.</p>
           ) : (
-            <div className="max-w-xl mx-auto">
+            <div className="desk-price">
+              <Estimate plan={bundlePlan}/>
               {planCard(
                 bundlePlan,
                 "TradeWorkDesk",

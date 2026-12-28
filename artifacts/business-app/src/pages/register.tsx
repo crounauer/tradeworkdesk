@@ -1,3 +1,4 @@
+import { DeskMark } from "@/components/connected-desk"
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -184,11 +185,13 @@ export default function Register() {
     }
     if (password !== confirmPassword) {
       trackMarketingEvent("registration_validation_failed", { registration_type: "invite", reason: "password_mismatch" });
+      setFieldError("confirmPassword", "Enter the same password in both fields.");
       toast({ title: "Passwords do not match", variant: "destructive" });
       return;
     }
     if (password.length < 8) {
       trackMarketingEvent("registration_validation_failed", { registration_type: "invite", reason: "password_too_short" });
+      setFieldError("password", "Use at least 8 characters.");
       toast({ title: "Password must be at least 8 characters", variant: "destructive" });
       return;
     }
@@ -269,11 +272,13 @@ export default function Register() {
     if (!effectiveCompanyName) { toast({ title: "Company name is required", variant: "destructive" }); return; }
     if (password !== confirmPassword) {
       trackMarketingEvent("registration_validation_failed", { registration_type: "trial", reason: "password_mismatch" });
+      setFieldError("confirmPassword", "Enter the same password in both fields.");
       toast({ title: "Passwords do not match", variant: "destructive" });
       return;
     }
     if (password.length < 8) {
       trackMarketingEvent("registration_validation_failed", { registration_type: "trial", reason: "password_too_short" });
+      setFieldError("password", "Use at least 8 characters.");
       toast({ title: "Password must be at least 8 characters", variant: "destructive" });
       return;
     }
@@ -349,8 +354,8 @@ export default function Register() {
 
   if (done) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="w-full max-w-md p-8 bg-card rounded-3xl shadow-xl text-center space-y-4">
+      <main className="desk min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-md p-8 bg-white rounded-xl border text-center space-y-5">
           <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8 text-emerald-600" />
           </div>
@@ -360,43 +365,25 @@ export default function Register() {
           </p>
           <Button className="w-full mt-2" onClick={() => navigate("/login")}>Go to Sign In</Button>
         </div>
-      </div>
+      </main>
     );
   }
 
-  const totalSteps = 3;
-  const stepIndicator = (
-    <div className="flex items-center justify-center gap-2 mb-5">
-      {Array.from({ length: totalSteps }, (_, i) => i + 1).map((s) => (
-        <div key={s} className="flex items-center gap-2">
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
-            s < step ? "bg-primary text-white" : s === step ? "bg-primary/10 text-primary border-2 border-primary" : "bg-slate-100 text-slate-400"
-          }`}>
-            {s < step ? <Check className="w-4 h-4" /> : s}
-          </div>
-          {s < totalSteps && <div className={`w-8 h-0.5 ${s < step ? "bg-primary" : "bg-slate-200"}`} />}
-        </div>
-      ))}
-    </div>
-  );
+
+  const stepIndicator = <ol className="desk-progress">
+    {["Plan","Your details","Password"].map((label,i)=><li key={label} aria-current={step===i+1?"step":undefined}>{i+1}. {label}</li>)}
+  </ol>;
 
   return (
-    <div className="relative min-h-screen overflow-y-auto bg-slate-50">
-      <img
-        src={`${import.meta.env.BASE_URL}images/login-bg.png`}
-        alt=""
-        className="fixed inset-0 w-full h-full object-cover opacity-60 mix-blend-multiply"
-      />
-
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-4 sm:py-6">
-        <div className="w-full max-w-4xl p-5 sm:p-6 glass-panel rounded-3xl">
-        <div className="flex flex-col items-center mb-4">
-          <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center shadow-lg shadow-primary/25 mb-4">
-            <Flame className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-2xl font-display font-bold text-foreground">Join TradeWorkDesk</h1>
-        </div>
-
+    <main className="desk desk-register">
+      <div className="desk-register-inner">
+        <aside><a href="/" className="desk-logo"><DeskMark/>TradeWorkDesk</a>
+        <h2>Your website and your working day, together.</h2>
+        <p>Try the website builder, book jobs and send invoices. No card required.</p>
+        <img src="/desk/dash.webp" width="1110" height="600" alt="An example day in the TradeWorkDesk diary"/></aside>
+        <div className="desk-form">
+          <a href="/" className="desk-logo"><DeskMark/>TradeWorkDesk</a>
+          <h1>{mode==="company"?"Start your free trial":"Join your team"}</h1>
         <div className="flex gap-1 p-1 bg-slate-100 rounded-xl mb-4">
           <button
             className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${mode === "company" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground"}`}
@@ -428,9 +415,9 @@ export default function Register() {
             className="space-y-3.5"
           >
             <div className="space-y-2">
-              <Label>Invite Code</Label>
+              <Label htmlFor="desk-0">Invite Code</Label>
               <div className="relative">
-                <Input
+                <Input id="desk-0"
                   value={code}
                   onChange={e => { setCode(e.target.value); setCodeResult(null); setCodeError(""); clearFieldError("inviteCode"); }}
                   onBlur={() => validateCode(code)}
@@ -452,21 +439,21 @@ export default function Register() {
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>Full Name</Label>
-                <Input placeholder="Jane Smith" value={fullName} onChange={e => { setFullName(e.target.value); clearFieldError("fullName"); }} className={fieldErrors.fullName ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
-                {fieldErrors.fullName && <p className="text-xs text-destructive">{fieldErrors.fullName}</p>}
+                <Label htmlFor="desk-1">Full Name</Label>
+                <Input id="desk-1" placeholder="Jane Smith" aria-invalid={!!fieldErrors.fullName} aria-describedby={fieldErrors.fullName?"err-fullName":undefined} value={fullName} onChange={e => { setFullName(e.target.value); clearFieldError("fullName"); }} className={fieldErrors.fullName ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                {fieldErrors.fullName && <p role="alert" id="err-fullName" className="text-xs text-destructive">{fieldErrors.fullName}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Email Address</Label>
-                <Input type="email" placeholder="jane@example.com" value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required readOnly={!!getEmailFromUrl()} />
-                {fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}
+                <Label htmlFor="desk-2">Email Address</Label>
+                <Input id="desk-2" autoComplete="email" type="email" placeholder="jane@example.com" aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email?"err-email":undefined} value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required readOnly={!!getEmailFromUrl()} />
+                {fieldErrors.email && <p role="alert" id="err-email" className="text-xs text-destructive">{fieldErrors.email}</p>}
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>Password</Label>
+                <Label htmlFor="desk-3">Password</Label>
                 <div className="relative">
-                  <Input type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" value={password} onChange={e => { setPassword(e.target.value); clearFieldError("password"); }} className={fieldErrors.password ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                  <Input id="desk-3" type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password?"err-password":undefined} value={password} onChange={e => { setPassword(e.target.value); clearFieldError("password"); }} className={fieldErrors.password ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
                   <button
                     type="button"
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
@@ -475,12 +462,12 @@ export default function Register() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {fieldErrors.password && <p className="text-xs text-destructive">{fieldErrors.password}</p>}
+                {fieldErrors.password && <p role="alert" id="err-password" className="text-xs text-destructive">{fieldErrors.password}</p>}
               </div>
               <div className="space-y-2">
-                <Label>Confirm Password</Label>
+                <Label htmlFor="desk-4">Confirm Password</Label>
                 <div className="relative">
-                  <Input type={showPassword ? "text" : "password"} placeholder="Repeat password" value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }} className={fieldErrors.confirmPassword ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                  <Input id="desk-4" type={showPassword ? "text" : "password"} placeholder="Repeat password" aria-invalid={!!fieldErrors.confirmPassword} aria-describedby={fieldErrors.confirmPassword?"err-confirmPassword":undefined} value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }} className={fieldErrors.confirmPassword ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
                   <button
                     type="button"
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
@@ -489,7 +476,7 @@ export default function Register() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {fieldErrors.confirmPassword && <p className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
+                {fieldErrors.confirmPassword && <p role="alert" id="err-confirmPassword" className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
               </div>
             </div>
             <Button type="submit" className="w-full h-12 text-base mt-2" disabled={loading || !codeResult?.valid}>
@@ -535,23 +522,23 @@ export default function Register() {
                   Company and contact details
                 </p>
                 <div className="space-y-2">
-                  <Label>Your Full Name</Label>
-                  <Input placeholder="Jane Smith" value={fullName} onChange={e => { setFullName(e.target.value); clearFieldError("fullName"); }} className={fieldErrors.fullName ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
-                  {fieldErrors.fullName && <p className="text-xs text-destructive">{fieldErrors.fullName}</p>}
+                  <Label htmlFor="desk-5">Your Full Name</Label>
+                  <Input id="desk-5" placeholder="Jane Smith" aria-invalid={!!fieldErrors.fullName} aria-describedby={fieldErrors.fullName?"err-fullName":undefined} value={fullName} onChange={e => { setFullName(e.target.value); clearFieldError("fullName"); }} className={fieldErrors.fullName ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                  {fieldErrors.fullName && <p role="alert" id="err-fullName" className="text-xs text-destructive">{fieldErrors.fullName}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Business / Trading Name <span className="text-xs text-muted-foreground">(defaults to your name if left blank)</span></Label>
-                  <Input placeholder={fullName || "e.g. Smith Plumbing"} value={companyName} onChange={e => setCompanyName(e.target.value)} />
+                  <Label htmlFor="desk-6">Business / Trading Name <span className="text-xs text-muted-foreground">(defaults to your name if left blank)</span></Label>
+                  <Input id="desk-6" placeholder={fullName || "e.g. Smith Plumbing"} value={companyName} onChange={e => setCompanyName(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label>Email Address</Label>
-                    <Input type="email" placeholder="jane@company.com" value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
-                    {fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}
+                    <Label htmlFor="desk-7">Email Address</Label>
+                    <Input id="desk-7" autoComplete="email" type="email" placeholder="jane@company.com" aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email?"err-email":undefined} value={email} onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} className={fieldErrors.email ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                    {fieldErrors.email && <p role="alert" id="err-email" className="text-xs text-destructive">{fieldErrors.email}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label>Phone (optional)</Label>
-                    <Input placeholder="07xxx" value={phone} onChange={e => setPhone(e.target.value)} />
+                    <Label htmlFor="desk-8">Phone (optional)</Label>
+                    <Input id="desk-8" autoComplete="tel" type="tel" placeholder="07xxx" value={phone} onChange={e => setPhone(e.target.value)} />
                   </div>
                 </div>
                 <div className="flex flex-col-reverse sm:flex-row gap-3">
@@ -559,11 +546,14 @@ export default function Register() {
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back
                   </Button>
                   <Button className="flex-1 h-12 text-base" onClick={() => {
-                    if (!validateCompanyDetailsStep()) return;
+                    if (!validateCompanyDetailsStep()) {
+                      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.desk-form input[aria-invalid="true"]')?.focus());
+                      return;
+                    }
                     trackMarketingEvent("registration_step_completed", { step: 2, registration_type: "trial" });
                     setStep(3);
                   }}>
-                    Next: Credentials <ArrowRight className="w-4 h-4 ml-2" />
+                    Next: Password <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </div>
               </div>
@@ -590,14 +580,14 @@ export default function Register() {
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label>Password</Label>
-                  <Input type="password" placeholder="Min. 8 characters" value={password} onChange={e => { setPassword(e.target.value); clearFieldError("password"); }} className={fieldErrors.password ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
-                  {fieldErrors.password && <p className="text-xs text-destructive">{fieldErrors.password}</p>}
+                  <Label htmlFor="desk-9">Password</Label>
+                  <Input id="desk-9" autoComplete="new-password" type="password" placeholder="Min. 8 characters" aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password?"err-password":undefined} value={password} onChange={e => { setPassword(e.target.value); clearFieldError("password"); }} className={fieldErrors.password ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                  {fieldErrors.password && <p role="alert" id="err-password" className="text-xs text-destructive">{fieldErrors.password}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Confirm Password</Label>
-                  <Input type="password" placeholder="Repeat password" value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }} className={fieldErrors.confirmPassword ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
-                  {fieldErrors.confirmPassword && <p className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
+                  <Label htmlFor="desk-10">Confirm Password</Label>
+                  <Input id="desk-10" autoComplete="new-password" type="password" placeholder="Repeat password" aria-invalid={!!fieldErrors.confirmPassword} aria-describedby={fieldErrors.confirmPassword?"err-confirmPassword":undefined} value={confirmPassword} onChange={e => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }} className={fieldErrors.confirmPassword ? "border-destructive focus-visible:ring-destructive/30" : ""} required />
+                  {fieldErrors.confirmPassword && <p role="alert" id="err-confirmPassword" className="text-xs text-destructive">{fieldErrors.confirmPassword}</p>}
                 </div>
                 <div className="flex flex-col-reverse sm:flex-row gap-3">
                   <Button variant="outline" className="flex-1 h-12" type="button" onClick={() => setStep(2)}>
@@ -623,6 +613,6 @@ export default function Register() {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

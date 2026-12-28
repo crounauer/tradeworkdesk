@@ -1,3 +1,4 @@
+import "@/components/connected-desk.css"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Rocket, Building2, Users, Briefcase, Receipt, Globe2, CalendarDays, Megaphone, Wrench, Camera, WifiOff, FileText } from "lucide-react";
@@ -239,7 +240,7 @@ export default function GettingStartedPage() {
 
   if (isTechnician) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="desk desk-setup space-y-6">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
@@ -323,7 +324,7 @@ export default function GettingStartedPage() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="desk desk-setup space-y-6">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
@@ -331,7 +332,7 @@ export default function GettingStartedPage() {
             Getting Started
           </h1>
           <p className="text-muted-foreground mt-1">
-            A practical launch plan to get a new heating business fully operational as quickly as possible.
+            Set up your business, book your first job and send your first invoice.
           </p>
         </div>
         <Badge variant="secondary" className="h-fit">Recommended first 7 days</Badge>

@@ -761,40 +761,23 @@ export default function TradeLandingPage({ slug }: { slug: string }) {
 
       <section className="bg-gradient-to-br from-slate-50 to-white py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <div className="mb-5 flex items-center gap-3">
-              <img
-                src={UK_BADGE_SRC}
-                alt="Proudly UK Made"
-                className="h-14 w-14 sm:h-16 sm:w-16 object-contain"
-                loading="lazy"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                  const fallback = e.currentTarget.nextElementSibling as HTMLSpanElement | null;
-                  if (fallback) fallback.style.display = "inline-flex";
-                }}
-              />
-              <span className="hidden items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-800">
-                Proudly UK Made
-              </span>
-            </div>
+          <div className="grid lg:grid-cols-2 gap-10 items-center">
+          <div>
             <h1 className="font-display text-4xl md:text-5xl font-bold text-slate-900">
               {config.h1}
             </h1>
             <p className="mt-6 text-lg text-slate-600 leading-relaxed">{config.intro}</p>
             <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/register">
-                <Button size="lg" className="text-base px-8 h-12">
+              <Button asChild size="lg" className="text-base px-8 h-12"><Link href="/register">
                   Start 30-Day Free Trial
                   <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-              <Link href="/features">
-                <Button size="lg" variant="outline" className="text-base px-8 h-12">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="text-base px-8 h-12"><Link href="/features">
                   See All Features
-                </Button>
-              </Link>
+                </Link></Button>
             </div>
+          </div>
+          <img src={config.slug==="invoicing-software"?"/desk/invoices.webp":"/desk/dash.webp"} alt="TradeWorkDesk workspace with example records" className="w-full rounded-xl border" width="1110" height="600"/>
           </div>
         </div>
       </section>
@@ -961,12 +944,10 @@ export default function TradeLandingPage({ slug }: { slug: string }) {
           <p className="mt-4 text-lg text-blue-100">
             30-day free trial. No credit card required. Set up in under 5 minutes.
           </p>
-          <Link href="/register">
-            <Button size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12">
+          <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"><Link href="/register">
               Start 30-Day Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </section>
     </MarketingLayout>

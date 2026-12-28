@@ -131,17 +131,14 @@ export default function LocationPage() {
       {/* Hero */}
       <section className="bg-gradient-to-br from-slate-50 via-blue-50/30 to-white py-12 md:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex items-center gap-1.5 text-sm text-slate-500 mb-5">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 mb-5">
             <Link href="/find" className="hover:text-primary">Find a Tradesperson</Link>
             <span>/</span>
             <Link href={`/find/${countrySlug}`} className="hover:text-primary">{countryLabel}</Link>
             <span>/</span>
             <span className="text-slate-700">{location.town}</span>
           </nav>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
-            <Wrench className="w-4 h-4" />
-            Trusted Tradespeople
-          </div>
+
           <h1 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-slate-900 mb-4">
             Find a Heating &amp; Plumbing Engineer in {location.town}
           </h1>
@@ -227,7 +224,7 @@ export default function LocationPage() {
                     {b.rating_count > 0 && (
                       <p className="flex items-center gap-1 text-sm text-amber-600 mt-0.5">
                         <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                        {b.rating_average} <span className="text-slate-400">({b.rating_count})</span>
+                        {b.rating_average} <span className="text-slate-600">({b.rating_count})</span>
                       </p>
                     )}
                   </div>
@@ -289,14 +286,14 @@ export default function LocationPage() {
               </h2>
               <p className="text-sm text-slate-600">
                 Gas work must be done by a{" "}
-                <a href="https://www.gassaferegister.co.uk/" target="_blank" rel="noopener nofollow" className="text-primary hover:underline">Gas Safe registered</a>{" "}
+                <a href="https://www.gassaferegister.co.uk/" target="_blank" rel="noopener nofollow" className="text-primary underline">Gas Safe registered</a>{" "}
                 engineer; oil heating work should be carried out by an{" "}
-                <a href="https://www.oftec.org/" target="_blank" rel="noopener nofollow" className="text-primary hover:underline">OFTEC registered</a>{" "}
+                <a href="https://www.oftec.org/" target="_blank" rel="noopener nofollow" className="text-primary underline">OFTEC registered</a>{" "}
                 technician. You can verify any registration directly with those bodies.
               </p>
             </div>
           </div>
-          <p className="text-xs text-slate-400 mt-5">Listings updated {LAST_UPDATED}.</p>
+          <p className="text-xs text-slate-600 mt-5">Listings updated {LAST_UPDATED}.</p>
         </div>
       </section>
 
@@ -312,7 +309,7 @@ export default function LocationPage() {
                   href={`/find/${n.countrySlug}/${n.slug}`}
                   className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-sm text-slate-600 hover:border-primary/40 hover:text-primary transition-colors"
                 >
-                  {n.town}{n.distanceMiles != null ? <span className="text-slate-400"> · {n.distanceMiles} mi</span> : null}
+                  {n.town}{n.distanceMiles != null ? <span className="text-slate-600"> · {n.distanceMiles} mi</span> : null}
                 </Link>
               ))}
             </div>
@@ -375,23 +372,15 @@ function region(r: string | null): r is string {
 }
 
 function Fact({ label, value, href, hint }: { label: string; value: string; href?: string; hint?: string }) {
-  const body = (
-    <>
-      <dt className="text-xs uppercase tracking-wide text-slate-400">{label}</dt>
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-3">
+      <dt className="text-xs uppercase tracking-wide text-slate-600">{label}</dt>
       <dd className="text-sm font-semibold mt-0.5">
-        <span className={href ? "text-primary" : "text-slate-800"}>{value}</span>
-        {hint ? <span className="text-slate-400 font-normal"> {hint}</span> : null}
+        {href ? <Link href={href} className="text-primary underline">{value}</Link> : <span className="text-slate-800">{value}</span>}
+        {hint && <span className="text-slate-600 font-normal"> {hint}</span>}
       </dd>
-    </>
+    </div>
   );
-  if (href) {
-    return (
-      <Link href={href} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-primary/40 transition-colors">
-        {body}
-      </Link>
-    );
-  }
-  return <div className="rounded-lg border border-slate-200 bg-white p-3">{body}</div>;
 }
 
 function faqItems(location: { town: string; region: string | null }, countryLabel: string) {

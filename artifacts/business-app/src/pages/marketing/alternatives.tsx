@@ -3,7 +3,7 @@ import { MarketingLayout } from "@/components/marketing-layout";
 import { SEOHead, SITE_URL } from "@/components/seo-head";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Check, CircleHelp } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
 const comparisonFeatures = [
   { feature: "Gas service-record workflow", tradeworkdesk: true, generic: false },
@@ -83,20 +83,14 @@ export default function AlternativesPage() {
               with compliance, forms, and workflows that understand your industry.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/register">
-                <Button size="lg" className="text-base px-8 h-12">
+              <Button asChild size="lg" className="text-base px-8 h-12"><Link href="/register">
                   Start 30-Day Free Trial
                   <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-              <Link href="/features">
-                <Button size="lg" variant="outline" className="text-base px-8 h-12">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="text-base px-8 h-12"><Link href="/features">
                   See All Features
-                </Button>
-              </Link>
-              <Link href="/compare/tradeworkdesk-vs-spreadsheets">
-                <Button size="lg" variant="ghost">Compare with spreadsheets</Button>
-              </Link>
+                </Link></Button>
+              <Button asChild size="lg" variant="ghost"><Link href="/compare/tradeworkdesk-vs-spreadsheets">Compare with spreadsheets</Link></Button>
             </div>
           </div>
         </div>
@@ -113,7 +107,7 @@ export default function AlternativesPage() {
           </p>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="desk-alts w-full border-collapse">
               <thead>
                 <tr className="border-b-2 border-slate-200">
                   <th className="text-left py-4 px-4 font-display font-semibold text-slate-900">Feature</th>
@@ -124,17 +118,17 @@ export default function AlternativesPage() {
               <tbody>
                 {comparisonFeatures.map((row) => (
                   <tr key={row.feature} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="py-3.5 px-4 text-sm text-slate-700">{row.feature}</td>
+                    <th scope="row" className="text-left font-normal py-3.5 px-4 text-sm text-slate-700">{row.feature}</th>
                     <td className="py-3.5 px-4 text-center">
                       {row.tradeworkdesk ? (
-                        <Check className="w-5 h-5 text-green-500 mx-auto" />
+                        <><span className="sr-only">Included</span><Check className="w-5 h-5 text-green-800 mx-auto" /></>
                       ) : (
-                        <CircleHelp className="w-5 h-5 text-slate-400 mx-auto" />
+                        <span className="text-sm">Verify live</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       {row.generic ? (
-                        <Check className="w-5 h-5 text-green-500 mx-auto" />
+                        <><span className="sr-only">Included</span><Check className="w-5 h-5 text-green-800 mx-auto" /></>
                       ) : (
                         <span className="text-xs font-medium text-slate-500">Verify live</span>
                       )}
@@ -184,12 +178,10 @@ export default function AlternativesPage() {
           <p className="mt-4 text-lg text-blue-100">
             30-day free trial. No credit card required. Set up in under 5 minutes.
           </p>
-          <Link href="/register">
-            <Button size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12">
+          <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-blue-50 text-base px-8 h-12"><Link href="/register">
               Start 30-Day Free Trial
               <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+            </Link></Button>
         </div>
       </section>
     </MarketingLayout>

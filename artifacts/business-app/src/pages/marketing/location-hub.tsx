@@ -52,7 +52,7 @@ export default function LocationHubPage() {
 
       <section className="bg-gradient-to-br from-slate-50 via-blue-50/30 to-white py-12 md:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex items-center gap-1.5 text-sm text-slate-500 mb-5">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500 mb-5">
             <Link href="/find" className="hover:text-primary">Find a Tradesperson</Link>
             <span>/</span>
             <span className="text-slate-700">{countryLabel}</span>
@@ -61,7 +61,7 @@ export default function LocationHubPage() {
             Find a Tradesperson in {countryLabel}
           </h1>
           <p className="text-lg text-slate-600 max-w-2xl">
-            Choose a town or city to find local, verified heating engineers, boiler specialists, gas engineers
+            Choose a town or city to find local heating engineers, boiler specialists, gas engineers
             and plumbers across {countryLabel}.
           </p>
         </div>
@@ -73,7 +73,7 @@ export default function LocationHubPage() {
             <a
               key={l}
               href={`#letter-${l}`}
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 text-sm font-medium text-slate-600 hover:bg-primary hover:text-white transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-lg bg-slate-100 text-sm font-medium text-slate-600 hover:bg-primary hover:text-white transition-colors"
             >
               {l}
             </a>
@@ -89,10 +89,10 @@ export default function LocationHubPage() {
                   <Link
                     key={t.slug}
                     href={`/find/${t.countrySlug}/${t.slug}`}
-                    className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-primary transition-colors py-0.5"
+                    className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-primary transition-colors min-h-11"
                   >
                     <MapPin className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
-                    <span className="truncate">{t.town}</span>
+                    <span className="break-words">{t.town}</span>
                   </Link>
                 ))}
               </div>
