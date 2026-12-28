@@ -1,0 +1,54 @@
+.desk-auth .desk-register-inner {
+  max-width: 1080px;
+}
+.desk-auth aside img {
+  margin-top: 28px;
+  aspect-ratio: 6 / 5;
+  object-fit: cover;
+}
+.desk-auth .desk-form label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.desk-auth .desk-form input:not([data-input-otp]) {
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+}
+.desk-auth .desk-form input::placeholder {
+  color: var(--sub);
+}
+.desk-auth .desk-form :is(button, a).text-primary-foreground {
+  background: var(--green);
+  border-radius: 8px;
+}
+.desk-auth .desk-form :is(button, a).text-primary-foreground:hover {
+  background: #005444;
+}
+.desk-auth .desk-form .desk-password {
+  padding-right: 48px;
+}
+.desk-auth .desk-reveal {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+}
+.desk-auth .desk-join {
+  margin-top: 24px;
+  border-top: 1px solid var(--rule);
+  padding-top: 20px;
+  text-align: center;
+  color: var(--sub);
+}
+.desk-auth .desk-join a {
+  font-weight: 600;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .desk-auth .desk-register-inner { padding-top: 36px; }
+}

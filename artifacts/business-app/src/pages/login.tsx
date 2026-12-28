@@ -1,10 +1,11 @@
+import { DeskAuth } from "@/components/desk-auth";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Flame, ShieldCheck, Eye, EyeOff } from "lucide-react";
+import { ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 
@@ -74,7 +75,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     const normalizedEmail = email.trim().toLowerCase();
-    
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email: normalizedEmail,
       password,
@@ -206,37 +207,15 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-slate-50">
-      <img 
-        src={`${import.meta.env.BASE_URL}images/login-bg.png`}
-        alt="Background" 
-        className="absolute inset-0 w-full h-full object-cover opacity-60 mix-blend-multiply"
-      />
-      
-      <div className="w-full max-w-md p-8 glass-panel rounded-3xl relative z-10 m-4">
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center shadow-lg shadow-primary/25 mb-4">
-            <Flame className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-display font-bold text-foreground">TradeWorkDesk</h1>
-          {showMfa ? (
-            <p className="text-muted-foreground mt-2 text-center">Enter your authenticator code to continue.</p>
-          ) : (
-            <>
-              <p className="text-muted-foreground mt-2 text-center">Sign in to access your field service dashboard.</p>
-              <p className="text-xs text-muted-foreground mt-1 text-center">Have an invite link? <a href="/register" className="text-primary hover:underline font-medium">Create an account</a></p>
-            </>
-          )}
-        </div>
-
+    <DeskAuth title={showMfa ? "Verify your sign-in" : "Sign in"}>
         {showMfa ? (
           <div className="space-y-5">
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
-              <ShieldCheck className="w-5 h-5 text-blue-600 flex-shrink-0" />
-              <p className="text-sm text-blue-800">Two-factor authentication is enabled on this account.</p>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0" />
+              <p className="text-sm text-foreground">Enter the six-digit code from your authenticator app.</p>
             </div>
             <div className="flex justify-center">
-              <InputOTP maxLength={6} value={mfaCode} onChange={setMfaCode} autoFocus>
+              <InputOTP aria-label="Authenticator code" maxLength={6} value={mfaCode} onChange={setMfaCode} autoFocus>
                 <InputOTPGroup>
                   <InputOTPSlot index={0} />
                   <InputOTPSlot index={1} />
@@ -257,11 +236,11 @@ export default function Login() {
         ) : (
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input 
-                id="email" 
-                type="email" 
-                placeholder="technician@example.com" 
+              <Label htmlFor="email">Email address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
@@ -271,9 +250,10 @@ export default function Login() {
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <div className="relative">
-                <Input 
-                  id="password" 
-                  type={showPassword ? "text" : "password"} 
+                <Input
+                  id="password"
+                  className="desk-password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
@@ -281,7 +261,8 @@ export default function Login() {
                 />
                 <button
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="desk-reveal"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -299,11 +280,15 @@ export default function Login() {
               </button>
             </div>
             <Button type="submit" className="w-full h-12 text-base" disabled={loading}>
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
         )}
-      </div>
-    </div>
+        {!showMfa && (
+          <p className="desk-join">
+            New to TradeWorkDesk? <a href="/register">Create an account</a>
+          </p>
+        )}
+    </DeskAuth>
   );
 }
