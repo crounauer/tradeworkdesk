@@ -12,6 +12,7 @@ import {
 } from "../lib/social-delivery-attempts";
 import { generatePostSuggestions, generateSocialImage, type SuggestionItem } from "../lib/social-ai";
 import { hasActiveAddon, deductAddonCreditsAmount, getAddonCredits } from "../lib/tenant-limits";
+import { aiCostToCredits } from "../lib/blog-ai";
 import {
   SOCIAL_POST_TYPES,
   type SocialPostType,
@@ -38,8 +39,8 @@ const X_STATE_TTL_MS = 10 * 60 * 1000;
 const GOOGLE_BUSINESS_STATE_TTL_MS = 10 * 60 * 1000;
 const INSTAGRAM_STATE_TTL_MS = 10 * 60 * 1000;
 const AI_HELPER_FEATURE = "ai_blog_writing";
-const AI_HELPER_CONTENT_CREDIT_COST = 1;
-const AI_HELPER_IMAGE_CREDIT_COST = 1;
+const AI_HELPER_CONTENT_CREDIT_COST = 10;
+const AI_HELPER_IMAGE_CREDIT_COST = aiCostToCredits(0.04);
 const socialImageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 const FACEBOOK_OAUTH_SCOPES = [
   "pages_show_list",

@@ -1,4 +1,4 @@
-import { salesEnabled, verifiedMerchant, verifiedPack, quotePack, type CreditPack } from "../lib/addon-payments";
+import { salesEnabled, verifiedMerchant, verifiedPack, verifiedStoragePack, quotePack, type CreditPack } from "../lib/addon-payments";
 import { planManagedFilter } from "../lib/plan-managed-addons";
 import { Router } from "express";
 import { requireAuth, requireTenant, requireRole, type AuthenticatedRequest } from "../middlewares/auth";
@@ -380,7 +380,7 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
   // key usage addons so tenants can buy credits without subscribing first.
   const [subscriptionsResult, extraStorageAddonResult, aiBlogAddonResult, smsAddonResult, addressLookupAddonResult] = await Promise.all([
     supabaseAdmin.from("tenant_addons").select("addon_id").eq("tenant_id", req.tenantId!).eq("is_active", true),
-    supabaseAdmin.from("addons").select("id").eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", ["extra_photo_storage"]).maybeSingle(),
+    supabaseAdmin.from("addons").select("id").eq("is_active", true).contains("feature_keys", ["extra_photo_storage"]).maybeSingle(),
     supabaseAdmin.from("addons").select("id").eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", ["ai_blog_writing"]).maybeSingle(),
     supabaseAdmin.from("addons").select("id").eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", ["sms_messaging"]).maybeSingle(),
     supabaseAdmin.from("addons").select("id").eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", ["uk_address_lookup"]).maybeSingle(),
@@ -403,8 +403,7 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
 
   const { data: usageAddons } = await supabaseAdmin
     .from("addons")
-    .select("id, name, description, feature_keys, usage_unit_label, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price, stripe_price_id")
-    .eq("billing_model", "usage")
+    .select("id, name, description, feature_keys, billing_model, monthly_price, usage_unit_label, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price, stripe_price_id")
     .eq("is_active", true)
     .in("id", Array.from(addonIdSet))
     .order("sort_order");
@@ -427,9 +426,12 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
   const merchant = salesEnabled() ? await verifiedMerchant() : null;
   const result = await Promise.all(usageAddons.map(async (a) => {
     const { stripe_price_id, ...fields } = a;
+    const isStorage = (a.feature_keys as string[]).includes("extra_photo_storage");
     return {
       ...fields,
-      purchase_available: !!merchant && await verifiedPack(merchant, a),
+      purchase_available: !!merchant && (isStorage
+        ? await verifiedStoragePack(merchant, a)
+        : await verifiedPack(merchant, a)),
       credits_remaining: creditMap.get(a.id)?.credits_remaining ?? 0,
       total_purchased: creditMap.get(a.id)?.total_purchased ?? 0,
       last_topped_up: creditMap.get(a.id)?.updated_at ?? null,
@@ -488,18 +490,139 @@ router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, require
   res.json({ ok: true, pending_payment: true, checkout_url: session.url });
 });
 
+router.post("/billing/storage/:addonId/subscribe", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
+  const packs = Number(req.body?.packs);
+  if (!Number.isSafeInteger(packs) || packs < 1 || packs > 100) {
+    res.status(400).json({ error: "packs must be between 1 and 100" });
+    return;
+  }
+  if (!salesEnabled()) {
+    res.status(503).json({ error: "Storage purchases are temporarily unavailable." });
+    return;
+  }
+
+  const [{ data: addon, error: addonError }, { data: tenant, error: tenantError }, { data: existing }] = await Promise.all([
+    supabaseAdmin.from("addons")
+      .select("id, feature_keys, monthly_price, stripe_price_id")
+      .eq("id", req.params.addonId)
+      .eq("billing_model", "monthly")
+      .eq("is_active", true)
+      .contains("feature_keys", ["extra_photo_storage"])
+      .maybeSingle(),
+    supabaseAdmin.from("tenants").select("stripe_customer_id, stripe_subscription_id").eq("id", req.tenantId!).single(),
+    supabaseAdmin.from("tenant_storage_subscriptions")
+      .select("stripe_subscription_item_id, packs").eq("tenant_id", req.tenantId!).eq("addon_id", req.params.addonId).eq("is_active", true).maybeSingle(),
+  ]);
+  if (addonError || tenantError || !addon || !tenant?.stripe_subscription_id || !tenant.stripe_customer_id) {
+    res.status(503).json({ error: "Storage is unavailable until a paid subscription is active." });
+    return;
+  }
+
+  const client = await verifiedMerchant();
+  if (!client || !await verifiedStoragePack(client, addon)) {
+    res.status(503).json({ error: "Storage pricing is not configured for the verified merchant." });
+    return;
+  }
+
+  const previous = existing as { stripe_subscription_item_id?: string; packs?: number } | null;
+  let itemId = previous?.stripe_subscription_item_id;
+  if (itemId) {
+    const item = await client.subscriptionItems.update(itemId, {
+      quantity: packs,
+      proration_behavior: "always_invoice",
+      payment_behavior: "error_if_incomplete",
+    });
+    itemId = item.id;
+  } else {
+    const item = await client.subscriptionItems.create({
+      subscription: tenant.stripe_subscription_id,
+      price: addon.stripe_price_id!,
+      quantity: packs,
+      proration_behavior: "always_invoice",
+      payment_behavior: "error_if_incomplete",
+    });
+    itemId = item.id;
+  }
+
+  const { error } = await supabaseAdmin.from("tenant_storage_subscriptions").upsert({
+    tenant_id: req.tenantId,
+    addon_id: addon.id,
+    stripe_subscription_item_id: itemId,
+    packs,
+    is_active: true,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "tenant_id,addon_id" });
+  if (error) {
+    try {
+      if (previous?.stripe_subscription_item_id && previous.packs) {
+        await client.subscriptionItems.update(previous.stripe_subscription_item_id, {
+          quantity: previous.packs,
+          proration_behavior: "none",
+        });
+      } else if (itemId) {
+        await client.subscriptionItems.del(itemId, { proration_behavior: "none" });
+      }
+    } catch (rollbackError) {
+      console.error("[billing/storage] Stripe rollback failed", rollbackError);
+    }
+    res.status(500).json({ error: "Storage was updated in Stripe but could not be saved locally. Contact support." });
+    return;
+  }
+
+  bustInitCache(req.tenantId!);
+  res.json({ success: true, packs, extra_gb: packs * 10 });
+});
+
+router.delete("/billing/storage/:addonId/subscribe", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
+  const { data: existing, error } = await supabaseAdmin.from("tenant_storage_subscriptions")
+    .select("stripe_subscription_item_id").eq("tenant_id", req.tenantId!).eq("addon_id", req.params.addonId).maybeSingle();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  if (!existing) { res.json({ success: true }); return; }
+
+  const client = await verifiedMerchant();
+  if (!client) { res.status(503).json({ error: "Cannot confirm cancellation with Stripe." }); return; }
+  const { error: updateError } = await supabaseAdmin.from("tenant_storage_subscriptions")
+    .update({ is_active: false, updated_at: new Date().toISOString() })
+    .eq("tenant_id", req.tenantId!).eq("addon_id", req.params.addonId);
+  if (updateError) { res.status(500).json({ error: "Storage cancellation could not be saved." }); return; }
+  try {
+    await client.subscriptionItems.del((existing as { stripe_subscription_item_id: string }).stripe_subscription_item_id, {
+      proration_behavior: "none",
+    });
+  } catch (stripeError) {
+    await supabaseAdmin.from("tenant_storage_subscriptions")
+      .update({ is_active: true, updated_at: new Date().toISOString() })
+      .eq("tenant_id", req.tenantId!).eq("addon_id", req.params.addonId);
+    console.error("[billing/storage] Stripe cancellation failed", stripeError);
+    res.status(502).json({ error: "Stripe could not cancel extra storage. It remains active." });
+    return;
+  }
+  bustInitCache(req.tenantId!);
+  res.json({ success: true });
+});
+
 /**
  * GET /api/billing/storage-usage
  * Returns fresh (uncached) storage stats for the current tenant.
  */
 router.get("/billing/storage-usage", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
-  const [usedBytes, limitBytes, fileCountResult] = await Promise.all([
+  const [usedBytes, limitBytes, fileCountResult, tenantResult, storageSubscription] = await Promise.all([
     getStorageUsed(req.tenantId!),
     getEffectiveStorageLimit(req.tenantId!),
     supabaseAdmin.from("file_attachments").select("id", { count: "exact", head: true }).eq("tenant_id", req.tenantId!),
+    supabaseAdmin.from("tenants").select("storage_base_limit_gb").eq("id", req.tenantId!).maybeSingle(),
+    supabaseAdmin.from("tenant_storage_subscriptions").select("packs").eq("tenant_id", req.tenantId!).eq("is_active", true).maybeSingle(),
   ]);
 
-  res.json({ used_bytes: usedBytes, file_count: fileCountResult.count ?? 0, limit_bytes: limitBytes });
+  const recurringPacks = Number((storageSubscription.data as { packs?: number } | null)?.packs ?? 0);
+  res.json({
+    used_bytes: usedBytes,
+    file_count: fileCountResult.count ?? 0,
+    limit_bytes: limitBytes,
+    base_limit_gb: Number((tenantResult.data as { storage_base_limit_gb?: number } | null)?.storage_base_limit_gb ?? 10),
+    recurring_extra_packs: recurringPacks,
+    recurring_extra_gb: recurringPacks * 10,
+  });
 });
 
 /**

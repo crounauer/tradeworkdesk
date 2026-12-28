@@ -229,14 +229,36 @@ export async function deductAddonCreditsAmount(tenantId: string, featureKey: str
   return false;
 }
 
-export const TRIAL_USAGE_CREDIT_VALUE_GBP: Record<string, number> = {
-  sms_messaging: 5,
-  uk_address_lookup: 5,
-  ai_blog_writing: 5,
+export async function addAddonCreditsAmount(tenantId: string, featureKey: string, amount: number): Promise<boolean> {
+  const credit = Math.ceil(amount);
+  if (!Number.isSafeInteger(credit) || credit < 1) return false;
+  const { data: addon, error } = await supabaseAdmin.from("addons").select("id")
+    .eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", [featureKey]).maybeSingle();
+  if (error) throw error;
+  if (!addon) return false;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: row, error: readError } = await supabaseAdmin.from("tenant_addon_credits")
+      .select("id, credits_remaining").eq("tenant_id", tenantId).eq("addon_id", addon.id).maybeSingle();
+    if (readError) throw readError;
+    if (!row) return false;
+    const { data: changed, error: writeError } = await supabaseAdmin.from("tenant_addon_credits")
+      .update({ credits_remaining: row.credits_remaining + credit, updated_at: new Date().toISOString() })
+      .eq("id", row.id).eq("credits_remaining", row.credits_remaining).select("id").maybeSingle();
+    if (writeError) throw writeError;
+    if (changed) return true;
+  }
+  return false;
+}
+
+export const TRIAL_USAGE_CREDITS: Record<string, number> = {
+  sms_messaging: 10,
+  uk_address_lookup: 10,
+  ai_blog_writing: 100,
 };
 
 export async function grantTrialUsageCredits(tenantId: string): Promise<void> {
-  const features = Object.keys(TRIAL_USAGE_CREDIT_VALUE_GBP);
+  const features = Object.keys(TRIAL_USAGE_CREDITS);
   const { data: addons } = await supabaseAdmin
     .from("addons")
     .select("id, feature_keys, usage_bundle_size, usage_bundle_price")
@@ -253,20 +275,13 @@ export async function grantTrialUsageCredits(tenantId: string): Promise<void> {
   const trialAddonIds: string[] = [];
 
   for (const feature of features) {
-    const creditValueGbp = TRIAL_USAGE_CREDIT_VALUE_GBP[feature] || 0;
-    if (creditValueGbp <= 0) continue;
+    const amount = TRIAL_USAGE_CREDITS[feature] || 0;
+    if (amount <= 0) continue;
 
     const addon = usageAddons.find((a) => Array.isArray(a.feature_keys) && a.feature_keys.includes(feature));
     if (!addon) continue;
 
     trialAddonIds.push(addon.id);
-
-    const bundleSize = Number(addon.usage_bundle_size || 0);
-    const bundlePrice = Number(addon.usage_bundle_price || 0);
-    const amount = bundleSize > 0 && bundlePrice > 0
-      ? Math.max(1, Math.floor((bundleSize * creditValueGbp) / bundlePrice))
-      : 0;
-    if (amount <= 0) continue;
 
     const { data: existing } = await supabaseAdmin
       .from("tenant_addon_credits")
@@ -312,7 +327,7 @@ export async function grantTrialUsageCredits(tenantId: string): Promise<void> {
 }
 
 export async function resetTrialUsageCredits(tenantId: string): Promise<void> {
-  const features = Object.keys(TRIAL_USAGE_CREDIT_VALUE_GBP);
+  const features = Object.keys(TRIAL_USAGE_CREDITS);
   const { data: addons } = await supabaseAdmin
     .from("addons")
     .select("id, feature_keys")
@@ -347,18 +362,28 @@ export async function resetTrialUsageCredits(tenantId: string): Promise<void> {
 
 // ─── Photo storage limits ────────────────────────────────────────────────────
 
-export const BASE_STORAGE_LIMIT_BYTES = 500 * 1024 * 1024 * 1024; // 500 GB (base plan)
+export const DEFAULT_STORAGE_LIMIT_GB = 10;
+export const STORAGE_PACK_GB = 10;
 export const EXTRA_STORAGE_FEATURE_KEY = "extra_photo_storage";
 
-/**
- * Returns the tenant's effective storage limit in bytes.
- * Base plan: 500 GB free. Each GB credit purchased via the Extra Photo Storage addon adds 1 GB.
- * Storage is billed in advance: tenants buy GB upfront at £4.99/GB/month.
- */
 export async function getEffectiveStorageLimit(tenantId: string): Promise<number> {
-  const credits = await getAddonCredits(tenantId, EXTRA_STORAGE_FEATURE_KEY);
-  const extraGB = credits?.credits_remaining ?? 0;
-  return BASE_STORAGE_LIMIT_BYTES + extraGB * 1024 * 1024 * 1024;
+  const [tenantResult, legacyCredits, storageSubscription, addon] = await Promise.all([
+    supabaseAdmin.from("tenants").select("storage_base_limit_gb").eq("id", tenantId).maybeSingle(),
+    supabaseAdmin.from("addons").select("id,tenant_addon_credits!inner(credits_remaining)")
+      .contains("feature_keys", [EXTRA_STORAGE_FEATURE_KEY])
+      .eq("tenant_addon_credits.tenant_id", tenantId)
+      .maybeSingle(),
+    supabaseAdmin.from("tenant_storage_subscriptions")
+      .select("packs").eq("tenant_id", tenantId).eq("is_active", true).maybeSingle(),
+    supabaseAdmin.from("addons").select("id")
+      .contains("feature_keys", [EXTRA_STORAGE_FEATURE_KEY]).eq("is_active", true).maybeSingle(),
+  ]);
+  const baseGB = Number((tenantResult.data as { storage_base_limit_gb?: number } | null)?.storage_base_limit_gb ?? DEFAULT_STORAGE_LIMIT_GB);
+  const legacyGB = Number((legacyCredits.data as { tenant_addon_credits?: { credits_remaining: number }[] } | null)?.tenant_addon_credits?.[0]?.credits_remaining ?? 0);
+  const subscribedPacks = addon.data && storageSubscription.data
+    ? Number((storageSubscription.data as { packs: number }).packs || 0)
+    : 0;
+  return (baseGB + legacyGB + subscribedPacks * STORAGE_PACK_GB) * 1024 * 1024 * 1024;
 }
 
 export async function getStorageUsed(tenantId: string): Promise<number> {

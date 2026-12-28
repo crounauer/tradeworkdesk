@@ -2,7 +2,7 @@ import { containsPlanFeature, planManagedKeys, planManagedFilter } from "../lib/
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, requireTenant, requireRole, requireSuperAdmin, type AuthenticatedRequest } from "../middlewares/auth";
-import { salesEnabled } from "../lib/addon-payments";
+import { addonPricingIssue, salesEnabled } from "../lib/addon-payments";
 
 const router: IRouter = Router();
 
@@ -54,6 +54,8 @@ router.post("/platform/addons", requireAuth, requireSuperAdmin, async (req: Auth
   }
   const { name, description, feature_keys, monthly_price, annual_price, stripe_price_id, stripe_price_id_annual, is_active, is_per_seat, sort_order, billing_model, usage_unit_label, usage_bundle_size, usage_bundle_price } = req.body;
   if (!name) { res.status(400).json({ error: "Add-on name is required" }); return; }
+  const pricingIssue = addonPricingIssue(req.body);
+  if (pricingIssue) { res.status(400).json({ error: pricingIssue }); return; }
 
   const { count } = await supabaseAdmin.from("addons").select("id", { count: "exact", head: true });
 
@@ -93,6 +95,13 @@ router.patch("/platform/addons/:id", requireAuth, requireSuperAdmin, async (req:
     res.status(400).json({ error: "These features are managed through the base plan." }); return;
   }
   const { id } = req.params;
+  const { data: existing, error: existingError } = await supabaseAdmin.from("addons")
+    .select("feature_keys, billing_model, monthly_price, usage_bundle_size, usage_bundle_price")
+    .eq("id", id).maybeSingle();
+  if (existingError) { res.status(400).json({ error: existingError.message }); return; }
+  if (!existing) { res.status(404).json({ error: "Add-on not found" }); return; }
+  const pricingIssue = addonPricingIssue({ ...(existing as object), ...req.body });
+  if (pricingIssue) { res.status(400).json({ error: pricingIssue }); return; }
   const allowed = ["name", "description", "feature_keys", "monthly_price", "annual_price", "stripe_price_id", "stripe_price_id_annual", "is_active", "is_per_seat", "sort_order", "billing_model", "usage_unit_label", "usage_bundle_size", "usage_bundle_price"];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {

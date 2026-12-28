@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { requireAuth, requireTenant, requireRole, requirePlanFeature, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireTenantInvoicing } from "../middlewares/require-tenant-invoicing";
-import { hasActiveAddon, deductAddonCredit, getAddonCredits } from "../lib/tenant-limits";
+import { hasActiveAddon, addAddonCreditsAmount, deductAddonCreditsAmount, getAddonCredits } from "../lib/tenant-limits";
+import { countSmsSegments, isUkMobileNumber } from "../lib/sms-segments";
 import { supabaseAdmin } from "../lib/supabase";
 import { notifyUsersForEvent } from "../lib/push-events";
 import { z } from "zod";
@@ -122,6 +123,10 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
     res.status(400).json({ error: "content is required" });
     return;
   }
+  if (!isUkMobileNumber(destination)) {
+    res.status(400).json({ error: "SMS delivery currently supports UK mobile numbers only." });
+    return;
+  }
 
   // Tenant-level addon check — usage addons don't require per-user assignment
   const tenantHasAddon = await hasActiveAddon(req.tenantId!, "sms_messaging");
@@ -139,10 +144,12 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
     res.status(503).json({ error: "Unable to verify SMS credits. Please try again." });
     return;
   }
-  if (creditInfo !== null && creditInfo.credits_remaining <= 0) {
+  const reservedCredits = countSmsSegments(content.trim());
+  if (creditInfo !== null && creditInfo.credits_remaining < reservedCredits) {
     res.status(402).json({
-      error: "No SMS credits remaining. Purchase more credits on the Billing page.",
-      credits_remaining: 0,
+      error: `This SMS requires ${reservedCredits} credits. Purchase more credits on the Billing page.`,
+      credits_remaining: creditInfo.credits_remaining,
+      credits_required: reservedCredits,
       bundle_size: creditInfo.bundle_size,
       bundle_price: creditInfo.bundle_price,
     });
@@ -189,6 +196,11 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
   }
 
   const senderId = (sender_id || "TradeWork").slice(0, 11); // SMS Works max 11 chars
+  const reserved = await deductAddonCreditsAmount(req.tenantId!, "sms_messaging", reservedCredits, !!req.invoiceSms);
+  if (!reserved) {
+    res.status(402).json({ error: "Insufficient SMS credits. Purchase more credits and try again." });
+    return;
+  }
 
   let messageId: string | null = null;
   let status = "sent";
@@ -224,6 +236,19 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
   } catch (err) {
     status = "failed";
     sendError = err instanceof Error ? err.message : "Send failed";
+  }
+
+  if (status === "failed") {
+    const refunded = await addAddonCreditsAmount(req.tenantId!, "sms_messaging", reservedCredits);
+    if (!refunded) {
+      console.error("[sms] Failed to refund reserved credits", { tenantId: req.tenantId, reservedCredits });
+    }
+  } else if ((creditsUsed ?? 0) > reservedCredits) {
+    const additional = Math.ceil((creditsUsed ?? 0) - reservedCredits);
+    const charged = await deductAddonCreditsAmount(req.tenantId!, "sms_messaging", additional, !!req.invoiceSms);
+    if (!charged) {
+      console.error("[sms] Provider used more credits than reserved", { tenantId: req.tenantId, reservedCredits, creditsUsed });
+    }
   }
 
   let invoiceWarning: string | undefined;
@@ -291,21 +316,7 @@ async function sendSms(req: InvoiceSmsRequest, res: Response): Promise<void> {
     return;
   }
 
-  // Deduct one credit on success
-  let smsCredits: Awaited<ReturnType<typeof getAddonCredits>> = null;
-  if (req.invoiceSms) {
-    try {
-      const deducted = await deductAddonCredit(req.tenantId!, "sms_messaging", true);
-      if (!deducted) throw new Error("SMS credit could not be deducted");
-      smsCredits = await getAddonCredits(req.tenantId!, "sms_messaging", true);
-    } catch (error) {
-      console.error("[invoice-sms] SMS sent but credit update failed:", error);
-      invoiceWarning = [invoiceWarning, "The SMS was sent but the credit balance could not be updated. Contact support."].filter(Boolean).join(" ");
-    }
-  } else {
-    await deductAddonCredit(req.tenantId!, "sms_messaging");
-    smsCredits = await getAddonCredits(req.tenantId!, "sms_messaging");
-  }
+  const smsCredits = await getAddonCredits(req.tenantId!, "sms_messaging");
   res.json({
     ok: true,
     message_id: messageId,

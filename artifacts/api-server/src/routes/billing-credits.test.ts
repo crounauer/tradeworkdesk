@@ -177,6 +177,20 @@ test("storage, invalid quantities and unavailable starter packages cannot be pur
   for (const n of [0, -1, 1.1, "2", 101]) assert.equal(quotePack(pack, "standard", n), null);
   assert.equal(quotePack(pack, "small", 1), null);
   assert.equal(quotePack({ ...pack, feature_keys: ["extra_photo_storage"] }, "standard", 1), null);
+  assert.equal(quotePack({ ...pack, usage_bundle_price: 74.99 }, "standard", 1), null);
+  assert.ok(quotePack({ ...pack, usage_bundle_price: 75 }, "standard", 1));
+});
+
+test("storage must use the approved recurring 10 GB price", async (t) => {
+  const { verifiedStoragePack } = await import("../lib/addon-payments");
+  const client = await getStripe();
+  const pack = { feature_keys: ["extra_photo_storage"], monthly_price: 2.99, stripe_price_id: "price_storage" };
+  t.mock.method(client.prices, "retrieve", async () => ({
+    active: true, type: "recurring", currency: "gbp", unit_amount: 299,
+    billing_scheme: "per_unit", tax_behavior: "exclusive", recurring: { interval: "month" },
+  }));
+  assert.equal(await verifiedStoragePack(client, pack), true);
+  assert.equal(await verifiedStoragePack(client, { ...pack, monthly_price: 4.99 }), false);
 });
 
 test("a feature switch cannot activate an unpaid monthly package or a zero balance", async t => {

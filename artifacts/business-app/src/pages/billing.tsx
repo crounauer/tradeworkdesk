@@ -186,7 +186,14 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
     staleTime: 30_000,
   });
 
-  const { data: storageStats } = useQuery<{ used_bytes: number; file_count: number; limit_bytes: number } | null>({
+  const { data: storageStats } = useQuery<{
+    used_bytes: number;
+    file_count: number;
+    limit_bytes: number;
+    base_limit_gb: number;
+    recurring_extra_packs: number;
+    recurring_extra_gb: number;
+  } | null>({
     queryKey: ["billing-storage-usage"],
     queryFn: async () => {
       const res = await fetch("/api/billing/storage-usage");
@@ -271,6 +278,32 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
     onError: (e: Error) => {
       setBuyingAddonId(null);
       toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const updateStorage = useMutation({
+    mutationFn: async ({ addonId, packs, cancel }: { addonId: string; packs: number; cancel?: boolean }) => {
+      setBuyingAddonId(addonId);
+      const res = await fetch(`/api/billing/storage/${addonId}/subscribe`, {
+        method: cancel ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        ...(cancel ? {} : { body: JSON.stringify({ packs }) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Storage update failed");
+      }
+      return res.json();
+    },
+    onSuccess: (_data, variables) => {
+      setBuyingAddonId(null);
+      queryClient.invalidateQueries({ queryKey: ["billing-storage-usage"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-credits"] });
+      toast({ title: variables.cancel ? "Extra storage cancelled" : "Extra storage updated" });
+    },
+    onError: (error: Error) => {
+      setBuyingAddonId(null);
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -784,7 +817,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                             <p className="text-xs text-slate-500 flex items-center gap-1">
                               <HardDrive className="w-3 h-3 shrink-0" />
                               {formatBytes(storageStats.used_bytes)} of {formatBytes(storageTotalBytes)} used
-                              {credit.credits_remaining > 0 && ` · ${credit.credits_remaining} GB extra capacity`}
+                              {storageStats.recurring_extra_gb > 0 && ` · ${storageStats.recurring_extra_gb} GB extra recurring capacity`}
                             </p>
                           </div>
                         )}
@@ -845,6 +878,42 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                           {buyingAddonId === credit.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShoppingCart className="w-3 h-3" />}
                           Buy credits
                         </Button>
+                      </div>
+                    )}
+                    {isStorage && credit.purchase_available && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="text-xs text-muted-foreground whitespace-nowrap">10 GB packs per month:</label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={100}
+                          className="w-20 h-7 text-sm"
+                          value={bundles}
+                          onChange={(e) => setBundleCounts(prev => ({ ...prev, [credit.id]: Math.max(1, parseInt(e.target.value) || 1) }))}
+                        />
+                        <span className="text-xs text-muted-foreground">
+                          = {bundles * 10} GB for £{(bundles * 2.99).toFixed(2)}/month
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5"
+                          disabled={buyingAddonId === credit.id}
+                          onClick={() => updateStorage.mutate({ addonId: credit.id, packs: bundles })}
+                        >
+                          {buyingAddonId === credit.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShoppingCart className="w-3 h-3" />}
+                          Update storage
+                        </Button>
+                        {storageStats && storageStats.recurring_extra_packs > 0 && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={buyingAddonId === credit.id}
+                            onClick={() => updateStorage.mutate({ addonId: credit.id, packs: 1, cancel: true })}
+                          >
+                            Cancel extra storage
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>

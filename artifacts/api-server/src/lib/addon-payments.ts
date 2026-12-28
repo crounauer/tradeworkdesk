@@ -23,6 +23,44 @@ export type CreditPack = {
   small_bundle_size: number | null; small_bundle_price: number | null;
 };
 
+export type StoragePack = {
+  feature_keys: string[];
+  monthly_price: number | null;
+  stripe_price_id: string | null;
+};
+
+const minimumCreditPence: Record<string, number> = {
+  ai_blog_writing: 1,
+  sms_messaging: 7.5,
+  uk_address_lookup: 6.5,
+};
+
+export function addonPricingIssue(input: {
+  feature_keys?: string[] | null;
+  billing_model?: string | null;
+  monthly_price?: unknown;
+  usage_bundle_size?: unknown;
+  usage_bundle_price?: unknown;
+}): string | null {
+  const key = input.feature_keys?.[0];
+  if (!key) return null;
+  if (key === "extra_photo_storage") {
+    if (input.billing_model !== "monthly" || Math.round(Number(input.monthly_price) * 100) < 299) {
+      return "Extra Photo Storage must be recurring at £2.99/month or more for 10 GB.";
+    }
+    return null;
+  }
+  const minimum = minimumCreditPence[key];
+  if (minimum == null) return null;
+  const size = Number(input.usage_bundle_size);
+  const pence = Math.round(Number(input.usage_bundle_price) * 100);
+  if (input.billing_model !== "usage" || !Number.isSafeInteger(size) || size <= 0 ||
+      !Number.isSafeInteger(pence) || pence < Math.ceil(size * minimum)) {
+    return "This package is below the minimum profitable price.";
+  }
+  return null;
+}
+
 export function quotePack(pack: CreditPack, variant: unknown, quantity: unknown) {
   if (pack.feature_keys?.length !== 1 || !["ai_blog_writing","sms_messaging","uk_address_lookup"].includes(pack.feature_keys[0]!)) return null;
   if (variant !== "small" && variant !== "standard") return null;
@@ -31,7 +69,13 @@ export function quotePack(pack: CreditPack, variant: unknown, quantity: unknown)
   const pounds = Number(variant === "small" ? pack.small_bundle_price : pack.usage_bundle_price);
   const pence = Math.round(pounds * 100);
   if (!Number.isSafeInteger(size) || size <= 0 || size * quantity > 2147483647 ||
-      !Number.isSafeInteger(pence) || pence <= 0 || pence / 100 !== pounds || pence * quantity > 99999999) return null;
+      !Number.isSafeInteger(pence) || pence <= 0 || pence / 100 !== pounds || pence * quantity > 99999999 ||
+      addonPricingIssue({
+        feature_keys: pack.feature_keys,
+        billing_model: "usage",
+        usage_bundle_size: size,
+        usage_bundle_price: pence / 100,
+      })) return null;
   return { size, pence, quantity, variant };
 }
 
@@ -42,6 +86,17 @@ export async function verifiedPack(client: Stripe, pack: CreditPack) {
     const price = await client.prices.retrieve(pack.stripe_price_id);
     return price.active && price.currency === "gbp" && price.type === "one_time" &&
       price.tax_behavior === "exclusive" && price.billing_scheme === "per_unit" && price.unit_amount === standard.pence;
+  } catch { return false; }
+}
+
+export async function verifiedStoragePack(client: Stripe, pack: StoragePack) {
+  if (pack.feature_keys?.length !== 1 || pack.feature_keys[0] !== "extra_photo_storage" ||
+      !pack.stripe_price_id || Math.round(Number(pack.monthly_price) * 100) !== 299) return false;
+  try {
+    const price = await client.prices.retrieve(pack.stripe_price_id);
+    return price.active && price.currency === "gbp" && price.type === "recurring" &&
+      price.recurring?.interval === "month" && price.tax_behavior === "exclusive" &&
+      price.billing_scheme === "per_unit" && price.unit_amount === 299;
   } catch { return false; }
 }
 

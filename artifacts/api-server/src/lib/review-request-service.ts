@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 import { databaseGuardedTask } from "./database-readiness";
-import { hasActiveAddon, deductAddonCredit, getAddonCredits } from "./tenant-limits";
+import { hasActiveAddon, addAddonCreditsAmount, deductAddonCreditsAmount, getAddonCredits } from "./tenant-limits";
+import { countSmsSegments, isUkMobileNumber } from "./sms-segments";
 import { getTenantEmailFailureMessage, isEmailSuppressedForTenant, notifyEmailDeliveryFailure, sendResendEmailWithRetry, writeTenantEmailAudit } from "./email";
 
 const APP_URL = process.env.APP_URL || "https://tradeworkdesk.co.uk";
@@ -123,6 +124,9 @@ async function sendSmsReviewRequest(rr: ReviewRequestRow, settings: ReviewSettin
   if (!rr.customer_phone) {
     throw new ReviewRequestError("Customer phone number is required for SMS review requests", 400);
   }
+  if (!isUkMobileNumber(rr.customer_phone)) {
+    throw new ReviewRequestError("SMS delivery currently supports UK mobile numbers only", 400);
+  }
 
   const tenantHasAddon = await hasActiveAddon(rr.tenant_id, "sms_messaging");
   if (!tenantHasAddon) {
@@ -130,10 +134,6 @@ async function sendSmsReviewRequest(rr: ReviewRequestRow, settings: ReviewSettin
   }
 
   const creditInfo = await getAddonCredits(rr.tenant_id, "sms_messaging");
-  if (creditInfo !== null && creditInfo.credits_remaining <= 0) {
-    throw new ReviewRequestError("No SMS credits remaining for review requests", 402);
-  }
-
   const creds = await getSmsWorksCredentials();
   if (!creds) {
     throw new ReviewRequestError("SMS Works is not configured", 503);
@@ -150,26 +150,39 @@ async function sendSmsReviewRequest(rr: ReviewRequestRow, settings: ReviewSettin
     },
   );
 
-  const token = await getSmsWorksJwt(creds.key, creds.secret);
-  const smsRes = await fetch("https://api.thesmsworks.co.uk/v1/message/send", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": token,
-    },
-    body: JSON.stringify({
-      sender: senderName,
-      destination: rr.customer_phone.replace(/\s/g, ""),
-      content: body.trim(),
-    }),
-  });
+  const requiredCredits = countSmsSegments(body.trim());
+  if (creditInfo !== null && creditInfo.credits_remaining < requiredCredits) {
+    throw new ReviewRequestError(`This SMS requires ${requiredCredits} credits`, 402);
+  }
+  if (!await deductAddonCreditsAmount(rr.tenant_id, "sms_messaging", requiredCredits, true)) {
+    throw new ReviewRequestError("Insufficient SMS credits remaining for review requests", 402);
+  }
+
+  let smsRes: Response;
+  try {
+    const token = await getSmsWorksJwt(creds.key, creds.secret);
+    smsRes = await fetch("https://api.thesmsworks.co.uk/v1/message/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": token,
+      },
+      body: JSON.stringify({
+        sender: senderName,
+        destination: rr.customer_phone.replace(/\s/g, ""),
+        content: body.trim(),
+      }),
+    });
+  } catch (error) {
+    await addAddonCreditsAmount(rr.tenant_id, "sms_messaging", requiredCredits);
+    throw error;
+  }
 
   if (!smsRes.ok) {
     const message = await smsRes.text();
+    await addAddonCreditsAmount(rr.tenant_id, "sms_messaging", requiredCredits);
     throw new ReviewRequestError(message || `SMS send failed (${smsRes.status})`, 502);
   }
-
-  await deductAddonCredit(rr.tenant_id, "sms_messaging");
 }
 
 async function sendEmailReviewRequest(rr: ReviewRequestRow, settings: ReviewSettingsRow, companyName: string): Promise<void> {

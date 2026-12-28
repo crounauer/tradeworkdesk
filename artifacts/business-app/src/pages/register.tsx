@@ -501,7 +501,7 @@ export default function Register() {
                   {combinedPlan?.per_user_price != null && <p className="text-sm text-muted-foreground">Additional users: £{Number(combinedPlan.per_user_price).toFixed(2)}/month each + VAT.</p>}
                 </div>
                 {plansError && <p className="text-sm text-destructive text-center">Could not load pricing. Please try again later.</p>}
-                <p className="text-xs text-center text-muted-foreground">{trialDays}-day free trial with £5 credits each for SMS messaging, UK address lookup, and AI Helper.</p>
+                <p className="text-xs text-center text-muted-foreground">{trialDays}-day free trial with 10 SMS segments, 10 address lookups and 100 AI credits.</p>
                 <p className="text-xs text-center text-muted-foreground">Prices are fixed for the first 12 months. After that, the base and additional-user monthly prices may each increase by up to £2 once a year, with at least 30 days' notice.</p>
                 <Button
                   className="w-full h-12 text-base mt-2"

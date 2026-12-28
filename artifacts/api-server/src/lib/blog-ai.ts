@@ -36,13 +36,13 @@ const GBP_PER_USD = 0.79;
 const MARKUP_MULTIPLIER = 8.5; // cost + 750%
 const BLOG_IMAGE_COST_USD = 0.04;
 
-function calcCredits(costUsd: number): number {
+export function aiCostToCredits(costUsd: number): number {
   // 1 credit = £0.01 (1 penny). Charge at cost+100%.
   const pence = costUsd * GBP_PER_USD * MARKUP_MULTIPLIER * 100;
   return Math.max(1, Math.ceil(pence));
 }
 
-export const BLOG_IMAGE_CREDITS_ESTIMATE = calcCredits(BLOG_IMAGE_COST_USD);
+export const BLOG_IMAGE_CREDITS_ESTIMATE = aiCostToCredits(BLOG_IMAGE_COST_USD);
 
 const SYSTEM_PROMPT_BASE = (companyName?: string, tradeType?: string) =>
   `You are an expert copywriter specialising in trade and home services businesses${tradeType ? `, particularly ${tradeType}` : ""}.
@@ -158,7 +158,7 @@ ${opts.existingContent.slice(0, 1500)}`;
     tokensIn,
     tokensOut,
     costUsd,
-    creditsUsed: calcCredits(costUsd),
+    creditsUsed: aiCostToCredits(costUsd),
   };
 }
 
@@ -216,7 +216,7 @@ async function generateBlogImageAsset(
   return {
     imageUrl: publicUrl,
     costUsd: BLOG_IMAGE_COST_USD,
-    creditsUsed: calcCredits(BLOG_IMAGE_COST_USD),
+    creditsUsed: aiCostToCredits(BLOG_IMAGE_COST_USD),
   };
 }
 

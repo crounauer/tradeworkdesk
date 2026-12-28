@@ -558,10 +558,16 @@ router.post(
             .maybeSingle();
 
           if (tenant) {
-            await supabaseAdmin.from("tenants").update({
-              status: "cancelled",
-              stripe_subscription_id: null,
-            }).eq("id", tenant.id);
+            await Promise.all([
+              supabaseAdmin.from("tenants").update({
+                status: "cancelled",
+                stripe_subscription_id: null,
+              }).eq("id", tenant.id),
+              supabaseAdmin.from("tenant_storage_subscriptions").update({
+                is_active: false,
+                updated_at: new Date().toISOString(),
+              }).eq("tenant_id", tenant.id),
+            ]);
 
             await supabaseAdmin.from("platform_audit_log").insert({
               event_type: "subscription_cancelled",
