@@ -163,9 +163,9 @@ type BlockPaletteItem = {
 const BLOCK_PALETTE: BlockPaletteItem[] = [
   {
     type: "site.header",
-    label: "Site Header",
+    label: "Global Header",
     icon: Globe,
-    description: "Logo, navigation, call-to-action and top info bar",
+    description: "Appears on every page: logo, navigation and call button",
     singleton: true,
     defaultContent: {
       logoText: "Your Business",
@@ -577,9 +577,9 @@ const BLOCK_PALETTE: BlockPaletteItem[] = [
   },
   {
     type: "site.footer",
-    label: "Footer",
+    label: "Global Footer",
     icon: Layout,
-    description: "Global-style footer links and contact details",
+    description: "Appears on every page: links, business details and contact information",
     singleton: true,
     defaultContent: {
       logoText: "Your Business",
@@ -1009,6 +1009,17 @@ function BlockEditor({
 }) {
   const c = block.content;
   const editorType = resolveEditorType(block.block_type);
+  const { data: galleryItems = [] } = useQuery<Array<{
+    id: string;
+    image_url: string;
+    caption: string | null;
+    alt_text: string | null;
+    is_visible: boolean;
+  }>>({
+    queryKey: ["/api/website/gallery-items"],
+    queryFn: () => apiFetch("/api/website/gallery-items"),
+    enabled: editorType === "gallery",
+  });
   const linkField = (value: string, onChange: (value: string) => void, className?: string) => (
     <PublishedPageLinkField value={value} onChange={onChange} pages={publishedPages} pagesStatus={pagesStatus} domains={domains} domainsStatus={domainsStatus} className={className} />
   );
@@ -1142,13 +1153,16 @@ function BlockEditor({
               <Card className="h-full border-border/70 shadow-sm xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto">
                 <CardHeader className="border-b bg-muted/20 py-3">
                   <div className="flex items-center justify-between gap-3">
-                    <CardTitle className="text-sm">Site Header Settings</CardTitle>
+                    <CardTitle className="text-sm">Global Header Settings</CardTitle>
                     <Button variant="ghost" size="sm" onClick={() => onTogglePreview?.(!isPreviewVisible)}>
                       {isPreviewVisible ? "Hide preview" : "Show preview"}
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3 p-4">
+                  <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
+                    This header is shared across the whole website. Changes here appear on every page.
+                  </div>
                   <FieldRow label="Logo Text"><Input value={logoText} onChange={(e) => set("logoText", e.target.value)} /></FieldRow>
                   <FieldRow label="Schedule Text"><Input value={scheduleText} onChange={(e) => set("scheduleText", e.target.value)} placeholder="Mon-Sat 7am-8pm | Emergency 24/7" /></FieldRow>
                   <FieldRow label="Location Text"><Input value={locationText} onChange={(e) => set("locationText", e.target.value)} placeholder="Reading & Surrounding Areas" /></FieldRow>
@@ -2762,12 +2776,14 @@ function BlockEditor({
       const imageRadius = readString(c, ["image_radius"], "12px");
       const isPreviewVisible = previewEnabled !== false;
 
-      const previewImages = [
-        "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=800&q=80",
-        "https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=800&q=80",
-        "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?w=800&q=80",
-        "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=800&q=80",
-      ];
+      const visibleGalleryImages = galleryItems
+        .filter((item) => item.is_visible)
+        .map((item) => ({
+          url: item.image_url,
+          alt: item.alt_text || item.caption || "Website gallery image",
+          caption: item.caption || "",
+        }));
+      const previewImages = visibleGalleryImages.slice(0, 6);
 
       return (
         <div className="space-y-6">
@@ -2787,13 +2803,39 @@ function BlockEditor({
                       <h3 style={{ margin: "0 0 6px", color: headingColor, fontSize: headingSize, fontWeight: 800, fontFamily: headingFont }}>{heading || "Our Recent Work"}</h3>
                       {subtitle ? <p style={{ margin: "0 0 12px", color: bodyColor, fontFamily: bodyFont }}>{subtitle}</p> : null}
 
-                      <div style={{ display: "grid", gridTemplateColumns: layoutVariant === "strip" ? "1fr" : `repeat(${previewColumns}, minmax(0, 1fr))`, gap: 8 }}>
-                        {previewImages.map((src, i) => (
-                          <div key={i} style={{ overflow: "hidden", borderRadius: imageRadius, border: `1px solid ${borderColor}`, background: cardBg }}>
-                            <img src={src} alt="Gallery preview" style={{ width: "100%", height: i % 3 === 0 && layoutVariant === "masonry" ? "280px" : imageHeight, objectFit: "cover", display: "block" }} />
-                          </div>
-                        ))}
-                      </div>
+                      {previewImages.length > 0 ? (
+                        <div style={{
+                          display: layoutVariant === "masonry" ? "block" : "grid",
+                          gridTemplateColumns: layoutVariant === "strip"
+                            ? "1fr"
+                            : layoutVariant === "collage"
+                              ? "repeat(6, minmax(0, 1fr))"
+                              : `repeat(${previewColumns}, minmax(0, 1fr))`,
+                          columnCount: layoutVariant === "masonry" ? Number(previewColumns) : undefined,
+                          columnGap: 8,
+                          gap: 8,
+                        }}>
+                          {previewImages.map((image, i) => (
+                            <div key={image.url} style={{
+                              overflow: "hidden",
+                              borderRadius: imageRadius,
+                              border: `1px solid ${borderColor}`,
+                              background: cardBg,
+                              breakInside: layoutVariant === "masonry" ? "avoid" : undefined,
+                              marginBottom: layoutVariant === "masonry" ? 8 : undefined,
+                              gridColumn: layoutVariant === "collage" ? `span ${i % 3 === 0 ? 4 : 2}` : undefined,
+                            }}>
+                              <img src={image.url} alt={image.alt} style={{ width: "100%", height: i % 3 === 0 && layoutVariant === "masonry" ? "280px" : imageHeight, objectFit: "cover", display: "block" }} />
+                              {image.caption ? <p style={{ margin: 0, padding: "8px 10px", color: bodyColor, fontFamily: bodyFont, fontSize: 12 }}>{image.caption}</p> : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-lg border border-dashed border-slate-300 bg-white/70 px-5 py-10 text-center">
+                          <p className="font-medium text-slate-700">No website-visible gallery images yet</p>
+                          <p className="mt-1 text-sm text-slate-500">Upload your own work photos in My Website → Gallery, then select “Visible on website.” Stock photos are not published.</p>
+                        </div>
+                      )}
                     </section>
                   </CardContent>
                 </Card>
@@ -2843,7 +2885,15 @@ function BlockEditor({
               <FieldRow label="Image Height"><Input value={imageHeight} onChange={(e) => set("image_height", e.target.value)} placeholder="220px" /></FieldRow>
               <FieldRow label="Image Radius"><Input value={imageRadius} onChange={(e) => set("image_radius", e.target.value)} placeholder="12px" /></FieldRow>
 
-              <p className="text-xs text-muted-foreground">Gallery images are pulled from your Gallery data. This panel controls visual layout and styling.</p>
+              <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
+                This block displays your photos from <strong>My Website → Gallery</strong>. Only images marked
+                “Visible on website” appear here. The preview now uses those real images, not stock photos.
+                Colours marked “Use site theme” inherit the website palette; custom colours only affect this block.
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Accent colour styles the small label above the heading. Columns apply to Grid; Strip scrolls horizontally;
+                Masonry and Collage arrange images automatically.
+              </p>
             </div>
           </div>
 
@@ -5487,6 +5537,9 @@ function BlockEditor({
                 </Select>
               </FieldRow>
               <FieldRow label="Logo Text">
+                <div className="mb-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
+                  This is the global footer. It appears automatically on every page, and changes here apply site-wide.
+                </div>
                 <Input value={logoText} onChange={(e) => set("logoText", e.target.value)} placeholder="Your Business" />
               </FieldRow>
               <FieldRow label="Description">

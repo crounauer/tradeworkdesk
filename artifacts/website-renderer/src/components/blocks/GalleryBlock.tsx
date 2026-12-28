@@ -53,6 +53,16 @@ export default function GalleryBlock({ content }: Props) {
         @media (min-width: 700px) { .gallery-masonry { columns: 2; } }
         @media (min-width: 1024px) { .gallery-masonry { columns: ${Math.max(2, columns)}; } }
         .gallery-strip { display: grid; gap: 10px; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; padding-bottom: 6px; }
+        .gallery-collage { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .gallery-collage > div { grid-column: span 1; }
+        @media (min-width: 700px) {
+          .gallery-collage { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+          .gallery-collage > div[data-span="4"] { grid-column: span 4; }
+          .gallery-collage > div[data-span="5"] { grid-column: span 5; }
+          .gallery-collage > div[data-span="6"] { grid-column: span 6; }
+          .gallery-collage > div[data-span="7"] { grid-column: span 7; }
+          .gallery-collage > div[data-span="8"] { grid-column: span 8; }
+        }
       `}</style>
       <div style={{ maxWidth, margin: "0 auto" }}>
         {(heading || label || subtitle) && (
@@ -69,19 +79,21 @@ export default function GalleryBlock({ content }: Props) {
               <div key={i} style={{ borderRadius: imageRadius, overflow: "hidden", border: `1px solid ${borderColor}`, background: cardBg }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.url} alt={img.alt || img.caption || ""} style={{ width: "100%", height: i % 3 === 0 ? "300px" : imageHeight, objectFit: "cover", display: "block" }} />
+                {img.caption ? <p style={{ margin: 0, padding: "10px 12px", color: textColor, fontFamily: bodyFont }}>{img.caption}</p> : null}
               </div>
             ))}
           </div>
         )}
 
         {layout === "collage" && (
-          <div className="gallery-grid" style={{ gridTemplateColumns: "repeat(12, minmax(0, 1fr))" }}>
+          <div className="gallery-collage">
             {images.map((img, i) => {
               const span = i % 5 === 0 ? 8 : i % 5 === 1 ? 4 : i % 5 === 2 ? 5 : i % 5 === 3 ? 7 : 6;
               return (
-                <div key={i} style={{ gridColumn: `span ${span} / span ${span}`, overflow: "hidden", borderRadius: imageRadius, border: `1px solid ${borderColor}`, background: cardBg }}>
+                <div key={i} data-span={span} style={{ overflow: "hidden", borderRadius: imageRadius, border: `1px solid ${borderColor}`, background: cardBg }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={img.url} alt={img.alt || img.caption || ""} style={{ width: "100%", height: imageHeight, objectFit: "cover", display: "block" }} />
+                  {img.caption ? <p style={{ margin: 0, padding: "10px 12px", color: textColor, fontFamily: bodyFont }}>{img.caption}</p> : null}
                 </div>
               );
             })}
@@ -94,6 +106,7 @@ export default function GalleryBlock({ content }: Props) {
               <div key={i} style={{ overflow: "hidden", borderRadius: imageRadius, border: `1px solid ${borderColor}`, background: cardBg }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.url} alt={img.alt || img.caption || ""} style={{ width: "100%", height: imageHeight, objectFit: "cover", display: "block" }} />
+                {img.caption ? <p style={{ margin: 0, padding: "10px 12px", color: textColor, fontFamily: bodyFont }}>{img.caption}</p> : null}
               </div>
             ))}
           </div>
@@ -105,6 +118,7 @@ export default function GalleryBlock({ content }: Props) {
               <div key={i} style={{ overflow: "hidden", borderRadius: imageRadius, border: `1px solid ${borderColor}`, background: cardBg }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.url} alt={img.alt || img.caption || ""} style={{ width: "100%", height: imageHeight, objectFit: "cover", display: "block" }} />
+                {img.caption ? <p style={{ margin: 0, padding: "10px 12px", color: textColor, fontFamily: bodyFont }}>{img.caption}</p> : null}
               </div>
             ))}
           </div>
