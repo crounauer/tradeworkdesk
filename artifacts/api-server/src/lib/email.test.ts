@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getTransactionalSenderEmail, isCcAdminRequested, normalizeAdditionalRecipients, renderEmailButton } from "./email";
+import { baseHtml, getTransactionalSenderEmail, isCcAdminRequested, normalizeAdditionalRecipients, renderEmailButton } from "./email";
 import { buildSummaryBody, jobMatchesTargetDate } from "./technician-daily-summary";
 import { validateJobEmailSendRequest } from "../routes/jobs";
 
@@ -13,9 +13,17 @@ test("uses a dedicated transactional sender email by default", () => {
 test("email buttons include Gmail-safe inline text and link styling", () => {
   const html = renderEmailButton("https://example.com/confirm?a=1&b=2", "Confirm Email Address");
   assert.match(html, /color:#ffffff !important/);
-  assert.match(html, /background-color:#1d4ed8/);
+  assert.match(html, /background-color:#006b57/);
   assert.match(html, /&amp;/);
   assert.match(html, />Confirm Email Address<\/a>/);
+});
+
+test("shared platform email header uses the current desk brand instead of the legacy flame", () => {
+  const html = baseHtml("Brand check", "<p>Hello</p>");
+  assert.match(html, /tradeworkdesk-email-mark\.png/);
+  assert.match(html, /background:#102b2b/);
+  assert.match(html, /Websites and job management for UK trades/);
+  assert.doesNotMatch(html, /🔥|Professional Boiler Service Management/);
 });
 
 test("allows a message-only customer email with no attachments", () => {

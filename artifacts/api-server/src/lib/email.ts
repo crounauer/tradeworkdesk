@@ -477,15 +477,13 @@ export async function sendAdminCcCopy(opts: {
 function renderCompanyHeader(company?: EmailCompanyDetails): string {
   if (!company) {
     return `
-    <div class="header">
-      <a href="https://www.tradeworkdesk.co.uk" style="text-decoration:none;color:#fff;" target="_blank">
-        <div class="header-brand">
-          <div class="header-logo">🔥</div>
-          <div>
-            <h1>TradeWorkDesk</h1>
-            <p>Professional Boiler Service Management</p>
-          </div>
-        </div>
+    <div class="header" style="background:#102b2b;padding:24px 32px;color:#ffffff;">
+      <a href="https://www.tradeworkdesk.co.uk" style="display:inline-block;text-decoration:none;color:#ffffff;" target="_blank">
+        <img src="https://www.tradeworkdesk.co.uk/images/tradeworkdesk-email-mark.png" alt="" width="40" height="40" style="display:inline-block;vertical-align:middle;border:0;margin-right:12px;border-radius:8px;" />
+        <span style="display:inline-block;vertical-align:middle;">
+          <span style="display:block;font-size:20px;font-weight:700;letter-spacing:-.3px;color:#ffffff;">TradeWorkDesk</span>
+          <span style="display:block;margin-top:4px;font-size:13px;color:#b9ebd5;">Websites and job management for UK trades</span>
+        </span>
       </a>
     </div>`;
   }
@@ -497,7 +495,7 @@ function renderCompanyHeader(company?: EmailCompanyDetails): string {
     : "";
 
   return `
-    <div class="header" style="background:#1d4ed8;padding:28px 32px;color:#fff;">
+    <div class="header" style="background:#102b2b;padding:28px 32px;color:#ffffff;">
       ${logoHtml}
       <div style="font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0;">${escHtml(companyName)}</div>
     </div>`;
@@ -531,9 +529,9 @@ export function baseHtml(title: string, body: string, company?: EmailCompanyDeta
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escHtml(title)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
-    .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .header { background: #1d4ed8; padding: 24px 32px; color: #fff; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f5f7f4; margin: 0; padding: 0; }
+    .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(16,43,43,.08); }
+    .header { background: #102b2b; padding: 24px 32px; color: #fff; }
     .header-brand { display: flex; align-items: center; gap: 12px; }
     .header-logo { width: 40px; height: 40px; background: rgba(255,255,255,.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
     .header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
@@ -541,7 +539,7 @@ export function baseHtml(title: string, body: string, company?: EmailCompanyDeta
     .body { padding: 32px; color: #1e293b; line-height: 1.6; }
     .body h2 { margin-top: 0; font-size: 18px; }
     .body p { margin: 0 0 16px; }
-    .btn { display: inline-block; background-color: #1d4ed8; color: #ffffff !important; text-decoration: none; border-radius: 8px; padding: 12px 24px; font-weight: 600; font-size: 14px; line-height: 20px; }
+    .btn { display: inline-block; background-color: #006b57; color: #ffffff !important; text-decoration: none; border-radius: 8px; padding: 12px 24px; font-weight: 600; font-size: 14px; line-height: 20px; }
     .footer { padding: 20px 32px; background: #f1f5f9; font-size: 12px; color: #64748b; text-align: center; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
     .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 16px 0; }
@@ -935,7 +933,7 @@ export function renderEmailButton(
   tone: "primary" | "success" | "warning" | "neutral" = "primary",
 ): string {
   const colors = {
-    primary: "#1d4ed8",
+    primary: "#006b57",
     success: "#059669",
     warning: "#b45309",
     neutral: "#475569",
@@ -1013,7 +1011,7 @@ export async function sendJobFormsEmail(
     : "";
 
   const contactLine = companyDetails?.phone
-    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#1d4ed8;">${escHtml(companyDetails.email)}</a>` : ""}.`
+    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#006b57;">${escHtml(companyDetails.email)}</a>` : ""}.`
     : "please contact your service provider directly.";
 
   const headingParts: string[] = [];
@@ -1044,7 +1042,7 @@ export async function sendJobFormsEmail(
     </div>` : "";
 
   const customerMessageSection = customerMessage && customerMessage.trim().length > 0 ? `
-    <div class="info-box" style="border-color:#bfdbfe;background:#eff6ff;">
+    <div class="info-box" style="border-color:#b9ebd5;background:#eef8f4;">
       <p style="margin:0 0 8px;font-weight:600;font-size:14px;">Message from your engineer:</p>
       <p style="margin:0;white-space:pre-wrap;">${escHtml(customerMessage.trim())}</p>
     </div>` : "";
@@ -1203,15 +1201,15 @@ export function renderJobConfirmationHtml(
   const durationLabel = isAllDay ? "All day" : formatJobDurationLabel(jobDetails.jobDurationMinutes);
 
   const contactLine = companyDetails?.phone
-    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#1d4ed8;">${escHtml(companyDetails.email)}</a>` : ""}.`
+    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#006b57;">${escHtml(companyDetails.email)}</a>` : ""}.`
     : `please contact <strong>${escHtml(companyName)}</strong> directly.`;
 
   const subject = `Appointment Confirmation — ${escHtml(jobDetails.jobRef)}`;
 
   const contactDetails: string[] = [];
-  if (companyDetails?.phone) contactDetails.push(`<span>📞 <a href="tel:${escHtml(companyDetails.phone)}" style="color:#1d4ed8;text-decoration:none;">${escHtml(companyDetails.phone)}</a></span>`);
-  if (companyDetails?.email) contactDetails.push(`<span>✉️ <a href="mailto:${escHtml(companyDetails.email)}" style="color:#1d4ed8;text-decoration:none;">${escHtml(companyDetails.email)}</a></span>`);
-  if (companyDetails?.website) contactDetails.push(`<span>🌐 <a href="${escHtml(companyDetails.website.startsWith("http") ? companyDetails.website : `https://${companyDetails.website}`)}" style="color:#1d4ed8;text-decoration:none;" target="_blank">${escHtml(companyDetails.website)}</a></span>`);
+  if (companyDetails?.phone) contactDetails.push(`<span>📞 <a href="tel:${escHtml(companyDetails.phone)}" style="color:#006b57;text-decoration:none;">${escHtml(companyDetails.phone)}</a></span>`);
+  if (companyDetails?.email) contactDetails.push(`<span>✉️ <a href="mailto:${escHtml(companyDetails.email)}" style="color:#006b57;text-decoration:none;">${escHtml(companyDetails.email)}</a></span>`);
+  if (companyDetails?.website) contactDetails.push(`<span>🌐 <a href="${escHtml(companyDetails.website.startsWith("http") ? companyDetails.website : `https://${companyDetails.website}`)}" style="color:#006b57;text-decoration:none;" target="_blank">${escHtml(companyDetails.website)}</a></span>`);
 
   const contactAddressParts = [companyDetails?.address_line1, companyDetails?.address_line2, companyDetails?.city, companyDetails?.county, companyDetails?.postcode].filter(Boolean);
 
@@ -1394,7 +1392,7 @@ export async function sendEnquiryAcknowledgementEmail(
     ? String(enquiryDetails.source).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
   const contactLine = companyDetails?.phone
-    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#1d4ed8;">${escHtml(companyDetails.email)}</a>` : ""}.`
+    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#006b57;">${escHtml(companyDetails.email)}</a>` : ""}.`
     : `please contact <strong>${escHtml(companyName)}</strong> directly.`;
   const templateOverride = getTemplateOverride(companyDetails, "enquiry_acknowledgement");
   const templateVariables = {
@@ -1671,7 +1669,7 @@ export async function sendBookingPendingApprovalEmail(
   const durationLabel = isAllDay ? "All day" : formatJobDurationLabel(jobDetails.jobDurationMinutes);
 
   const contactLine = companyDetails?.phone
-    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#1d4ed8;">${escHtml(companyDetails.email)}</a>` : ""}.`
+    ? `please contact us on <strong>${escHtml(companyDetails.phone)}</strong>${companyDetails.email ? ` or email <a href="mailto:${escHtml(companyDetails.email)}" style="color:#006b57;">${escHtml(companyDetails.email)}</a>` : ""}.`
     : `please contact <strong>${escHtml(companyName)}</strong> directly.`;
 
   const defaultSubject = `Booking Request Received — Pending Approval (${jobDetails.jobRef})`;
@@ -2081,7 +2079,7 @@ export async function sendSimpleNotification(
   const normalized = bodyText.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2");
   const escaped = escHtml(normalized);
   const linked = escaped.replace(/\bhttps?:\/\/[^\s<]+/g, (url) => {
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;word-break:break-all;">${url}</a>`;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#006b57;word-break:break-all;">${url}</a>`;
   });
   const html = `<div style="font-family:sans-serif;font-size:14px;color:#1e293b;max-width:600px;margin:0 auto;padding:24px">
     <p style="margin:0 0 16px;">${linked.replace(/\n/g, "<br>")}</p>

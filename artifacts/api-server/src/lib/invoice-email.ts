@@ -159,10 +159,10 @@ export async function sendInvoiceDocumentEmail(opts: {
   const footerLinksHtml = (() => {
     const links: string[] = [];
     if (opts.company?.rates_url) {
-      links.push(`<a href="${escHtml(opts.company.rates_url)}" style="color:#1d4ed8;text-decoration:none;" target="_blank">Pricing &amp; Rates</a>`);
+      links.push(`<a href="${escHtml(opts.company.rates_url)}" style="color:#006b57;text-decoration:none;" target="_blank">Pricing &amp; Rates</a>`);
     }
     if (opts.company?.trading_terms_url) {
-      links.push(`<a href="${escHtml(opts.company.trading_terms_url)}" style="color:#1d4ed8;text-decoration:none;" target="_blank">Trading Terms</a>`);
+      links.push(`<a href="${escHtml(opts.company.trading_terms_url)}" style="color:#006b57;text-decoration:none;" target="_blank">Trading Terms</a>`);
     }
     return links.length ? `<p style="margin:0 0 8px;">${links.join('<span style="margin:0 8px;color:#cbd5e1;">|</span>')}</p>` : "";
   })();
@@ -189,7 +189,7 @@ export async function sendInvoiceDocumentEmail(opts: {
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
     .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .header { background: #1d4ed8; padding: 24px 32px; color: #fff; }
+    .header { background: #102b2b; padding: 24px 32px; color: #fff; }
     .body { padding: 32px; color: #1e293b; line-height: 1.6; }
     .footer { padding: 20px 32px; background: #f1f5f9; font-size: 12px; color: #64748b; text-align: center; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
@@ -223,10 +223,10 @@ export async function sendInvoiceDocumentEmail(opts: {
       ${isQuote && opts.portalUrl ? `
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px;margin:20px 0;">
         <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#334155;">Want to view your quotes, jobs and invoices?</p>
-        <a href="${escHtml(opts.portalUrl)}" style="color:#1d4ed8;font-weight:700;text-decoration:none;">Open Customer Portal</a>
+        <a href="${escHtml(opts.portalUrl)}" style="color:#006b57;font-weight:700;text-decoration:none;">Open Customer Portal</a>
       </div>` : ""}
       ${!isQuote && opts.portalUrl ? opts.hasPaymentProvider ? `
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:20px 24px;margin:20px 0;">
+      <div style="background:#eef8f4;border:1px solid #b9ebd5;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online (quickest)</p>
         <p style="margin:0 0 16px;font-size:13px;color:#334155;">Log in to your customer portal to pay by card or bank transfer.</p>
         ${renderEmailButton(opts.portalUrl, "Pay Online Now")}
@@ -356,7 +356,7 @@ export async function sendPaymentReceiptEmail(opts: {
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
     .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .header { background: #166534; padding: 24px 32px; color: #fff; }
+    .header { background: #102b2b; padding: 24px 32px; color: #fff; }
     .body { padding: 32px; color: #1e293b; line-height: 1.6; }
     .footer { padding: 20px 32px; background: #f1f5f9; font-size: 12px; color: #64748b; text-align: center; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
@@ -506,7 +506,7 @@ export async function sendInvoiceReminderEmail(opts: {
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
     .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .header { background: #b45309; padding: 24px 32px; color: #fff; }
+    .header { background: #102b2b; padding: 24px 32px; color: #fff; }
     .body { padding: 32px; color: #1e293b; line-height: 1.6; }
     .footer { padding: 20px 32px; background: #f1f5f9; font-size: 12px; color: #64748b; text-align: center; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
@@ -528,7 +528,7 @@ export async function sendInvoiceReminderEmail(opts: {
         <p style="margin:0;"><strong>Due date:</strong> ${escHtml(opts.dueDate || "Due on receipt")}</p>
       </div>
       ${opts.portalUrl ? `
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:20px 24px;margin:20px 0;">
+      <div style="background:#eef8f4;border:1px solid #b9ebd5;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online</p>
         ${renderEmailButton(opts.portalUrl, "Pay Online Now")}
       </div>` : ""}
