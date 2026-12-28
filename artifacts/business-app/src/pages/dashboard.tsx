@@ -397,7 +397,12 @@ export default function Dashboard() {
     <div className="space-y-6 animate-in fade-in duration-500">
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 pb-1">
-        <h1 className="flex-1 text-3xl font-display font-bold text-foreground">Dashboard</h1>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-muted-foreground">Dashboard</p>
+          <h1 className="truncate text-3xl font-display font-bold text-foreground">
+            {initData?.tenant?.company_name || "Your company"}
+          </h1>
+        </div>
         <div className="flex flex-wrap gap-2">
           {canCreateInvoices && (
             <Button size="sm" variant="outline" className="flex-1 sm:flex-none px-2 sm:px-3 gap-1.5" onClick={() => setShowQuickInvoice("quote")}>
