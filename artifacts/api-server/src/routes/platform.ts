@@ -1,3 +1,4 @@
+import { planManagedFilter } from "../lib/plan-managed-addons";
 import { Router, type IRouter } from "express";
 import crypto from "crypto";
 import { openAsBlob } from "node:fs";
@@ -1007,12 +1008,14 @@ router.post("/platform/tenants/:id/grant-free-access", requireAuth, requireSuper
   const { data: allAddons } = await supabaseAdmin
     .from("addons")
     .select("id")
+    .not("feature_keys", "ov", planManagedFilter)
     .eq("is_active", true);
 
   if (allAddons && allAddons.length > 0) {
     await supabaseAdmin
       .from("tenant_addons")
       .update({ is_active: false })
+      .in("addon_id", allAddons.map(addon => addon.id))
       .eq("tenant_id", id)
       .eq("is_active", true);
 

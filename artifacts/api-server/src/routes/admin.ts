@@ -1,3 +1,4 @@
+import { planManagedFilter } from "../lib/plan-managed-addons";
 import { Router, type IRouter } from "express";
 import multer from "multer";
 import { bustInitCache } from "./platform";
@@ -1227,6 +1228,7 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       .from("addons")
       .select("id")
       .in("id", addon_ids)
+      .not("feature_keys", "ov", planManagedFilter)
       .eq("is_active", true);
 
     if (validAddons && validAddons.length > 0) {

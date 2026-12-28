@@ -5,13 +5,13 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getAddonDisplayName } from "@/lib/addon-display";
+import { getAddonDisplayName, salesPause, futureStorageOffer } from "@/lib/addon-display";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import {
   CreditCard, Check, ExternalLink, AlertTriangle, Loader2,
-  Calendar, Users, Package, Zap, ShoppingCart, HardDrive, Briefcase, Globe,
+  Calendar, Package, Zap, ShoppingCart, HardDrive, Briefcase, Globe,
 } from "lucide-react";
 import { useInitData } from "@/hooks/use-init-data";
 
@@ -46,6 +46,7 @@ interface BillingAddon {
 }
 
 interface BillingCreditsRow {
+  purchase_available: boolean;
   id: string;
   name: string;
   description: string | null;
@@ -80,6 +81,8 @@ const PLAN_BULLETS: Record<string, string[]> = {
     "Job scheduling, customers and invoicing",
     "Website builder and custom domain support",
     "Contact forms and job enquiries",
+    "Shopping lists and Community access",
+    "Job photos with storage included",
     "Two users included",
   ],
   "Job Management": [
@@ -143,8 +146,6 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
   const showPlansContent = view !== "addons";
   const showAddonsContent = view !== "plans";
   const { data: initData } = useInitData();
-  const usageLimits = initData?.usageLimits;
-  const currentUsers = usageLimits?.currentUsers ?? 1;
 
   // Per-addon bundle purchase quantity state
   const [bundleCounts, setBundleCounts] = useState<Record<string, number>>({});
@@ -258,15 +259,14 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Purchase failed"); }
       return res.json();
     },
-    onSuccess: (data: { credits_remaining?: number; bundles_purchased?: number; total_charged?: number; pending_payment?: boolean; checkout_url?: string | null }) => {
+    onSuccess: (data: { pending_payment?: boolean; checkout_url?: string | null }) => {
       if (data.pending_payment && data.checkout_url) {
         setBuyingAddonId(null);
         window.location.assign(data.checkout_url);
         return;
       }
       setBuyingAddonId(null);
-      queryClient.invalidateQueries({ queryKey: ["billing-credits"] });
-      toast({ title: `Credits purchased — ${(data.credits_remaining ?? 0).toLocaleString()} remaining` });
+      toast({ title: "Checkout unavailable", variant: "destructive" });
     },
     onError: (e: Error) => {
       setBuyingAddonId(null);
@@ -667,36 +667,14 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Activate add-ons for your account. Changes take effect immediately.
+              {creditsData?.some(c => c.purchase_available) ? "Choose which features use your prepaid balances." : salesPause}
             </p>
             <div className="divide-y divide-border">
-              {/* Per-seat addon: informational only — billed automatically via Stripe */}
-              {addons.some(a => a.is_per_seat) && (
-                <div className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Users className="w-3.5 h-3.5 text-slate-500" />
-                      <p className="font-medium text-sm">Additional Users</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Add extra engineer or office staff seats to your account. The base plan includes 2 users.
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {perSeatPrice == null ? "Additional-user price unavailable" : `£${perSeatPrice.toFixed(2)}/month per user above ${INCLUDED_SEATS} · billed automatically`}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-slate-700">{currentUsers} / {INCLUDED_SEATS}+ users</p>
-                    <p className="text-xs text-muted-foreground">
-                      {currentUsers <= INCLUDED_SEATS ? "No extra charge" : perSeatPrice == null ? "Price unavailable" : `${currentUsers - INCLUDED_SEATS} extra · £${((currentUsers - INCLUDED_SEATS) * perSeatPrice).toFixed(2)}/mo`}
-                    </p>
-                  </div>
-                </div>
-              )}
               {/* Toggleable addons: exclude per-seat ones */}
               {addons.filter(a => !a.is_per_seat).map(addon => {
                 const isBusy = subscribeMutation.isPending || unsubscribeMutation.isPending;
                 const isStorageAddon = addon.feature_keys.includes("extra_photo_storage");
+                const balance = creditsData?.find(row => row.id === addon.id)?.credits_remaining ?? 0;
                 return (
                   <div key={addon.id} className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
                     <div className="flex-1 min-w-0">
@@ -706,14 +684,14 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                           <Badge className="bg-green-100 text-green-700 border-green-200 text-xs border">Active</Badge>
                         )}
                       </div>
-                      {addon.description && (
+                      {!isStorageAddon && addon.description && (
                         <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{addon.description}</p>
                       )}
                       <p className="text-xs text-slate-500 mt-1">
                         {isStorageAddon
-                          ? "500 GB included free · buy extra GB in advance below at £4.99/GB/month"
+                          ? "Job photo storage is included. Extra capacity purchases are paused."
                           : Number(addon.monthly_price) === 0
-                            ? "Credits purchased in bundles · see Usage Credits below"
+                            ? "See your balance under Usage Credits"
                             : `£${Number(addon.monthly_price).toFixed(2)}/month${addon.annual_price > 0 ? ` · £${Number(addon.annual_price).toFixed(2)}/year` : ""}`
                         }
                       </p>
@@ -729,7 +707,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                             <p className={`text-xs flex items-center gap-1 ${textColor}`}>
                               <HardDrive className="w-3 h-3 shrink-0" />
                               {formatBytes(storageStats.used_bytes)} of {formatBytes(storageStats.limit_bytes)} used
-                              {pct >= 95 && " · Upload limit reached — buy more GB below"}
+                              {pct >= 95 && " · Storage nearly full"}
                             </p>
                           </div>
                         );
@@ -738,7 +716,8 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                     {!isStorageAddon && (
                       <Switch
                         checked={addon.subscribed}
-                        disabled={!isAdmin || isBusy}
+                        aria-label={getAddonDisplayName(addon.name, addon.feature_keys)}
+                        disabled={!isAdmin || isBusy || (!addon.subscribed && balance < 1)}
                         onCheckedChange={(checked) => {
                           if (checked) subscribeMutation.mutate(addon.id);
                           else unsubscribeMutation.mutate(addon.id);
@@ -763,7 +742,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Billed in advance — purchase credit bundles before you use them.
+              {creditsData.some(c => c.purchase_available) ? "Prepaid packages are credited when payment is confirmed." : "Current balances and reference prices. New purchases are unavailable."}
             </p>
             <div className="divide-y divide-border">
               {creditsData.map(credit => {
@@ -782,9 +761,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                 const usageBarPct = !isStorage
                   ? Math.max(0, Math.min(100, (credit.credits_remaining / usageBarBase) * 100))
                   : 0;
-                // For storage: compute effective limit in bytes for the bar
-                const storageExtraBytes = isStorage ? credit.credits_remaining * 1024 * 1024 * 1024 : 0;
-                const storageTotalBytes = isStorage ? 500 * 1024 * 1024 * 1024 + storageExtraBytes : 0;
+                const storageTotalBytes = storageStats?.limit_bytes ?? 0;
                 const storagePct = isStorage && storageTotalBytes > 0 && storageStats
                   ? Math.min(100, (storageStats.used_bytes / storageTotalBytes) * 100) : 0;
                 const storageBarColor = storagePct >= 95 ? "bg-red-500" : storagePct >= 75 ? "bg-amber-400" : "bg-emerald-500";
@@ -793,11 +770,11 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm">{getAddonDisplayName(credit.name, credit.feature_keys)}</p>
-                        {credit.description && <p className="text-xs text-muted-foreground mt-0.5">{credit.description}</p>}
+                        {!isStorage && credit.description && <p className="text-xs text-muted-foreground mt-0.5">{credit.description}</p>}
                         <p className="text-xs text-slate-500 mt-1">
-                          {hasSmallBundle
+                          {isStorage ? futureStorageOffer : hasSmallBundle
                             ? <>Starter: £{smallBundlePrice.toFixed(2)} = {smallBundleSize.toLocaleString()} {unitLabel} · Standard: £{bundlePrice.toFixed(2)} = {bundleSize.toLocaleString()} {unitLabel}</>
-                            : <>£{bundlePrice.toFixed(2)} per {bundleSize.toLocaleString()} {unitLabel} · billed in advance</>}
+                            : <>£{bundlePrice.toFixed(2)} per {bundleSize.toLocaleString()} {unitLabel}</>}
                         </p>
                         {isStorage && storageStats && (
                           <div className="mt-2 space-y-1">
@@ -830,33 +807,7 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
                         </div>
                       )}
                     </div>
-                    {isStorage && (
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs text-muted-foreground whitespace-nowrap">GB to buy:</label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={100}
-                          className="w-20 h-7 text-sm"
-                          value={bundles}
-                          onChange={(e) => setBundleCounts(prev => ({ ...prev, [credit.id]: Math.max(1, parseInt(e.target.value) || 1) }))}
-                        />
-                        <span className="text-xs text-muted-foreground">
-                          = {(bundles * bundleSize).toLocaleString()} {unitLabel} for £{(bundles * bundlePrice).toFixed(2)}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="ml-auto gap-1.5"
-                          disabled={buyingAddonId === credit.id}
-                          onClick={() => buyCredits.mutate({ addonId: credit.id, bundles })}
-                        >
-                          {buyingAddonId === credit.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShoppingCart className="w-3 h-3" />}
-                          Buy storage
-                        </Button>
-                      </div>
-                    )}
-                    {!isStorage && (
+                    {!isStorage && credit.purchase_available && (
                       <div className="flex flex-wrap items-center gap-2">
                         {hasSmallBundle && (
                           <Button

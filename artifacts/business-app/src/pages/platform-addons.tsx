@@ -8,10 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { getAddonDisplayName } from "@/lib/addon-display";
+import { getAddonDisplayName, futureStorageOffer, salesPause } from "@/lib/addon-display";
 import { Plus, Pencil, X, Save, Trash2, Package, Settings, Check } from "lucide-react";
 
 interface Addon {
+  sales_enabled?: boolean;
+  small_bundle_price?: number;
+  small_bundle_size?: number;
   id: string;
   name: string;
   description: string | null;
@@ -57,11 +60,9 @@ const AVAILABLE_FEATURE_KEYS = [
   { key: "oil_forms", label: "Oil Forms", description: "Oil service, tank inspection & risk assessment forms" },
   { key: "heat_pump_forms", label: "Heat Pump Forms", description: "Heat pump service & commissioning forms" },
   { key: "time_attended", label: "Time Attended", description: "Track arrival/departure times per job visit" },
-  { key: "photos", label: "Photos", description: "Attach photos to jobs" },
   { key: "parts_used", label: "Parts Used", description: "Record parts and materials used on jobs" },
   { key: "customer_email_forms", label: "Customer Email Forms", description: "Email completed forms to customers" },
   { key: "customer_email_photos", label: "Customer Email Photos", description: "Email job photos to customers" },
-  { key: "additional_users", label: "Additional Users", description: "Allow more users on the account" },
   { key: "jobs_per_month", label: "Jobs Per Month", description: "Increase monthly job allowance" },
   { key: "uk_address_lookup", label: "UK Address Lookup", description: "Find addresses by postcode with auto-fill" },
   { key: "todo_list", label: "To-Do List", description: "Personal per-user to-do list" },
@@ -377,13 +378,15 @@ export default function PlatformAddons() {
           <Label className="text-xs font-semibold text-muted-foreground">Stripe Price IDs</Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-xs">Monthly Price ID</Label>
+              <Label className="text-xs">{form.billing_model === "usage" ? "Standard pack price ID (one-time)" : "Monthly price ID"}</Label>
               <Input value={form.stripe_price_id} onChange={(e) => setForm({ ...form, stripe_price_id: e.target.value })} placeholder="price_..." className="font-mono text-xs" />
             </div>
+            {form.billing_model === "monthly" && (
             <div className="space-y-1">
               <Label className="text-xs">Annual Price ID</Label>
               <Input value={form.stripe_price_id_annual} onChange={(e) => setForm({ ...form, stripe_price_id_annual: e.target.value })} placeholder="price_..." className="font-mono text-xs" />
             </div>
+            )}
           </div>
         </div>
 
@@ -404,7 +407,7 @@ export default function PlatformAddons() {
   );
 
   const FREE_PLAN_ID = "00000000-0000-0000-0000-000000000000";
-  const BASE_PLAN_ID = "37421994-c20d-49f8-aee1-a896e030a5f5";
+  const BASE_PLAN_ID = "f7f16b0d-4c5f-45d7-bb8b-b0515c289f33";
 
   const { data: allPlans, refetch: refetchPlans } = useQuery({
     queryKey: ["platform-all-plans"],
@@ -540,7 +543,7 @@ export default function PlatformAddons() {
                 <span className="text-muted-foreground">Users:</span> <span className="font-medium">{String(plan.max_users)}</span>
               </div>
               {Boolean(plan.stripe_price_id) && (
-                <Badge variant="secondary" className="text-xs">Stripe configured</Badge>
+                <Badge variant="secondary" className="text-xs">Base price linked</Badge>
               )}
             </div>
           )}
@@ -553,7 +556,7 @@ export default function PlatformAddons() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-display font-bold">Pricing & Add-ons</h1>
-        <p className="text-muted-foreground">Manage base plan pricing and selectable add-on packages</p>
+        <p className="text-muted-foreground">Manage the base plan, trial access and optional packages.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -616,17 +619,22 @@ export default function PlatformAddons() {
                 <span className="text-muted-foreground">Plan:</span> <span className="font-medium">{basePlan?.name || "Base Plan"}</span>
               </div>
               <div>
-                <span className="text-muted-foreground">Add-ons:</span> <span className="font-medium">All included</span>
+                <span className="text-muted-foreground">Add-ons:</span> <span className="font-medium">Trial allowances</span>
               </div>
               <p className="text-xs text-muted-foreground pt-1">
-                New users get the Base Plan with all add-ons for {Number(trialDays) || 30} days. After expiry, account access is locked until a paid subscription is started.
+                New users get the base plan and trial allowances for {Number(trialDays) || 30} days. After expiry, account access is locked until a paid subscription is started.
               </p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <h2 className="text-lg font-semibold">Add-on Packages</h2>
+      <div className="border-l-4 border-primary bg-muted/50 p-4 space-y-1 text-sm">
+        <h2 className="text-lg font-semibold">Add-on packages</h2>
+        {!addons?.some(a => a.sales_enabled) && <p className="font-semibold">{salesPause}</p>}
+        <p>Shopping Lists, Community and job photos are included. Manage additional users under <a className="underline" href="/platform/plans">Plans</a>.</p>
+        <p className="text-muted-foreground">{futureStorageOffer}</p>
+      </div>
 
       {showNew && renderAddonForm(true)}
 
@@ -638,13 +646,13 @@ export default function PlatformAddons() {
             editingId === addon.id ? (
               <div key={addon.id}>{renderAddonForm(false)}</div>
             ) : (
-              <Card key={addon.id} className={`${!addon.is_active ? "opacity-60" : ""}`}>
+              <Card key={addon.id} className={`min-w-0 ${!addon.is_active ? "opacity-60" : ""}`}>
                 <CardHeader className="pb-2 flex flex-row items-start justify-between">
                   <div>
                     <CardTitle className="text-lg flex items-center gap-2">
                       <Package className="w-4 h-4" />{getAddonDisplayName(addon.name, addon.feature_keys)}
                     </CardTitle>
-                    {addon.description && <p className="text-xs text-muted-foreground mt-1">{addon.description}</p>}
+                    {!addon.feature_keys.includes("extra_photo_storage") && addon.description && <p className="text-xs text-muted-foreground mt-1">{addon.description}</p>}
                   </div>
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" onClick={() => startEdit(addon)}>
@@ -659,8 +667,8 @@ export default function PlatformAddons() {
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   {addon.billing_model === "usage" ? (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Credits</span>
+                    <div className="flex flex-wrap justify-between gap-1">
+                      <span className="text-muted-foreground">{addon.feature_keys.includes("extra_photo_storage") ? "Stored rate" : "Standard"}</span>
                       <span className="font-bold">&pound;{Number(addon.usage_bundle_price ?? 10).toFixed(2)} / {(addon.usage_bundle_size ?? 1000).toLocaleString()} {addon.usage_unit_label || "units"}</span>
                     </div>
                   ) : (
@@ -677,17 +685,19 @@ export default function PlatformAddons() {
                   )}
                   <div className="pt-2 space-y-1">
                     <Badge variant={addon.is_active ? "default" : "secondary"}>
-                      {addon.is_active ? "Active" : "Inactive"}
+                      {addon.is_active ? "Listed" : "Inactive"}
                     </Badge>
                   </div>
                   <div className="pt-2 border-t text-xs space-y-1 text-muted-foreground">
-                    <p className="font-medium text-foreground/60">Stripe</p>
-                    <p className="font-mono truncate" title={addon.stripe_price_id || "Add Stripe monthly price ID in addon settings"}>
-                      Monthly: {addon.stripe_price_id ? <span className="text-green-600">{addon.stripe_price_id}</span> : <span className="italic">Add Stripe monthly price ID in addon settings</span>}
+                    {addon.small_bundle_size && addon.small_bundle_price ? (
+                      <p>Starter pack · £{Number(addon.small_bundle_price).toFixed(2)} for {addon.small_bundle_size.toLocaleString()} credits</p>
+                    ) : null}
+                    <p className="font-medium text-foreground">
+                      {addon.feature_keys.includes("extra_photo_storage") ? "Storage purchases paused" :
+                        !addon.sales_enabled ? "Sales paused" : !addon.stripe_price_id ? "Missing Stripe price" : "Price checked at checkout"}
                     </p>
-                    <p className="font-mono truncate" title={addon.stripe_price_id_annual || "Add Stripe annual price ID in addon settings"}>
-                      Annual: {addon.stripe_price_id_annual ? <span className="text-green-600">{addon.stripe_price_id_annual}</span> : <span className="italic">Add Stripe annual price ID in addon settings</span>}
-                    </p>
+                    <p className="break-all">{addon.billing_model === "usage" ? "One-time" : "Monthly"} Stripe price · {addon.stripe_price_id || "Not configured"}</p>
+                    {addon.billing_model === "monthly" && <p className="break-all">Annual Stripe price · {addon.stripe_price_id_annual || "Not configured"}</p>}
                   </div>
                 </CardContent>
               </Card>

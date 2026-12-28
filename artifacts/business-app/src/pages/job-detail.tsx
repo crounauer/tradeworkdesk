@@ -3207,7 +3207,7 @@ function PhotosSection({ jobId }: { jobId: string }) {
       toast({
         title: isStorageFull ? "Storage limit reached" : "Upload Error",
         description: isStorageFull
-          ? "You've used all your photo storage. Upgrade to Extra Photo Storage in Billing to get 500 GB more."
+          ? "You've used all your photo storage. Buy Extra Photo Storage in Billing to add more space."
           : message,
         variant: "destructive",
       });

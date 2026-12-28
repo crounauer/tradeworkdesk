@@ -12,7 +12,7 @@ import {
 import { sendPaymentReceiptEmail } from "../lib/invoice-email";
 import { generateInvoicePdf } from "../lib/invoice-pdf";
 import { recordInvoicePayment } from "../lib/invoice-payments";
-import { topUpAddonCredits } from "../lib/tenant-limits";
+import { paidReceipt, verifiedMerchant } from "../lib/addon-payments";
 import { notifyUsersForEvent } from "../lib/push-events";
 import { syncSeats } from "./billing";
 import { bustInitCache } from "./platform";
@@ -411,59 +411,21 @@ router.post(
 
     try {
       switch (event.type) {
+        case "checkout.session.async_payment_succeeded":
         case "checkout.session.completed": {
-          const session = event.data.object as {
-            id?: string;
-            metadata?: {
-              tenant_id?: string;
-              plan_id?: string;
-              billing_cycle?: string;
-              type?: string;
-              addon_id?: string;
-              bundles?: string;
-              bundle_size?: string;
-            };
-            customer?: string;
-            subscription?: string;
-            payment_status?: string;
-          };
-
-          if (session.metadata?.type === "credit_topup") {
-            const tenantId = session.metadata.tenant_id;
-            const addonId = session.metadata.addon_id;
-            const bundles = Math.max(1, Math.floor(Number(session.metadata.bundles || "1") || 1));
-            const bundleSize = Math.max(1, Math.floor(Number(session.metadata.bundle_size || "0") || 0));
-
-            if (tenantId && addonId && session.payment_status === "paid") {
-              const { data: alreadyProcessed } = await supabaseAdmin
-                .from("platform_audit_log")
-                .select("id")
-                .eq("event_type", "credit_topup_completed")
-                .eq("entity_type", "tenant")
-                .eq("entity_id", tenantId)
-                .contains("detail", { session_id: session.id })
-                .maybeSingle();
-
-              if (!alreadyProcessed) {
-                await topUpAddonCredits(tenantId, addonId, bundles, bundleSize > 0 ? bundleSize : undefined);
-                await supabaseAdmin.from("platform_audit_log").insert({
-                  actor_email: "stripe",
-                  event_type: "credit_topup_completed",
-                  entity_type: "tenant",
-                  entity_id: tenantId,
-                  detail: {
-                    session_id: session.id,
-                    addon_id: addonId,
-                    bundles,
-                    bundle_size: bundleSize,
-                  },
-                });
-              }
-            }
-
+          const checkout = event.data.object;
+          if (checkout.payment_status !== "paid") break;
+          if (checkout.metadata?.type === "credit_topup") {
+            if (!await verifiedMerchant()) throw new Error("Unverified Stripe merchant");
+            const receipt = paidReceipt(checkout);
+            const { error } = await supabaseAdmin.rpc("fulfil_addon_payment", receipt);
+            if (error) throw new Error("Failed to fulfil add-on payment: " + error.message);
+            bustInitCache(receipt.p_tenant);
             break;
           }
-
+          if (checkout.mode !== "subscription" || !checkout.metadata?.plan_id ||
+              typeof checkout.customer !== "string" || typeof checkout.subscription !== "string") break;
+          const session = { metadata: checkout.metadata, customer: checkout.customer, subscription: checkout.subscription };
           const tenantId = session.metadata?.tenant_id;
           if (!tenantId) break;
 

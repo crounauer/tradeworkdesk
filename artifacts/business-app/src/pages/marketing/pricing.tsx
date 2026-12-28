@@ -1,3 +1,4 @@
+import { futureStorageOffer, salesPause } from "@/lib/addon-display";
 import {Estimate} from "@/components/connected-desk";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +43,8 @@ const JOB_FEATURES = [
   "Team management & job assignment",
   "Parts & service catalogue",
   "Compliance forms & combustion analysis",
-  "UK address lookup & geo-mapping",
+  "Shopping lists and Community access",
+  "Job photos with storage included",
   "Report export (PDF & CSV)",
   "Social media post scheduling",
   "Advanced analytics dashboard",
@@ -55,7 +57,7 @@ const WEBSITE_FEATURES = [
   "SEO-optimised pages & sitemap",
   "Contact & quote forms",
   "Auto-create job enquiry from every form submission",
-  "Blog with AI content assistance",
+  "Blog and article publishing",
   "Photo gallery & project showcase",
   "Google reviews & testimonials",
   "Services, FAQ & process pages",
@@ -95,7 +97,7 @@ function buildFaqs(plan: Plan | undefined) {
     },
     {
       question: "What payment methods do you accept?",
-      answer: "All major credit and debit cards (Visa, Mastercard, American Express). Payments are processed securely through Stripe.",
+      answer: "Paid checkout is currently unavailable. You can start your free trial without a card.",
     },
     {
       question: "What happens to my data if I cancel?",
@@ -263,6 +265,19 @@ export default function PricingPage() {
             </div>
           )}
 
+          <section aria-labelledby="package-heading" className="mt-10 grid gap-5 border-y border-slate-300 py-8 md:grid-cols-2 md:gap-10">
+            <div>
+              <h2 id="package-heading" className="text-2xl font-bold text-slate-950">Included with your subscription</h2>
+              <p className="mt-3 text-slate-700">Create shopping lists, join Community discussions and attach photos to jobs without a separate subscription.</p>
+              <p className="mt-2 text-sm text-slate-700">{futureStorageOffer}</p>
+            </div>
+            <div>
+              <h3 className="text-xl font-semibold text-slate-950">Optional extras</h3>
+              <p className="mt-3 text-slate-700">SMS messaging, UK address lookups and AI Helper use prepaid credits. Extra Photo Storage adds capacity to your account.</p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">{salesPause}</p>
+            </div>
+          </section>
+
           {/* Per-seat explainer */}
           {bundlePlan && <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
             <h3 className="font-semibold text-slate-900 mb-3">Growing team?</h3>
@@ -275,7 +290,7 @@ export default function PricingPage() {
             </div>
             <p className="mt-4 text-xs text-slate-500">
               All prices exclude VAT. Extra users are billed pro-rata if added mid-month.
-              Domain registration, SMS, AI usage beyond included allowances, and payment processing may cost extra.
+              Domain registration and payment processing may cost extra.
             </p>
           </div>}
         </div>

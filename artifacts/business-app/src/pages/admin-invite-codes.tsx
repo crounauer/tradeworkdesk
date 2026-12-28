@@ -11,14 +11,6 @@ import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { useInitData } from "@/hooks/use-init-data";
 
-class ApiError extends Error {
-  code?: string;
-  constructor(message: string, code?: string) {
-    super(message);
-    this.code = code;
-  }
-}
-
 type InviteCode = {
   id: string;
   code: string;
@@ -77,21 +69,11 @@ function AdminInviteCodesContent() {
       const r = await fetch("/api/admin/invite-codes");
       if (!r.ok) {
         const body = await r.json();
-        throw new ApiError(body.error, body.code);
+        throw new Error(body.error || "Could not load invitations");
       }
       return r.json();
     },
   });
-
-  if (error instanceof ApiError && error.code === "ADDON_REQUIRED") {
-    return (
-      <UpgradePrompt
-        feature="additional_users"
-        title="Additional Users Required"
-        description="To invite team members, you need to purchase the Additional Users add-on from the Billing page."
-      />
-    );
-  }
 
   const createCode = useMutation({
     mutationFn: () =>
@@ -142,6 +124,7 @@ function AdminInviteCodesContent() {
     toast({ title: "Link copied!", description: "Paste it and send to the new user." });
   };
 
+  if (error) return <div role="alert" className="p-8">{error.message}</div>;
   if (isLoading) return <div className="p-8">Loading...</div>;
 
   const active = (codes ?? []).filter(c => codeStatus(c) === "active");
@@ -307,7 +290,7 @@ function AdminInviteCodesContent() {
 }
 
 export default function AdminInviteCodes() {
-  const { hasFeature, hasAddon, isLoading } = usePlanFeatures();
+  const { hasFeature, isLoading } = usePlanFeatures();
 
   if (isLoading) {
     return null;
@@ -315,16 +298,6 @@ export default function AdminInviteCodes() {
 
   if (!hasFeature("team_management")) {
     return <UpgradePrompt feature="team_management" />;
-  }
-
-  if (!hasAddon("additional_users")) {
-    return (
-      <UpgradePrompt
-        feature="additional_users"
-        title="Additional Users Required"
-        description="To invite team members, you need to purchase the Additional Users add-on from the Billing page."
-      />
-    );
   }
 
   return <AdminInviteCodesContent />;

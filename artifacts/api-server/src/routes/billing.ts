@@ -1,8 +1,10 @@
+import { salesEnabled, verifiedMerchant, verifiedPack, quotePack, type CreditPack } from "../lib/addon-payments";
+import { planManagedFilter } from "../lib/plan-managed-addons";
 import { Router } from "express";
 import { requireAuth, requireTenant, requireRole, type AuthenticatedRequest } from "../middlewares/auth";
-import { getStripe, requireStripe } from "../lib/stripe";
+import { getStripe } from "../lib/stripe";
 import { supabaseAdmin } from "../lib/supabase";
-import { getCurrentUserCount, topUpAddonCredits, getStorageUsed, getEffectiveStorageLimit } from "../lib/tenant-limits";
+import { getCurrentUserCount, getStorageUsed, getEffectiveStorageLimit } from "../lib/tenant-limits";
 import { bustInitCache } from "./platform";
 import { matchesMonthlyGbpPrice, defaultBundleId, checkoutIssue, verifyMonthlyPlan, type MonthlyPlan } from "../lib/plan-stripe-price";
 
@@ -401,7 +403,7 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
 
   const { data: usageAddons } = await supabaseAdmin
     .from("addons")
-    .select("id, name, description, feature_keys, usage_unit_label, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price")
+    .select("id, name, description, feature_keys, usage_unit_label, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price, stripe_price_id")
     .eq("billing_model", "usage")
     .eq("is_active", true)
     .in("id", Array.from(addonIdSet))
@@ -422,11 +424,16 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
     creditMap.set(c.addon_id, c);
   }
 
-  const result = (usageAddons as Record<string, unknown>[]).map(a => ({
-    ...a,
-    credits_remaining: creditMap.get(a.id as string)?.credits_remaining ?? 0,
-    total_purchased: creditMap.get(a.id as string)?.total_purchased ?? 0,
-    last_topped_up: creditMap.get(a.id as string)?.updated_at ?? null,
+  const merchant = salesEnabled() ? await verifiedMerchant() : null;
+  const result = await Promise.all(usageAddons.map(async (a) => {
+    const { stripe_price_id, ...fields } = a;
+    return {
+      ...fields,
+      purchase_available: !!merchant && await verifiedPack(merchant, a),
+      credits_remaining: creditMap.get(a.id)?.credits_remaining ?? 0,
+      total_purchased: creditMap.get(a.id)?.total_purchased ?? 0,
+      last_topped_up: creditMap.get(a.id)?.updated_at ?? null,
+    };
   }));
 
   res.json(result);
@@ -439,122 +446,47 @@ router.get("/billing/credits", requireAuth, requireTenant, requireRole("admin"),
  */
 router.post("/billing/credits/:addonId/buy", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const addonId = Array.isArray(req.params.addonId) ? req.params.addonId[0] : req.params.addonId;
-  const bundles = Math.max(1, Math.floor(Number(req.body.bundles) || 1));
-  const bundleType: "small" | "standard" = req.body.bundle_type === "small" ? "small" : "standard";
+  const unavailable = () => { res.status(503).json({ error: "Credit purchases are temporarily unavailable. Existing balances are unchanged." }); };
+  if (!salesEnabled()) return unavailable();
+  const { data, error } = await supabaseAdmin.from("addons")
+    .select("id, name, feature_keys, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price, stripe_price_id")
+    .eq("id", addonId).eq("billing_model", "usage").eq("is_active", true).maybeSingle();
+  if (error) return unavailable();
+  if (!data) { res.status(404).json({ error: "Credit package not found" }); return; }
+  const addon = data as CreditPack;
+  const quote = quotePack(addon, req.body?.bundle_type ?? "standard", req.body?.bundles);
+  if (!quote) { res.status(400).json({ error: "Invalid package or quantity" }); return; }
+  if (!addon.stripe_price_id) return unavailable();
+  const client = await verifiedMerchant();
+  if (!client || !await verifiedPack(client, addon)) return unavailable();
 
-  const { data: addonRaw } = await supabaseAdmin
-    .from("addons")
-    .select("id, name, billing_model, usage_bundle_size, usage_bundle_price, small_bundle_size, small_bundle_price, stripe_price_id")
-    .eq("id", addonId)
-    .eq("billing_model", "usage")
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (!addonRaw) { res.status(404).json({ error: "Usage-based addon not found" }); return; }
-  const addon = addonRaw as { id: string; name: string; usage_bundle_size: number | null; usage_bundle_price: number | null; small_bundle_size: number | null; small_bundle_price: number | null; stripe_price_id: string | null };
-
-  const useSmall = bundleType === "small" && addon.small_bundle_size != null && addon.small_bundle_price != null;
-  const effectiveBundleSize = useSmall ? addon.small_bundle_size! : (addon.usage_bundle_size ?? 1000);
-  const bundlePrice = useSmall ? addon.small_bundle_price! : (addon.usage_bundle_price ?? 10);
-  const totalCharge = bundlePrice * bundles;
-
-  // Stripe: charge now if tenant has active subscription; otherwise start a one-off checkout.
-  const stripeClient = await getStripe(false);
-  if (!stripeClient || !addon.stripe_price_id || !Number.isFinite(totalCharge) || totalCharge <= 0) {
-    console.error("[billing/credits/buy] Stripe or credit pricing is not configured");
-    res.status(503).json({ error: "Credit purchases are temporarily unavailable. Please contact support." });
-    return;
+  const { data: tenant, error: tenantError } = await supabaseAdmin.from("tenants")
+    .select("stripe_customer_id, contact_email, company_name").eq("id", req.tenantId!).single();
+  if (tenantError || !tenant) return unavailable();
+  let customer = tenant.stripe_customer_id;
+  if (!customer) {
+    const created = await client.customers.create({
+      email: tenant.contact_email || req.userEmail, name: tenant.company_name || undefined,
+      metadata: { tenant_id: req.tenantId! },
+    }, { idempotencyKey: "addon-customer-" + req.tenantId });
+    const saved = await supabaseAdmin.from("tenants").update({ stripe_customer_id: created.id })
+      .eq("id", req.tenantId!).is("stripe_customer_id", null).select("id").single();
+    if (saved.error || !saved.data) return unavailable();
+    customer = created.id;
   }
-  {
-    const { data: tenantRaw } = await supabaseAdmin
-      .from("tenants")
-      .select("stripe_customer_id, stripe_subscription_id, contact_email, company_name")
-      .eq("id", req.tenantId!)
-      .single();
-    const tenant = tenantRaw as {
-      stripe_customer_id: string | null;
-      stripe_subscription_id: string | null;
-      contact_email: string | null;
-      company_name: string | null;
-    } | null;
-
-    let customerId = tenant?.stripe_customer_id ?? null;
-    if (!customerId) {
-      const customer = await stripeClient.customers.create({
-        email: tenant?.contact_email || req.userEmail,
-        name: tenant?.company_name || undefined,
-        metadata: { tenant_id: req.tenantId! },
-      });
-      customerId = customer.id;
-      await supabaseAdmin.from("tenants").update({ stripe_customer_id: customerId } as Record<string, unknown>).eq("id", req.tenantId!);
-    }
-    if (!customerId) {
-      res.status(503).json({ error: "Could not set up payment. Please contact support." });
-      return;
-    }
-
-    if (tenant?.stripe_subscription_id) {
-      try {
-        // Create an invoice item so the charge appears on their next invoice
-        await stripeClient.invoiceItems.create({
-          customer: customerId,
-          amount: Math.round(totalCharge * 100), // pence
-          currency: "gbp",
-          description: `${addon.name} — ${bundles} × ${effectiveBundleSize.toLocaleString()} credits`,
-        });
-        // Immediately finalise via a one-off invoice
-        const invoice = await stripeClient.invoices.create({
-          customer: customerId,
-          auto_advance: true,
-        });
-        await stripeClient.invoices.finalizeInvoice(invoice.id);
-        const paidInvoice = await stripeClient.invoices.pay(invoice.id);
-        if (paidInvoice.status !== "paid") throw new Error("Stripe invoice is not paid");
-      } catch (stripeErr) {
-        console.error("[billing/credits/buy] Stripe error:", stripeErr);
-        res.status(402).json({ error: "Payment failed. Please check your payment method." });
-        return;
-      }
-    } else {
-      const lineItem = !useSmall
-        ? { price: addon.stripe_price_id, quantity: bundles }
-        : {
-            price_data: {
-              currency: "gbp",
-              product_data: { name: `${addon.name} credits` },
-              unit_amount: Math.round(bundlePrice * 100),
-            },
-            quantity: bundles,
-          };
-
-      const session = await stripeClient.checkout.sessions.create({
-        mode: "payment",
-        customer: customerId,
-        line_items: [lineItem as any],
-        success_url: `${APP_URL}/billing?credits_success=1`,
-        cancel_url: `${APP_URL}/billing?credits_cancelled=1`,
-        metadata: {
-          type: "credit_topup",
-          tenant_id: req.tenantId!,
-          addon_id: addonId || "",
-          bundles: String(bundles),
-          bundle_size: String(effectiveBundleSize),
-          bundle_type: String(bundleType || ""),
-        },
-      });
-
-      res.json({ ok: true, pending_payment: true, checkout_url: session.url });
-      return;
-    }
-  }
-
-  const result = await topUpAddonCredits(req.tenantId!, addonId, bundles, useSmall ? effectiveBundleSize : undefined);
-  res.json({ ok: true, ...result, bundles_purchased: bundles, total_charged: totalCharge });
+  const session = await client.checkout.sessions.create({
+    mode: "payment", customer, automatic_tax: { enabled: true }, customer_update: { address: "auto" },
+    line_items: [quote.variant === "small"
+      ? { price_data: { currency: "gbp", tax_behavior: "exclusive", product_data: { name: addon.name + " credits" }, unit_amount: quote.pence }, quantity: quote.quantity }
+      : { price: addon.stripe_price_id, quantity: quote.quantity }],
+    success_url: APP_URL + "/billing?credits_success=1", cancel_url: APP_URL + "/billing?credits_cancelled=1",
+    metadata: { type: "credit_topup", tenant_id: req.tenantId!, addon_id: addon.id,
+      bundles: String(quote.quantity), bundle_size: String(quote.size), bundle_type: quote.variant,
+      subtotal_pence: String(quote.quantity * quote.pence) },
+  });
+  if (!session.url) return unavailable();
+  res.json({ ok: true, pending_payment: true, checkout_url: session.url });
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Self-service addon management
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * GET /api/billing/storage-usage
@@ -579,6 +511,7 @@ router.get("/billing/addons", requireAuth, requireTenant, requireRole("admin"), 
     supabaseAdmin
       .from("addons")
       .select("id, name, description, feature_keys, monthly_price, annual_price, is_per_seat, sort_order, is_active")
+      .not("feature_keys", "ov", planManagedFilter)
       .eq("is_active", true)
       .order("sort_order"),
     supabaseAdmin
@@ -603,19 +536,19 @@ router.get("/billing/addons", requireAuth, requireTenant, requireRole("admin"), 
 
 /**
  * POST /api/billing/addons/:addonId/subscribe
- * Subscribe the tenant to an addon. Updates Stripe if subscription exists.
+ * Re-enable a prepaid feature with an existing balance.
  */
 router.post("/billing/addons/:addonId/subscribe", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
   const { addonId } = req.params;
 
-  const { data: addon } = await supabaseAdmin
-    .from("addons")
-    .select("id, name, monthly_price, stripe_price_id, is_active")
-    .eq("id", addonId)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (!addon) { res.status(404).json({ error: "Addon not found or inactive" }); return; }
+  // Only re-enable existing prepaid balances. A toggle cannot purchase a package.
+  const { data: addon } = await supabaseAdmin.from("addons").select("id")
+    .eq("id", addonId).eq("billing_model", "usage").eq("is_active", true)
+    .not("feature_keys", "ov", planManagedFilter).not("feature_keys", "ov", "{extra_photo_storage}").maybeSingle();
+  if (!addon) { res.status(409).json({ error: "This package cannot be activated here." }); return; }
+  const { data: balance } = await supabaseAdmin.from("tenant_addon_credits").select("credits_remaining")
+    .eq("tenant_id", req.tenantId!).eq("addon_id", addonId).gt("credits_remaining", 0).maybeSingle();
+  if (!balance) { res.status(409).json({ error: "An existing credit balance is required." }); return; }
 
   // Upsert tenant_addon row
   const { error: upsertError } = await supabaseAdmin
@@ -638,37 +571,6 @@ router.post("/billing/addons/:addonId/subscribe", requireAuth, requireTenant, re
 
   // Bust init cache so features activate immediately
   if (req.tenantId) bustInitCache(req.tenantId);
-
-  // Stripe: add subscription item if tenant has an active subscription and addon has a price ID
-  const stripeClient = requireStripe(false);
-  const addonRow = addon as { stripe_price_id: string | null };
-  if (stripeClient && addonRow.stripe_price_id) {
-    const { data: tenantRaw } = await supabaseAdmin
-      .from("tenants")
-      .select("stripe_subscription_id")
-      .eq("id", req.tenantId!)
-      .single();
-    const stripeSubId = (tenantRaw as { stripe_subscription_id: string | null } | null)?.stripe_subscription_id;
-
-    if (stripeSubId) {
-      try {
-        const item = await stripeClient.subscriptionItems.create({
-          subscription: stripeSubId,
-          price: addonRow.stripe_price_id,
-          quantity: 1,
-          proration_behavior: "always_invoice",
-        });
-        await supabaseAdmin
-          .from("tenant_addons")
-          .update({ stripe_subscription_item_id: item.id } as Record<string, unknown>)
-          .eq("tenant_id", req.tenantId!)
-          .eq("addon_id", addonId);
-      } catch (stripeErr) {
-        console.error("[billing/addons/subscribe] Stripe error:", stripeErr);
-        // Non-fatal: DB is already updated
-      }
-    }
-  }
 
   res.json({ success: true });
 });
@@ -699,36 +601,17 @@ router.delete("/billing/addons/:addonId/subscribe", requireAuth, requireTenant, 
 
   const row = existing as { id: string; stripe_subscription_item_id: string | null };
 
-  const { error } = await supabaseAdmin
-    .from("tenant_addons")
-    .update({ is_active: false, deactivated_at: new Date().toISOString() } as Record<string, unknown>)
-    .eq("tenant_id", req.tenantId!)
-    .eq("addon_id", addonId);
-
-  if (error) { res.status(500).json({ error: error.message }); return; }
-
-  // Bust init cache so features deactivate immediately
-  if (req.tenantId) bustInitCache(req.tenantId);
-
-  // Stripe: remove subscription item
   if (row.stripe_subscription_item_id) {
-    const stripeClient = requireStripe(false);
-    if (stripeClient) {
-      try {
-        await stripeClient.subscriptionItems.del(row.stripe_subscription_item_id, {
-          proration_behavior: "always_invoice",
-        });
-        await supabaseAdmin
-          .from("tenant_addons")
-          .update({ stripe_subscription_item_id: null } as Record<string, unknown>)
-          .eq("tenant_id", req.tenantId!)
-          .eq("addon_id", addonId);
-      } catch (stripeErr) {
-        console.error("[billing/addons/unsubscribe] Stripe error:", stripeErr);
-      }
-    }
+    const client = await verifiedMerchant();
+    if (!client) { res.status(503).json({ error: "Cannot confirm cancellation with Stripe." }); return; }
+    await client.subscriptionItems.del(row.stripe_subscription_item_id, { proration_behavior: "always_invoice" });
   }
 
+  const { error } = await supabaseAdmin.from("tenant_addons")
+    .update({ is_active: false, deactivated_at: new Date().toISOString(), stripe_subscription_item_id: null })
+    .eq("tenant_id", req.tenantId!).eq("addon_id", addonId);
+  if (error) { res.status(500).json({ error: "Could not save cancellation." }); return; }
+  bustInitCache(req.tenantId!);
   res.json({ success: true });
 });
 

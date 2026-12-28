@@ -202,127 +202,31 @@ export async function getAddonCredits(tenantId: string, featureKey: string, stri
   };
 }
 
-/**
- * Deduct one credit for a tenant/addon (by feature key).
- * Returns false if credits are exhausted (caller should block the action).
- * Upserts the row if it doesn't exist yet (so first-time use creates it at 0 and blocks).
- */
 export async function deductAddonCredit(tenantId: string, featureKey: string, strict = false): Promise<boolean> {
-  // Find the addon
-  const { data: addon, error: addonError } = await supabaseAdmin
-    .from("addons")
-    .select("id")
-    .eq("billing_model", "usage")
-    .eq("is_active", true)
-    .contains("feature_keys", [featureKey])
-    .maybeSingle();
-
-  if (strict && addonError) throw new Error(`Failed to load add-on: ${addonError.message}`);
-  if (!addon) return true; // addon not usage-based, no credit needed
-
-  const addonId = (addon as { id: string }).id;
-
-  // Get current credits
-  const { data: existing, error: creditError } = await supabaseAdmin
-    .from("tenant_addon_credits")
-    .select("id, credits_remaining")
-    .eq("tenant_id", tenantId)
-    .eq("addon_id", addonId)
-    .maybeSingle();
-
-  if (strict && creditError) throw new Error(`Failed to load add-on credits: ${creditError.message}`);
-  const row = existing as { id: string; credits_remaining: number } | null;
-  if (!row || row.credits_remaining <= 0) return false; // no credits
-
-  // Decrement atomically
-  const { error: updateError } = await supabaseAdmin
-    .from("tenant_addon_credits")
-    .update({ credits_remaining: row.credits_remaining - 1, updated_at: new Date().toISOString() } as Record<string, unknown>)
-    .eq("id", row.id);
-
-  if (strict && updateError) throw new Error(`Failed to deduct add-on credit: ${updateError.message}`);
-  return true;
+  return deductAddonCreditsAmount(tenantId, featureKey, 1, strict);
 }
 
-/**
- * Deduct a variable number of credits for a tenant/addon (by feature key).
- * Used for AI operations where cost is proportional to token usage.
- * Returns false if credits are insufficient.
- * @param amount - number of credits to deduct (min 1)
- */
-export async function deductAddonCreditsAmount(tenantId: string, featureKey: string, amount: number): Promise<boolean> {
-  const creditsToDeduct = Math.max(1, Math.ceil(amount));
-
-  const { data: addon } = await supabaseAdmin
-    .from("addons")
-    .select("id")
-    .eq("billing_model", "usage")
-    .eq("is_active", true)
-    .contains("feature_keys", [featureKey])
-    .maybeSingle();
-
-  if (!addon) return true; // addon not usage-based, no credit needed
-
-  const addonId = (addon as { id: string }).id;
-
-  const { data: existing } = await supabaseAdmin
-    .from("tenant_addon_credits")
-    .select("id, credits_remaining")
-    .eq("tenant_id", tenantId)
-    .eq("addon_id", addonId)
-    .maybeSingle();
-
-  const row = existing as { id: string; credits_remaining: number } | null;
-  if (!row || row.credits_remaining < creditsToDeduct) return false; // insufficient credits
-
-  await supabaseAdmin
-    .from("tenant_addon_credits")
-    .update({ credits_remaining: row.credits_remaining - creditsToDeduct, updated_at: new Date().toISOString() } as Record<string, unknown>)
-    .eq("id", row.id);
-
-  return true;
-}
-
-/**
- * Add N credit bundles for a tenant/addon.
- */
-export async function topUpAddonCredits(tenantId: string, addonId: string, bundles: number, overrideBundleSize?: number): Promise<{ credits_remaining: number; total_purchased: number }> {
-  let bundleSize: number;
-  if (overrideBundleSize != null) {
-    bundleSize = overrideBundleSize;
-  } else {
-    const { data: addon } = await supabaseAdmin
-      .from("addons")
-      .select("usage_bundle_size")
-      .eq("id", addonId)
-      .single();
-    bundleSize = (addon as { usage_bundle_size: number | null } | null)?.usage_bundle_size ?? 1000;
+// A concurrent payment or usage event must never be overwritten by a stale balance.
+export async function deductAddonCreditsAmount(tenantId: string, featureKey: string, amount: number, strict = false): Promise<boolean> {
+  const debit = Math.ceil(amount);
+  if (!Number.isSafeInteger(debit) || debit < 1) return false;
+  const { data: addon, error } = await supabaseAdmin.from("addons").select("id")
+    .eq("billing_model", "usage").eq("is_active", true).contains("feature_keys", [featureKey]).maybeSingle();
+  if (strict && error) throw error;
+  if (!addon) return false;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: row, error: readError } = await supabaseAdmin.from("tenant_addon_credits")
+      .select("id, credits_remaining").eq("tenant_id", tenantId).eq("addon_id", addon.id).maybeSingle();
+    if (strict && readError) throw readError;
+    if (!row || row.credits_remaining < debit) return false;
+    const { data: changed, error: writeError } = await supabaseAdmin.from("tenant_addon_credits")
+      .update({ credits_remaining: row.credits_remaining - debit, updated_at: new Date().toISOString() })
+      .eq("id", row.id).eq("credits_remaining", row.credits_remaining).select("id").maybeSingle();
+    if (strict && writeError) throw writeError;
+    if (writeError) return false;
+    if (changed) return true;
   }
-  const creditsToAdd = bundleSize * bundles;
-
-  const { data: existing } = await supabaseAdmin
-    .from("tenant_addon_credits")
-    .select("id, credits_remaining, total_purchased")
-    .eq("tenant_id", tenantId)
-    .eq("addon_id", addonId)
-    .maybeSingle();
-
-  const row = existing as { id: string; credits_remaining: number; total_purchased: number } | null;
-
-  if (row) {
-    const newRemaining = row.credits_remaining + creditsToAdd;
-    const newTotal = row.total_purchased + creditsToAdd;
-    await supabaseAdmin
-      .from("tenant_addon_credits")
-      .update({ credits_remaining: newRemaining, total_purchased: newTotal, updated_at: new Date().toISOString() } as Record<string, unknown>)
-      .eq("id", row.id);
-    return { credits_remaining: newRemaining, total_purchased: newTotal };
-  } else {
-    await supabaseAdmin
-      .from("tenant_addon_credits")
-      .insert({ tenant_id: tenantId, addon_id: addonId, credits_remaining: creditsToAdd, total_purchased: creditsToAdd } as Record<string, unknown>);
-    return { credits_remaining: creditsToAdd, total_purchased: creditsToAdd };
-  }
+  return false;
 }
 
 export const TRIAL_USAGE_CREDIT_VALUE_GBP: Record<string, number> = {
