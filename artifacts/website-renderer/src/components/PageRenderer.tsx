@@ -29,7 +29,14 @@ export default async function PageRenderer({ websiteId, slug, page, site, theme,
       {fullPage.blocks.map((block) => (
         <BlockRenderer
           key={block.id}
-          block={block}
+          block={{
+            ...block,
+            content: {
+              ...(block.content || {}),
+              ...(companyContact?.phone ? { phone: companyContact.phone } : {}),
+              ...(companyContact?.email ? { email: companyContact.email } : {}),
+            },
+          }}
           websiteId={websiteId}
           theme={theme}
           tenantId={tenantId}

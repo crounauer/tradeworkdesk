@@ -94,7 +94,7 @@ export default function AmazonBlock({ content }: { content: AmazonBlockContent }
   const resolvedDescription = description || subheading;
   const resolvedDisclosureText = disclosure_text || disclosureText;
   const resolvedButtonText = button_text || "View on Amazon";
-  const resolvedLayout = layout_variant === "carousel" ? "carousel" : layout;
+  const normalizedVariant = String(layout_variant || layout || "product-grid").toLowerCase();
   const openLinksInNewTab = open_in_new_tab !== false;
   const sectionBg = section_bg || content.background_color || content.muted_background_color || "#f8fafc";
   const cardBg = card_bg || "#ffffff";
@@ -146,69 +146,91 @@ export default function AmazonBlock({ content }: { content: AmazonBlockContent }
     return `https://amazon.com/dp/${asin}?tag=${id}`;
   };
 
-  const gridColsClass =
-    columns >= 4
-      ? "md:grid-cols-4"
-      : columns === 3
-        ? "md:grid-cols-3"
-        : columns === 2
-          ? "md:grid-cols-2"
-          : "md:grid-cols-1";
+  const productGridColumns = Math.min(4, Math.max(1, Number(columns) || 3));
+  const isCompact = normalizedVariant === "compact-list";
+  const isSpotlight = normalizedVariant === "feature-spotlight";
+  const isHorizontal = normalizedVariant === "horizontal-scroll" || normalizedVariant === "carousel";
 
   return (
     <section style={{ padding: `${sectionPaddingY} ${sectionPaddingX}`, backgroundColor: sectionBg, fontFamily: bodyFont }}>
-      <div className="mx-auto" style={{ maxWidth: containerMaxWidth }}>
+      <div className="mx-auto" style={{ maxWidth: containerMaxWidth, margin: "0 auto" }}>
         {resolvedTitle && (
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold mb-2" style={{ color: headingColor, fontFamily: headingFont }}>{resolvedTitle}</h2>
-            {resolvedDescription && <p className="text-lg" style={{ color: mutedColor }}>{resolvedDescription}</p>}
+          <div style={{ marginBottom: 30 }}>
+            <h2 style={{ margin: "0 0 8px", color: headingColor, fontFamily: headingFont, fontSize: "clamp(1.75rem, 3vw, 2.25rem)", fontWeight: 800 }}>{resolvedTitle}</h2>
+            {resolvedDescription && <p style={{ margin: 0, color: mutedColor, fontSize: "1.05rem" }}>{resolvedDescription}</p>}
           </div>
         )}
 
-        <div
-          className={
-            resolvedLayout === "grid"
-              ? `grid grid-cols-1 ${gridColsClass} gap-6`
-              : "flex overflow-x-auto gap-6 pb-4"
+        <style>{`
+          .amazon-products { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 24px; }
+          .amazon-products[data-horizontal="true"] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); overflow-x: auto; padding-bottom: 10px; }
+          .amazon-product { min-width: 0; }
+          @media (min-width: 640px) { .amazon-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+          @media (min-width: 960px) {
+            .amazon-products { grid-template-columns: repeat(${productGridColumns}, minmax(0, 1fr)); }
+            .amazon-products[data-compact="true"] { grid-template-columns: 1fr; }
+            .amazon-products[data-spotlight="true"] { grid-template-columns: minmax(300px, 1.25fr) minmax(240px, .75fr); }
           }
+          @media (max-width: 639px) { .amazon-product[data-spotlight="true"]:not(:first-child) { display: none; } }
+        `}</style>
+        <div
+          className="amazon-products"
+          data-horizontal={String(isHorizontal)}
+          data-compact={String(isCompact)}
+          data-spotlight={String(isSpotlight)}
         >
           {normalizedProducts.map((product, index) => (
             <div
               key={product.asin || product.affiliateUrl || `${product.title}-${index}`}
-              className="border overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-              style={{ backgroundColor: cardBg, borderColor: border_color || content.border_color || "rgba(15, 23, 42, 0.08)", borderRadius: cardRadius }}
+              className="amazon-product"
+              data-spotlight={String(isSpotlight)}
+              style={{
+                backgroundColor: cardBg,
+                border: `1px solid ${border_color || content.border_color || "rgba(15, 23, 42, 0.12)"}`,
+                borderRadius: cardRadius,
+                overflow: "hidden",
+                boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
+                display: isCompact ? "grid" : undefined,
+                gridTemplateColumns: isCompact ? "180px minmax(0, 1fr)" : undefined,
+              }}
             >
               {/* Product Image */}
               {product.imageUrl && (
-                <div className="aspect-square overflow-hidden" style={{ backgroundColor: sectionBg }}>
+                <div style={{ backgroundColor: sectionBg, aspectRatio: isCompact ? "1 / 1" : "4 / 3", overflow: "hidden" }}>
                   <img
                     src={product.imageUrl}
                     alt={product.title}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform"
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                   />
                 </div>
               )}
 
               {/* Product Info */}
-              <div className="p-4">
+              <div style={{ padding: 18 }}>
                 {product.badgeText && (
                   <div
-                    className="inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold mb-2"
                     style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      borderRadius: 999,
+                      padding: "4px 9px",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      marginBottom: 8,
                       backgroundColor: badgeBg,
-                      color: headingColor,
+                      color: accentColor,
                     }}
                   >
                     {product.badgeText}
                   </div>
                 )}
-                <h3 className="font-semibold line-clamp-2 mb-2" style={{ color: headingColor, fontFamily: headingFont }}>
+                <h3 style={{ margin: "0 0 10px", color: headingColor, fontFamily: headingFont, fontWeight: 700, fontSize: "1.05rem", lineHeight: 1.35 }}>
                   {product.title}
                 </h3>
 
                 {/* Rating */}
                 {product.rating !== undefined && (
-                  <div className="flex items-center gap-2 mb-3">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                     <div className="flex items-center">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <span
@@ -221,7 +243,7 @@ export default function AmazonBlock({ content }: { content: AmazonBlockContent }
                       ))}
                     </div>
                     {product.reviews !== undefined && (
-                      <span className="text-sm" style={{ color: mutedColor }}>
+                      <span style={{ color: mutedColor, fontSize: 13 }}>
                         ({product.reviews})
                       </span>
                     )}
@@ -230,7 +252,7 @@ export default function AmazonBlock({ content }: { content: AmazonBlockContent }
 
                 {/* Price */}
                 {product.price && (
-                  <p className="text-lg font-bold mb-4" style={{ color: bodyColor }}>
+                  <p style={{ margin: "0 0 16px", color: bodyColor, fontWeight: 700, fontSize: "1.05rem" }}>
                     {product.price}
                   </p>
                 )}
@@ -240,8 +262,15 @@ export default function AmazonBlock({ content }: { content: AmazonBlockContent }
                   href={product.affiliateUrl || buildAmazonLink(product.asin, product.affiliateId)}
                   target={openLinksInNewTab ? "_blank" : undefined}
                   rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
-                  className="block w-full font-semibold py-2 px-4 rounded text-center transition-opacity hover:opacity-90"
                   style={{
+                    display: "block",
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "10px 14px",
+                    borderRadius: 8,
+                    textAlign: "center",
+                    textDecoration: "none",
+                    fontWeight: 700,
                     backgroundColor: ctaBackground,
                     color: ctaTextColor,
                   }}

@@ -33,6 +33,9 @@ export default async function SiteLayout({ site, children, basePath, previewToke
     && typeof themeObject[GLOBAL_SITE_FOOTER_THEME_KEY] === "object"
   ) ? (themeObject[GLOBAL_SITE_FOOTER_THEME_KEY] as Record<string, unknown>) : null;
   const hasThemeHeaderContent = Boolean(headerContent);
+  if (headerContent) {
+    headerContent = { ...headerContent, phone: company?.phone || undefined, email: company?.email || undefined };
+  }
   let hasHeaderBlockContent = false;
   const fonts = resolveThemeFonts(themeObject);
   const siteTheme = resolveSiteTheme(themeObject, website.template_slug || undefined);
@@ -95,7 +98,9 @@ export default async function SiteLayout({ site, children, basePath, previewToke
         allPages={site.pages}
         tagline={website.tagline}
         logoUrl={website.logo_url}
-        footerContent={footerContent}
+        footerContent={footerContent
+          ? { ...footerContent, phone: company?.phone || undefined, email: company?.email || undefined }
+          : footerContent}
       />
       </div>
       <AdminEditPageButton pages={site.pages} appBaseUrl={appBaseUrl} />
