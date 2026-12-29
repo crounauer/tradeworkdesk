@@ -76,6 +76,8 @@ export default function TestimonialsBlock({ content }: Props) {
   const maxWidth = String(content.max_width || "1200px");
   const aggregateRating = content.aggregate_rating as string | undefined;
   const reviewCount = content.review_count as string | undefined;
+  const googleReviewUrl = String(content.google_review_url || "").trim();
+  const reviewSource = String(content.review_source || "");
   const isModernTradePayload = isModernTemplateContent(content);
   if (!testimonials.length) return null;
 
@@ -102,6 +104,17 @@ export default function TestimonialsBlock({ content }: Props) {
             </div>
           )}
           {subheading && <p style={{ color: bodyColor, fontSize: "1.0625rem", maxWidth: layout === "editorial-list" ? 760 : 560, margin: layout === "editorial-list" ? "0" : "0 auto", fontFamily: bodyFont }}>{subheading}</p>}
+          {googleReviewUrl ? (
+            <a
+              href={googleReviewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: "inline-flex", marginTop: 16, padding: "10px 16px", borderRadius: 8, background: accentColor, color: "#fff", textDecoration: "none", fontWeight: 700, fontFamily: bodyFont }}
+            >
+              Leave a review on Google
+            </a>
+          ) : null}
+          {reviewSource === "google" ? <p style={{ margin: "8px 0 0", color: metaColor, fontSize: 12, fontFamily: bodyFont }}>Reviews from Google</p> : null}
         </div>
 
         {layout === "editorial-list" && (

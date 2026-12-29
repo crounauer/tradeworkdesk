@@ -148,6 +148,10 @@ export interface SiteData {
   booking?: BookingSettingsPublic | null;
   service_catalogue?: ServiceCatalogueWebsiteRate[];
   platform_announcements?: PlatformAnnouncement[];
+  review_config?: {
+    google_review_url: string | null;
+    source: "google" | "testimonials" | "none";
+  };
 }
 
 function apiHeaders(): HeadersInit {

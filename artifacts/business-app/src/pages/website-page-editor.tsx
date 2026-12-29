@@ -1110,6 +1110,23 @@ function BlockEditor({
     queryFn: () => apiFetch("/api/website/gallery-items"),
     enabled: editorType === "gallery",
   });
+  const { data: approvedTestimonials = [] } = useQuery<Array<{
+    id: string;
+    author_name: string;
+    location: string | null;
+    rating: number | null;
+    body: string;
+    is_visible: boolean;
+  }>>({
+    queryKey: ["/api/website/testimonials", "preview-visible"],
+    queryFn: () => apiFetch("/api/website/testimonials?status=published"),
+    enabled: editorType === "testimonials",
+  });
+  const { data: reviewSettings } = useQuery<{ google_review_url?: string | null }>({
+    queryKey: ["/api/review-requests/settings"],
+    queryFn: () => apiFetch("/api/review-requests/settings"),
+    enabled: editorType === "testimonials",
+  });
   const linkField = (value: string, onChange: (value: string) => void, className?: string) => (
     <PublishedPageLinkField value={value} onChange={onChange} pages={publishedPages} pagesStatus={pagesStatus} domains={domains} domainsStatus={domainsStatus} className={className} />
   );
@@ -2714,7 +2731,13 @@ function BlockEditor({
       const bodySize = readString(c, ["body_size"], "0.9375rem");
       const isPreviewVisible = previewEnabled !== false;
 
-      const sampleItems = [
+      const sampleItems = approvedTestimonials.length > 0
+        ? approvedTestimonials.map((item) => ({
+            author: item.author_name,
+            location: item.location || "",
+            quote: item.body,
+          }))
+        : [
         { author: "Customer", location: "Ellon", quote: "Great service and clear communication from start to finish." },
         { author: "Homeowner", location: "Inverurie", quote: "Turned up on time and solved the issue quickly." },
         { author: "Landlord", location: "Aberdeen", quote: "Professional work, fair pricing and helpful advice." },
@@ -2737,6 +2760,11 @@ function BlockEditor({
                       {label ? <p style={{ margin: "0 0 6px", color: accentColor, fontWeight: 700, fontFamily: bodyFont }}>{label}</p> : null}
                       <h3 style={{ margin: "0 0 8px", color: headingColor, fontSize: headingSize, fontWeight: 800, fontFamily: headingFont }}>{heading || "What customers say"}</h3>
                       {subheading ? <p style={{ margin: "0 0 12px", color: bodyColor, fontFamily: bodyFont }}>{subheading}</p> : null}
+                      {reviewSettings?.google_review_url ? (
+                        <a href={reviewSettings.google_review_url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", marginBottom: 14, padding: "9px 14px", borderRadius: 8, background: accentColor, color: "#fff", fontWeight: 700, textDecoration: "none", fontSize: 13 }}>
+                          Leave a review on Google
+                        </a>
+                      ) : null}
 
                       {layoutVariant === "compact-rows" ? (
                         <div style={{ display: "grid", gap: 8 }}>
@@ -2767,6 +2795,13 @@ function BlockEditor({
             </div>
 
             <div className="space-y-3 xl:min-h-0 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:pr-1">
+              <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
+                Published testimonials from Website Settings appear here automatically. Sample cards are shown only when no approved testimonials exist yet.
+                Connected Google Business reviews and the Google Review Link take priority when available.
+              </div>
+              <Link href="/review-requests" className="text-xs font-medium text-primary underline">
+                Configure the Google Review Link in Review Requests
+              </Link>
               <div className="flex items-center justify-end">
                 <Button variant="ghost" size="sm" onClick={() => onTogglePreview?.(!isPreviewVisible)}>{isPreviewVisible ? "Hide preview" : "Show preview"}</Button>
               </div>

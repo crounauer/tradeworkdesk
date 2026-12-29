@@ -55,6 +55,7 @@ import { hasActiveAddon, getAddonCredits, deductAddonCreditsAmount, deductAddonC
 import { runBlogAi, generateBlogFeaturedImage, generateBlogInlineImage, BLOG_IMAGE_CREDITS_ESTIMATE, type BlogAiOperation } from "../lib/blog-ai";
 import { triggerTenantIndexNowAutoSubmit } from "../lib/indexnow-tenant";
 import { triggerRendererRevalidate } from "../lib/renderer-revalidate";
+import { getGoogleBusinessReviews } from "../lib/google-business-reviews";
 
 const router: IRouter = Router();
 const db = supabaseAdmin as any;
@@ -2078,7 +2079,7 @@ router.get(
     const nowIso = new Date().toISOString();
 
     // Fetch full site data
-    const [websiteRes, pagesRes, blogsRes, testimonialsRes, galleryRes, platformAnnouncementsRes, bookingSettingsRes, websiteRatesServicesRes] = await Promise.all([
+    const [websiteRes, pagesRes, blogsRes, testimonialsRes, galleryRes, platformAnnouncementsRes, bookingSettingsRes, websiteRatesServicesRes, reviewSettingsRes, googleReviews] = await Promise.all([
       db.from("websites").select("*, website_templates(slug)").eq("id", domainRecord.website_id).single(),
       db.from("website_pages").select("id, slug, page_type, title, status, meta_title, meta_description, og_image_url, canonical_url, no_index, schema_markup, show_in_nav, nav_label, nav_order, published_at").eq("website_id", domainRecord.website_id).eq("status", "published").order("nav_order", { ascending: true }),
       db.from("website_blog_posts").select("id, slug, title, excerpt, content, featured_image_url, published_at, meta_title, meta_description, website_blog_categories(name, slug)").eq("website_id", domainRecord.website_id).eq("status", "published").order("published_at", { ascending: false }).limit(20),
@@ -2101,6 +2102,11 @@ router.get(
         .eq("show_in_website_service_rates", true)
         .order("website_service_display_order", { ascending: true })
         .order("name", { ascending: true }),
+      db.from("review_request_settings")
+        .select("google_review_url")
+        .eq("tenant_id", domainRecord.tenant_id)
+        .maybeSingle(),
+      getGoogleBusinessReviews(domainRecord.tenant_id),
     ]) as Array<{ data: unknown }>;
 
     // Fetch company settings for contact info
@@ -2139,7 +2145,29 @@ router.get(
     // Flatten template slug onto website object
     const websiteData = websiteRes.data as Record<string, unknown> | null;
     const templateSlug = (websiteData?.website_templates as { slug?: string } | null)?.slug ?? null;
-    const websiteOut = websiteData ? { ...websiteData, template_slug: templateSlug, website_templates: undefined } : null;
+    const websiteOut: Record<string, unknown> | null = websiteData
+      ? { ...websiteData, template_slug: templateSlug, website_templates: undefined }
+      : null;
+    if (websiteOut && websiteOut["theme"] && typeof websiteOut["theme"] === "object") {
+      const theme = { ...(websiteOut["theme"] as Record<string, unknown>) };
+      const header = theme.__site_header_content;
+      if (header && typeof header === "object") {
+        theme.__site_header_content = {
+          ...(header as Record<string, unknown>),
+          phone: companyOut.phone || undefined,
+          email: companyOut.email || undefined,
+        };
+      }
+      const footer = theme.__site_footer_content;
+      if (footer && typeof footer === "object") {
+        theme.__site_footer_content = {
+          ...(footer as Record<string, unknown>),
+          phone: companyOut.phone || undefined,
+          email: companyOut.email || undefined,
+        };
+      }
+      websiteOut["theme"] = theme;
+    }
 
     const websiteAnnouncements = ((platformAnnouncementsRes.data as Array<{ target_tenant_ids?: unknown }> | null) || [])
       .filter((announcement) => {
@@ -2158,12 +2186,19 @@ router.get(
           ends_at: typed.ends_at,
         };
       });
+    const googleReviewRows = googleReviews as unknown as Array<{
+      id: string; author_name: string; location: string | null; rating: number | null; body: string; sort_order: number;
+    }>;
 
     res.json({
       website: websiteOut,
       pages: pagesRes.data || [],
       blog_posts: blogsRes.data || [],
-      testimonials: testimonialsRes.data || [],
+      testimonials: googleReviewRows.length > 0 ? googleReviewRows : (testimonialsRes as { data: unknown[] | null }).data || [],
+      review_config: {
+        google_review_url: (reviewSettingsRes.data as { google_review_url?: string | null } | null)?.google_review_url || null,
+        source: googleReviewRows.length > 0 ? "google" : (((testimonialsRes as { data: unknown[] | null }).data?.length || 0) > 0 ? "testimonials" : "none"),
+      },
       gallery: galleryRes.data || [],
       company: companyOut,
       booking: {

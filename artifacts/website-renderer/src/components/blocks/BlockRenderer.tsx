@@ -275,6 +275,30 @@ function renderGallery(context: BlockRenderContext): ReactElement | null {
   return <GalleryBlock content={content} />;
 }
 
+function renderTestimonials(context: BlockRenderContext): ReactElement | null {
+  const manualTestimonials = Array.isArray(context.content.testimonials)
+    ? context.content.testimonials
+    : Array.isArray(context.content.reviews)
+      ? context.content.reviews
+      : [];
+  const approvedTestimonials = (context.site?.testimonials || []).map((testimonial) => ({
+    ...testimonial,
+    location: testimonial.location || undefined,
+    rating: testimonial.rating ?? undefined,
+  }));
+  const reviewUrl = context.site?.review_config?.google_review_url;
+  const content = approvedTestimonials.length > 0
+    ? {
+        ...context.content,
+        testimonials: approvedTestimonials,
+        reviews: undefined,
+        google_review_url: reviewUrl || context.content.google_review_url,
+        review_source: context.site?.review_config?.source,
+      }
+    : { ...context.content, testimonials: manualTestimonials };
+  return <TestimonialsBlock content={content} />;
+}
+
 function renderProjectShowcase(context: BlockRenderContext): ReactElement | null {
   const existingProjects = Array.isArray(context.content.projects)
     ? (context.content.projects as Array<Record<string, unknown>>)
@@ -327,8 +351,8 @@ const blockRegistry: Record<string, BlockRendererFn> = {
   detail_section: renderDetailSection,
   contact_form: (context) => render(ContactFormBlock, context),
   contact: (context) => render(ContactFormBlock, context),
-  testimonials: (context) => render(TestimonialsBlock, context),
-  reviews: (context) => render(TestimonialsBlock, context),
+  testimonials: renderTestimonials,
+  reviews: renderTestimonials,
   gallery: renderGallery,
   accreditations: (context) => render(AccreditationsBlock, context),
   trust_badges: (context) => render(AccreditationsBlock, context),
