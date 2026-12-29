@@ -57,6 +57,7 @@ export default function WebsitePreview() {
   const { data: website } = useQuery<WebsiteData | null>({
     queryKey: ["/api/website"],
     queryFn: () => apiFetch("/api/website"),
+    refetchInterval: 10 * 60 * 1000,
   });
 
   const { data: pages = [] } = useQuery<Page[]>({
@@ -116,11 +117,6 @@ export default function WebsitePreview() {
     if (!website) return null;
     if (website.preview_url) {
       return buildPreviewUrl(website.preview_url, selectedPage, cacheBustToken);
-    }
-    const isLocalDev = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    if (isLocalDev && website.id) {
-      const localBase = `http://localhost:3002/preview/${website.id}`;
-      return buildPreviewUrl(localBase, selectedPage, cacheBustToken);
     }
     return null;
   })();

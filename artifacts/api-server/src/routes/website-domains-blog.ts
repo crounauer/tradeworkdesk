@@ -56,6 +56,7 @@ import { runBlogAi, generateBlogFeaturedImage, generateBlogInlineImage, BLOG_IMA
 import { triggerTenantIndexNowAutoSubmit } from "../lib/indexnow-tenant";
 import { triggerRendererRevalidate } from "../lib/renderer-revalidate";
 import { getGoogleBusinessReviews } from "../lib/google-business-reviews";
+import { verifyWebsitePreviewToken } from "../lib/website-preview-token";
 
 const router: IRouter = Router();
 const db = supabaseAdmin as any;
@@ -2290,6 +2291,15 @@ router.get(
     }
 
     const { websiteId } = req.params;
+    if (!process.env.RENDERER_PREVIEW_SECRET) {
+      console.error("[website-preview] RENDERER_PREVIEW_SECRET is not configured");
+      res.status(503).json({ error: "Preview is unavailable" });
+      return;
+    }
+    if (!verifyWebsitePreviewToken(websiteId, req.get("x-preview-token"), process.env.RENDERER_PREVIEW_SECRET)) {
+      res.status(401).json({ error: "Invalid or expired preview token" });
+      return;
+    }
 
     const { data: website } = await db
       .from("websites")
@@ -2554,6 +2564,16 @@ router.get(
       .select("website_id")
       .eq("id", pageId)
       .maybeSingle() as { data: { website_id: string } | null };
+
+    if (!process.env.RENDERER_PREVIEW_SECRET) {
+      console.error("[website-preview] RENDERER_PREVIEW_SECRET is not configured");
+      res.status(503).json({ error: "Preview is unavailable" });
+      return;
+    }
+    if (!page?.website_id || !verifyWebsitePreviewToken(page.website_id, req.get("x-preview-token"), process.env.RENDERER_PREVIEW_SECRET)) {
+      res.status(401).json({ error: "Invalid or expired preview token" });
+      return;
+    }
 
     const formMeta = page?.website_id
       ? await getActiveContactFormMeta(page.website_id)

@@ -46,8 +46,16 @@ before(async () => {
       const domain = decodeURIComponent(url.pathname.split("/").pop());
       data = site(domain.split(".")[0]);
     } else if (url.pathname.startsWith("/api/public/website/preview-data/")) {
+      if (url.pathname !== "/api/public/website/preview-data/site-1" || req.headers["x-preview-token"] !== "valid-preview-token") {
+        res.writeHead(401).end();
+        return;
+      }
       data = site("modern-trade");
     } else if (url.pathname.startsWith("/api/public/website/preview-blocks/")) {
+      if (req.headers["x-preview-token"] !== "valid-preview-token") {
+        res.writeHead(401).end();
+        return;
+      }
       data = blocks;
     } else if (url.pathname.startsWith("/api/public/website/pages/")) {
       data = { ...page, blocks };
@@ -129,13 +137,22 @@ test("tenant HTML responses use a fresh report-only policy across template varia
 });
 
 test("preview remains embeddable and receives the same report-only protections", async () => {
-  const response = await fetch(`${baseUrl}/preview/site-1`, { headers: { host: "preview.example.test" } });
+  const response = await fetch(`${baseUrl}/preview/site-1?token=valid-preview-token`, { headers: { host: "preview.example.test" } });
   assert.equal(response.status, 200);
   const policy = response.headers.get("content-security-policy-report-only");
   nonceFrom(policy);
   assert.doesNotMatch(policy, /frame-ancestors/);
   assert.equal(response.headers.get("x-frame-options"), null);
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
   assert.match(await response.text(), /Test business/);
+});
+
+test("preview does not reveal draft content without a valid site-bound token", async () => {
+  for (const path of ["/preview/site-1", "/preview/site-1?token=invalid", "/preview/site-2?token=valid-preview-token"]) {
+    const response = await fetch(`${baseUrl}${path}`, { headers: { host: "preview.example.test" } });
+    assert.equal(response.status, 404, path);
+    assert.doesNotMatch(await response.text(), /Test business/);
+  }
 });
 
 test("tenant inner and blog pages receive the policy", async () => {

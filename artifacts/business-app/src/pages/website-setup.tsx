@@ -94,6 +94,7 @@ export default function WebsiteSetup() {
       throw e;
     }),
     enabled: !featuresLoading && hasFeature("website_builder"),
+    refetchInterval: 10 * 60 * 1000,
   });
 
   const { data: pages = [] } = useQuery<WebsitePage[]>({

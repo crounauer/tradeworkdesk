@@ -51,8 +51,8 @@ export default async function SiteLayout({ site, children, basePath, previewToke
 
       if (homePage?.id) {
         const previewMode = Boolean(basePath && basePath.startsWith("/preview/"));
-        const blocks = previewMode
-          ? await getPreviewBlocksByPageId(homePage.id)
+        const blocks = previewMode && previewToken
+          ? await getPreviewBlocksByPageId(homePage.id, previewToken)
           : (await getPageBySlug(website.id, String(homePage.slug || "home").replace(/^\//, "") || "home"))?.blocks || [];
 
         const headerBlock = blocks.find((block) => {

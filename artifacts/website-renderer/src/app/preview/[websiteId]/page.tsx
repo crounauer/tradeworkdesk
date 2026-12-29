@@ -22,9 +22,11 @@ interface PageProps {
   searchParams: Promise<{ page?: string; token?: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { websiteId } = await params;
-  const site = await getSiteByWebsiteId(websiteId);
+  const { token } = await searchParams;
+  if (!token) return {};
+  const site = await getSiteByWebsiteId(websiteId, token);
   if (!site) return {};
   return {
     title: `Preview — ${site.website.site_name}`,
@@ -36,7 +38,8 @@ export default async function PreviewPage({ params, searchParams }: PageProps) {
   const { websiteId } = await params;
   const { page: pageSlug, token } = await searchParams;
 
-  const site = await getSiteByWebsiteId(websiteId);
+  if (!token) notFound();
+  const site = await getSiteByWebsiteId(websiteId, token);
   if (!site) notFound();
 
   // Resolve which page to show
@@ -48,7 +51,7 @@ export default async function PreviewPage({ params, searchParams }: PageProps) {
   if (!page) notFound();
 
   // Fetch blocks (includes draft content)
-  const blocks = await getPreviewBlocksByPageId(page.id);
+  const blocks = await getPreviewBlocksByPageId(page.id, token);
 
   return (
     <TemplateLayout site={site} basePath={`/preview/${websiteId}`} previewToken={token}>

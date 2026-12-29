@@ -58,6 +58,7 @@ Notes:
 | `FLY_API_TOKEN` | Fly API token with access to the renderer app |
 | `FLY_RENDERER_APP_NAME` | Fly app name of the website renderer (default `tradeworkdesk-renderer`) |
 | `RENDERER_BASE_URL` | Public URL of this renderer used by API server for preview links and revalidation calls |
+| `RENDERER_PREVIEW_SECRET` | API-server-only signing secret for short-lived, website-scoped preview links. Preview is unavailable when unset. |
 | `PLATFORM_CNAME_TARGET` | Shared hostname tenants should CNAME `www` to (must currently resolve to Fly). |
 | `FLY_PUBLIC_IPV4` | Fly IPv4 address used for apex-domain A records |
 | `FLY_PUBLIC_IPV6` | Fly IPv6 address used for apex-domain AAAA records |
@@ -77,6 +78,15 @@ Fly renderer domain setup:
 
 - Live site data is cached by both the renderer fetch layer and API response headers.
 - Preview routes remain uncached (`no-store`).
+- Preview links expire after 15 minutes; the business app refreshes its website
+  data every 10 minutes, which also reloads the preview iframe. Set
+  `RENDERER_PREVIEW_SECRET` to a high-entropy value on the API server before
+  deploying preview authorization, and keep it distinct from other secrets.
+- Apply [migration 0192](../../supabase/migrations/0192_tenant_authorization_hardening.sql)
+  in the Supabase SQL Editor and verify its policies and grants before releasing
+  the authorization changes. Coordinate the API and renderer deployments:
+  deploying the API first temporarily disables previews until the renderer
+  forwards the new token.
 - When website content/domain/blog publish events happen in the API server, it calls renderer `POST /api/revalidate` to clear cache tags.
 - Tenant HTML is rendered per request because domain resolution reads request headers. CSP uses a fresh per-response nonce; do not cache and reuse the HTML or its CSP independently. Cached site-data fetches are unaffected.
 

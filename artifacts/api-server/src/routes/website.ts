@@ -24,6 +24,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { addDomainToFly, getDomainCertificateStatus } from "../lib/fly-certs";
 import { triggerTenantIndexNowAutoSubmit } from "../lib/indexnow-tenant";
 import { triggerRendererRevalidate } from "../lib/renderer-revalidate";
+import { createWebsitePreviewToken } from "../lib/website-preview-token";
 import { generatePagesFromFigma, validateGeneratedPages } from "../lib/figma-page-generator";
 import { mergeTemplateBlockContent } from "../lib/template-clone";
 import { WEBSITE_DELETE_TABLE_ORDER, retainsMediaLibraryOnWebsiteDelete } from "../lib/website-delete-policy";
@@ -650,6 +651,7 @@ router.get(
   requireTenant,
   requireWebsiteBuilder(),
   async (req: AuthenticatedRequest, res): Promise<void> => {
+    res.set("Cache-Control", "private, no-store");
     const website = await getWebsiteForTenant(req.tenantId!);
 
     if (!website) {
@@ -697,11 +699,11 @@ router.get(
     }
     if (rendererBase && !rendererBase.startsWith("http")) rendererBase = `https://${rendererBase}`;
     const previewSecret = process.env.RENDERER_PREVIEW_SECRET;
-    const previewToken = previewSecret
-      ? require("crypto").createHmac("sha256", previewSecret).update(website.id).digest("hex")
-      : null;
-    const previewUrl = rendererBase
-      ? `${rendererBase}/preview/${website.id}${previewToken ? `?token=${previewToken}` : ""}`
+    if (rendererBase && !previewSecret) {
+      console.error("[website] RENDERER_PREVIEW_SECRET is not configured; preview is unavailable");
+    }
+    const previewUrl = rendererBase && previewSecret
+      ? `${rendererBase}/preview/${website.id}?token=${createWebsitePreviewToken(String(website.id), previewSecret)}`
       : null;
 
     const { data: companySettings } = await supabaseAdmin

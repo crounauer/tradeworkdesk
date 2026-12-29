@@ -154,8 +154,8 @@ export interface SiteData {
   };
 }
 
-function apiHeaders(): HeadersInit {
-  const headers: HeadersInit = { "Content-Type": "application/json" };
+function apiHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (RENDERER_SECRET) {
     headers["x-renderer-secret"] = RENDERER_SECRET;
   }
@@ -166,12 +166,12 @@ function apiHeaders(): HeadersInit {
  * Fetch all site data by website ID (no domain required).
  * Used by the /preview/[websiteId] route — returns draft pages too.
  */
-export async function getSiteByWebsiteId(websiteId: string): Promise<SiteData | null> {
+export async function getSiteByWebsiteId(websiteId: string, previewToken: string): Promise<SiteData | null> {
   try {
     const res = await fetch(
       `${API_BASE}/api/public/website/preview-data/${encodeURIComponent(websiteId)}`,
       {
-        headers: apiHeaders(),
+        headers: { ...apiHeaders(), "x-preview-token": previewToken },
         // Always fresh — this is a live preview
         cache: "no-store",
       },
@@ -225,19 +225,20 @@ export async function getSiteByDomain(domain: string): Promise<SiteData | null> 
  * Fetch blocks for a page by ID, regardless of publish status.
  * Used in the /preview/[websiteId] route.
  */
-export async function getPreviewBlocksByPageId(pageId: string): Promise<SiteBlock[]> {
+export async function getPreviewBlocksByPageId(pageId: string, previewToken: string): Promise<SiteBlock[]> {
   try {
     const res = await fetch(
       `${API_BASE}/api/public/website/preview-blocks/${encodeURIComponent(pageId)}`,
       {
-        headers: apiHeaders(),
+        headers: { ...apiHeaders(), "x-preview-token": previewToken },
         cache: "no-store",
       },
     );
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`Preview blocks request failed: ${res.status}`);
     return res.json() as Promise<SiteBlock[]>;
-  } catch {
-    return [];
+  } catch (error) {
+    console.error("[renderer] Failed to load preview blocks:", error);
+    throw error;
   }
 }
 
