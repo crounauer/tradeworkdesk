@@ -994,6 +994,7 @@ function BlockEditor({
   pagesStatus,
   domains,
   domainsStatus,
+  websiteTheme,
 }: {
   block: Block;
   onChange: (content: Record<string, unknown>) => void;
@@ -1006,9 +1007,94 @@ function BlockEditor({
   pagesStatus: "loading" | "error" | "ready";
   domains: string[];
   domainsStatus: "loading" | "error" | "ready";
+  websiteTheme: Record<string, unknown>;
 }) {
-  const c = block.content;
+  const savedContent = block.content;
   const editorType = resolveEditorType(block.block_type);
+  const themeValue = (key: string, fallback = "") => {
+    const value = websiteTheme[key];
+    return typeof value === "string" ? value : fallback;
+  };
+  const previewThemeStyles: Record<string, unknown> = {
+    accent_color: themeValue("accent_color"),
+    primary_color: themeValue("primary_color"),
+    primary_text_color: themeValue("primary_text_color"),
+    section_bg: themeValue("background_color"),
+    background_color: themeValue("background_color"),
+    backgroundColor: themeValue("background_color"),
+    muted_background: themeValue("muted_background"),
+    card_bg: themeValue("muted_background"),
+    border_color: themeValue("border_color"),
+    heading_color: themeValue("heading_color", themeValue("text_color")),
+    text_color: themeValue("text_color"),
+    muted_text_color: themeValue("muted_text_color"),
+    body_color: themeValue("muted_text_color", themeValue("text_color")),
+    hero_background_color: themeValue("hero_background_color", themeValue("primary_color")),
+    hero_heading_color: themeValue("hero_heading_color", themeValue("primary_text_color")),
+    hero_subheading_color: themeValue("hero_subheading_color", themeValue("primary_text_color")),
+    nav_background: themeValue("nav_background"),
+    nav_text: themeValue("nav_text"),
+    footer_background: themeValue("footer_background"),
+    footer_text: themeValue("footer_text"),
+    heading_font_family: themeValue("heading_font_family"),
+    body_font_family: themeValue("body_font_family"),
+    global_heading_font_family: themeValue("heading_font_family"),
+    global_body_font_family: themeValue("body_font_family"),
+    global_button_font_family: themeValue("button_font_family"),
+  };
+  const previewThemeTargets: Record<string, string[]> = {
+    accent_color: ["accent_color", "primary_button_bg_color", "primary_button_bg", "button_bg", "eyebrow_color", "trust_icon_color", "icon_color"],
+    primary_color: ["primary_color", "secondary_button_text_color", "secondary_button_text", "chip_text_color"],
+    primary_text_color: ["primary_text_color", "primary_button_text_color", "primary_button_text", "button_text_color"],
+    background_color: ["background_color", "backgroundColor", "section_bg"],
+    muted_background: ["muted_background", "muted_background_color", "card_bg", "card_background_color", "form_background", "frame_bg"],
+    border_color: ["border_color", "card_border", "card_border_color", "section_border_color"],
+    text_color: ["text_color", "textColor", "body_color"],
+    muted_text_color: ["muted_text_color", "subheading_color"],
+    heading_color: ["heading_color"],
+    heading_font_family: ["heading_font_family", "global_heading_font_family"],
+    body_font_family: ["body_font_family", "global_body_font_family"],
+    button_font_family: ["button_font_family", "global_button_font_family"],
+    card_radius: ["card_radius"],
+    image_radius: ["image_radius"],
+    button_radius: ["button_radius"],
+    padding_y: ["padding_y"],
+  };
+  const previewHeroTargets: Record<string, string[]> = {
+    hero_background_color: ["background_color", "backgroundColor", "section_bg", "overlay_color"],
+    hero_background_image_url: ["background_image_url", "backgroundImageUrl"],
+    hero_heading_color: ["heading_color"],
+    hero_subheading_color: ["subheading_color", "text_color", "textColor"],
+  };
+  const previewThemeOverrides: Record<string, unknown> = {};
+  const overriddenThemeKeys = Array.isArray(websiteTheme.__theme_overrides)
+    ? websiteTheme.__theme_overrides.map(String)
+    : [];
+  for (const themeKey of overriddenThemeKeys) {
+    const value = websiteTheme[themeKey];
+    if (typeof value !== "string" || !value.trim()) continue;
+    for (const target of previewThemeTargets[themeKey] || []) previewThemeOverrides[target] = value;
+    if (editorType === "hero") {
+      for (const target of previewHeroTargets[themeKey] || []) previewThemeOverrides[target] = value;
+    }
+  }
+  const c = { ...previewThemeStyles, ...savedContent, ...previewThemeOverrides };
+  const previewOnlyStyleKeys = new Set([
+    ...Object.keys(previewThemeStyles),
+    ...Object.values(previewThemeTargets).flat(),
+    ...Object.values(previewHeroTargets).flat(),
+  ]);
+  if (Array.isArray(savedContent.__block_style_overrides)) {
+    for (const key of savedContent.__block_style_overrides.map(String)) {
+      const value = savedContent[key];
+      if (typeof value === "string" && value.trim()) c[key] = value;
+    }
+  }
+  for (const key of previewOnlyStyleKeys) {
+    if (key in savedContent && isInheritedColor(String(savedContent[key] || ""))) {
+      c[key] = previewThemeOverrides[key] ?? previewThemeStyles[key];
+    }
+  }
   const { data: galleryItems = [] } = useQuery<Array<{
     id: string;
     image_url: string;
@@ -1031,20 +1117,24 @@ function BlockEditor({
 
   // Records colours set on this block so they survive a site-theme override.
   const commit = (next: Record<string, unknown>, touchedKeys: string[]) => {
+    const persisted = { ...next };
+    for (const key of Object.keys(previewThemeStyles)) {
+      if (!(key in savedContent) && !touchedKeys.includes(key)) delete persisted[key];
+    }
     const tracked = new Set(
-      Array.isArray(next[BLOCK_STYLE_OVERRIDE_KEY]) ? (next[BLOCK_STYLE_OVERRIDE_KEY] as unknown[]).map(String) : [],
+      Array.isArray(persisted[BLOCK_STYLE_OVERRIDE_KEY]) ? (persisted[BLOCK_STYLE_OVERRIDE_KEY] as unknown[]).map(String) : [],
     );
 
     for (const key of touchedKeys) {
       if (!isStyleKey(key)) continue;
-      const value = next[key];
+      const value = persisted[key];
       if (typeof value === "string" && !isInheritedColor(value)) tracked.add(key);
       else tracked.delete(key);
     }
 
     onChange(tracked.size > 0
-      ? { ...next, [BLOCK_STYLE_OVERRIDE_KEY]: [...tracked] }
-      : { ...next, [BLOCK_STYLE_OVERRIDE_KEY]: undefined });
+      ? { ...persisted, [BLOCK_STYLE_OVERRIDE_KEY]: [...tracked] }
+      : { ...persisted, [BLOCK_STYLE_OVERRIDE_KEY]: undefined });
   };
 
   const set = (key: string, value: unknown) => commit({ ...c, [key]: value }, [key]);
@@ -1141,6 +1231,14 @@ function BlockEditor({
                       variant={variant as "default" | "figma"}
                       scheduleText={scheduleText || undefined}
                       locationText={locationText || undefined}
+                      theme={websiteTheme as {
+                        nav_background?: string;
+                        nav_text?: string;
+                        accent_color?: string;
+                        primary_color?: string;
+                        primary_text_color?: string;
+                        heading_font_family?: string;
+                      }}
                     />
                   </CardContent>
                 </Card>
@@ -5423,9 +5521,9 @@ function BlockEditor({
       const bodySize = readString(c, ["body_size"], "0.9rem");
       const isPreviewVisible = previewEnabled !== false;
       // Colours are site-theme driven, so the preview shows neutral defaults.
-      const previewBackgroundColor = "#0f172a";
-      const previewTextColor = "#9ca3af";
-      const previewHeadingColor = "#ffffff";
+      const previewBackgroundColor = themeValue("footer_background", "#102b2b");
+      const previewTextColor = themeValue("footer_text", "#dce5e1");
+      const previewHeadingColor = themeValue("primary_text_color", "#ffffff");
       const previewBorderColor = "rgba(255,255,255,0.12)";
       const navItems = readArray<Record<string, unknown>>(c, ["navItems", "nav_items", "footer_navigation_links", "navigation_links"], [])
         .map((item) => ({
@@ -5645,6 +5743,7 @@ function BlockCard({
   domains,
   domainsStatus,
   isGlobalBlock = false,
+  websiteTheme,
 }: {
   block: Block;
   index: number;
@@ -5664,6 +5763,7 @@ function BlockCard({
   domains: string[];
   domainsStatus: "loading" | "error" | "ready";
   isGlobalBlock?: boolean;
+  websiteTheme: Record<string, unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const normalizedType = normalizeTemplateBlockType(block.block_type);
@@ -5755,6 +5855,7 @@ function BlockCard({
                 pagesStatus={pagesStatus}
                 domains={domains}
                 domainsStatus={domainsStatus}
+                websiteTheme={websiteTheme}
               />
             </div>
           </CardContent>
@@ -5810,6 +5911,12 @@ export default function WebsitePageEditor() {
   const { data: allPages = [], isLoading: pagesLoading, isError: pagesError } = useQuery<Page[]>({
     queryKey: ["/api/website/pages"],
     queryFn: () => apiFetch("/api/website/pages"),
+    enabled: !!pageId,
+  });
+
+  const { data: website } = useQuery<{ theme?: Record<string, unknown>; site_name?: string }>({
+    queryKey: ["/api/website"],
+    queryFn: () => apiFetch("/api/website"),
     enabled: !!pageId,
   });
 
@@ -6252,6 +6359,7 @@ export default function WebsitePageEditor() {
                   onTogglePreview={setShowHeroPreview}
                   backgroundInheritOptions={backgroundInheritOptions}
                   isGlobalBlock={resolveEditorType(block.block_type) === "site.header" || resolveEditorType(block.block_type) === "site.footer"}
+                  websiteTheme={website?.theme || {}}
                 />
               );
             })
