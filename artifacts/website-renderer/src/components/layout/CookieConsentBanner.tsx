@@ -14,9 +14,10 @@ function getStoredConsent(): Consent {
 
 interface Props {
   analyticsId?: string | null;
+  nonce?: string;
 }
 
-export default function CookieConsentBanner({ analyticsId }: Props) {
+export default function CookieConsentBanner({ analyticsId, nonce }: Props) {
   const [consent, setConsent] = useState<Consent>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -32,7 +33,7 @@ export default function CookieConsentBanner({ analyticsId }: Props) {
 
   return (
     <>
-      {analyticsId && consent === "granted" && <GoogleAnalytics trackingId={analyticsId} />}
+      {analyticsId && consent === "granted" && <GoogleAnalytics trackingId={analyticsId} nonce={nonce} />}
       {hydrated && consent === null && (
         <div
           style={{

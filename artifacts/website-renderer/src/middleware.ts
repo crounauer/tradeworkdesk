@@ -49,9 +49,39 @@ export async function middleware(req: NextRequest) {
   // visible to server components — only request headers are.
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-tenant-domain", domain);
-  return NextResponse.next({
+  const nonce = btoa(crypto.randomUUID());
+  const apiOrigins = new Set(["https://tradeworkdesk-api.fly.dev"]);
+  for (const value of [process.env.API_BASE_URL, process.env.NEXT_PUBLIC_API_BASE_URL]) {
+    if (value) {
+      try {
+        apiOrigins.add(new URL(value).origin);
+      } catch {
+        console.error("[renderer] Invalid API URL in CSP configuration");
+      }
+    }
+  }
+  const directives = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' https://www.googletagmanager.com https://challenges.cloudflare.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' https: data: blob:",
+    `connect-src 'self' ${[...apiOrigins].join(" ")} https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://challenges.cloudflare.com`,
+    "frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(!req.nextUrl.pathname.startsWith("/preview/") ? ["frame-ancestors 'self'"] : []),
+  ];
+  const csp = directives.join("; ");
+  // Next.js reads this request header to nonce its own inline scripts.
+  requestHeaders.set("Content-Security-Policy", csp);
+  requestHeaders.set("x-csp-nonce", nonce);
+  const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
+  response.headers.set("Content-Security-Policy-Report-Only", csp);
+  return response;
 }
 
 export const config = {

@@ -4,6 +4,7 @@ import Script from "next/script";
 
 interface Props {
   trackingId: string;
+  nonce?: string;
 }
 
 // Tenants sometimes paste the whole gtag <script> snippet into the "Google
@@ -15,7 +16,7 @@ function extractMeasurementId(raw: string): string | null {
   return match ? match[1] : null;
 }
 
-export default function GoogleAnalytics({ trackingId }: Props) {
+export default function GoogleAnalytics({ trackingId, nonce }: Props) {
   const measurementId = extractMeasurementId(trackingId);
   if (!measurementId) return null;
 
@@ -24,8 +25,9 @@ export default function GoogleAnalytics({ trackingId }: Props) {
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
         strategy="afterInteractive"
+        nonce={nonce}
       />
-      <Script id="google-analytics" strategy="afterInteractive">
+      <Script id="google-analytics" strategy="afterInteractive" nonce={nonce}>
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}

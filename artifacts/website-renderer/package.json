@@ -6,7 +6,8 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 8080",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:security-headers": "node --test security-headers.test.mjs"
   },
   "dependencies": {
     "next": "^15.0.0",

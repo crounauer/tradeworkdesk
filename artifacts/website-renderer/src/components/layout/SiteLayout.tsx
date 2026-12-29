@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import type { SiteData } from "@/lib/api";
 import { getPageBySlug, getPreviewBlocksByPageId } from "@/lib/api";
 import SiteHeader from "./SiteHeader";
@@ -20,6 +21,7 @@ interface Props {
 
 export default async function SiteLayout({ site, children, basePath, previewToken }: Props) {
   const { website, company } = site;
+  const nonce = (await headers()).get("x-csp-nonce") || undefined;
   const appBaseUrl = process.env.NEXT_PUBLIC_BUSINESS_APP_URL || process.env.BUSINESS_APP_URL || "https://tradeworkdesk.co.uk";
 
   const navPages = site.pages.filter((p) => p.show_in_nav);
@@ -70,7 +72,7 @@ export default async function SiteLayout({ site, children, basePath, previewToke
 
   return (
     <>
-      <CookieConsentBanner analyticsId={website.google_analytics_id} />
+      <CookieConsentBanner analyticsId={website.google_analytics_id} nonce={nonce} />
       {fonts.googleHref ? <link rel="stylesheet" href={fonts.googleHref} /> : null}
       <div style={{ backgroundColor: siteTheme.backgroundColor, ...(fonts.body ? { fontFamily: fonts.body } : {}) }}>
       {(hasThemeHeaderContent || hasHeaderBlockContent || headerContent) ? (

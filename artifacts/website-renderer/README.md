@@ -78,6 +78,7 @@ Fly renderer domain setup:
 - Live site data is cached by both the renderer fetch layer and API response headers.
 - Preview routes remain uncached (`no-store`).
 - When website content/domain/blog publish events happen in the API server, it calls renderer `POST /api/revalidate` to clear cache tags.
+- Tenant HTML is rendered per request because domain resolution reads request headers. CSP uses a fresh per-response nonce; do not cache and reuse the HTML or its CSP independently. Cached site-data fetches are unaffected.
 
 `POST /api/revalidate` payload:
 
@@ -92,6 +93,34 @@ Fly renderer domain setup:
 Headers:
 
 - `x-renderer-secret: <RENDERER_SECRET>` (required when `RENDERER_SECRET` is set)
+
+## Content Security Policy rollout
+
+The shared middleware sends `Content-Security-Policy-Report-Only` on tenant and
+preview pages. This does not block resources or resolve the CSP scanner finding.
+Next.js receives the same policy on the internal request so it can nonce its
+scripts; analytics receives the nonce after cookie consent. The policy does not
+permit inline scripts or `unsafe-eval`. Inline styles remain allowed because the
+templates use style attributes and style elements; HTTPS images are allowed
+because tenants can configure external image URLs. Preview pages omit
+`frame-ancestors` so the business app can embed them.
+
+Before changing the response header to enforced `Content-Security-Policy`, deploy
+report-only with approval and use browser developer tools to check violations
+on representative real tenants and every template, including navigation,
+preview embedding, analytics consent, fonts, images, maps, booking and contact
+forms, uploads and Turnstile. Exercise configured third-party integrations and
+review blocked origins without recording sensitive page URLs or form data.
+There is no reporting endpoint: checks must be performed in the browser.
+Fix and retest any violations before enforcing, then verify the enforced header
+and repeat the checks. Do not treat report-only as enforcement.
+
+Run the local HTTP header regression tests against a production build:
+
+```bash
+pnpm --filter @workspace/website-renderer build
+pnpm --filter @workspace/website-renderer test:security-headers
+```
 
 ## Contact forms
 
