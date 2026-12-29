@@ -1018,17 +1018,35 @@ function MarketingSiteGoogleAnalytics() {
 
       if (!injected.current) {
         injected.current = true;
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
-        document.head.appendChild(script);
-
         w.dataLayer = w.dataLayer || [];
         w.gtag = function gtag() {
           w.dataLayer!.push(arguments);
         };
         w.gtag("js", new Date());
         w.gtag("config", id, { page_path: location });
+
+        const response = await fetch(`https://www.googletagmanager.com/gtag/js?id=${id}`, {
+          credentials: "omit",
+        });
+        if (!response.ok) {
+          console.error("Failed to load Google Analytics script", response.status);
+          return;
+        }
+
+        const source = await response.arrayBuffer();
+        const digest = await crypto.subtle.digest("SHA-384", source);
+        const integrity = `sha384-${btoa(
+          String.fromCharCode(...new Uint8Array(digest)),
+        )}`;
+        const objectUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        const script = document.createElement("script");
+        script.async = true;
+        script.crossOrigin = "anonymous";
+        script.integrity = integrity;
+        script.src = objectUrl;
+        script.addEventListener("load", () => URL.revokeObjectURL(objectUrl), { once: true });
+        script.addEventListener("error", () => URL.revokeObjectURL(objectUrl), { once: true });
+        document.head.appendChild(script);
       } else if (typeof w.gtag === "function") {
         w.gtag("config", id, { page_path: location });
       }

@@ -40,6 +40,15 @@ import { HelmetProvider } from "react-helmet-async";
 import App from "./App";
 import "./index.css";
 
+if ("serviceWorker" in navigator) {
+  const entryScript = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+  try {
+    localStorage.setItem("sw-version", entryScript?.src ?? "sw-default");
+  } catch {
+    // The service worker can continue using its current cache when storage is unavailable.
+  }
+}
+
 // Register the service worker with proper error handling.
 // vite-plugin-pwa injectRegister is disabled so we control the registration here.
 if ("serviceWorker" in navigator) {
