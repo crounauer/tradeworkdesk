@@ -29,7 +29,7 @@
         },
         { "key": "Access-Control-Allow-Origin", "value": "https://www.tradeworkdesk.co.uk" },
         { "key": "Vary", "value": "Origin" },
-        { "key": "Last-Modified", "value": "" },
+        { "key": "Last-Modified", "value": "Thu, 01 Jan 1970 00:00:00 GMT" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
