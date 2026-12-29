@@ -24,6 +24,8 @@ async function serve(t: test.TestContext, role: string) {
     ["post", "/admin/social/instagram/oauth/start"],
     ["get", "/admin/social/instagram/callback"],
     ["post", "/admin/social/instagram/oauth/select"],
+    ["post", "/admin/social/bulk-schedule"],
+    ["post", "/admin/social/post"],
   ] as const) {
     const route = router.stack.find((layer) => layer.route?.path === path)?.route;
     assert.ok(route);
@@ -36,6 +38,61 @@ async function serve(t: test.TestContext, role: string) {
   assert.ok(address && typeof address !== "string");
   return `http://127.0.0.1:${address.port}`;
 }
+
+for (const role of ["admin", "super_admin"]) {
+  test(`bulk scheduling rejects an Instagram post without an image in ${role} scope`, async (t) => {
+    const base = await serve(t, role);
+    for (const imageUrl of [undefined, "", "   "]) {
+      const response = await fetch(`${base}/admin/social/bulk-schedule`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ posts: [{ platform: "instagram", content: "Hello", imageUrl }] }),
+      });
+      assert.equal(response.status, 400);
+      assert.match((await response.json() as { error: string }).error, /Instagram requires an image/);
+    }
+  });
+
+  test(`scheduled posts reject invalid or past dates in ${role} scope`, async (t) => {
+    const base = await serve(t, role);
+    for (const scheduledFor of ["not-a-date", "2020-01-01T00:00:00.000Z"]) {
+      const response = await fetch(`${base}/admin/social/post`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ platform: "instagram", content: "Hello", imageUrl: "https://images.example/photo.jpg", scheduledFor }),
+      });
+      assert.equal(response.status, 400);
+      assert.match((await response.json() as { error: string }).error, /valid future datetime/);
+    }
+  });
+}
+
+test("bulk scheduling accepts an Instagram image and other platforms without one", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.equal(url.hostname, "instagram-test.invalid");
+    assert.equal(url.pathname, "/rest/v1/platform_social_posts");
+    const rows = JSON.parse(String(init?.body)) as Array<{ image_url: string | null }>;
+    assert.equal(rows[0].image_url, "https://images.example/photo.jpg");
+    assert.equal(rows[1].image_url, null);
+    return Response.json(rows);
+  });
+  const base = await serve(t, "super_admin");
+  const response = await fetch(`${base}/admin/social/bulk-schedule`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      posts: [
+        { platform: "instagram", content: "Hello", imageUrl: "https://images.example/photo.jpg" },
+        { platform: "facebook", content: "Hello" },
+      ],
+    }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json() as { scheduled: number }).scheduled, 2);
+});
 
 for (const role of ["admin", "super_admin"]) {
   test(`Instagram selection connects only chosen accounts in ${role} scope`, async (t) => {

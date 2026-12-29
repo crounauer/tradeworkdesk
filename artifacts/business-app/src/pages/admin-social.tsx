@@ -625,13 +625,19 @@ function CreatePostDialog({
     if (selectedPlatforms.size === 0) return "Select at least one platform.";
     if (postType === "website_promotion" && !websitePageId) return "Select a website page to enable publish.";
     if (publishValidationIssues.length > 0) return publishValidationIssues[0];
+    if (isScheduled) {
+      const timestamp = new Date(`${scheduledDate}T${scheduledTime}`).getTime();
+      if (!scheduledDate || !scheduledTime || !Number.isFinite(timestamp) || timestamp <= Date.now()) {
+        return "Choose a future date and time to schedule.";
+      }
+    }
     return null;
   })();
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      if (publishValidationIssues.length > 0) {
-        throw new Error(publishValidationIssues[0]);
+      if (publishDisabledReason) {
+        throw new Error(publishDisabledReason);
       }
 
       const scheduledFor = isScheduled && scheduledDate && scheduledTime
@@ -1040,12 +1046,15 @@ function CreatePostDialog({
           </div>
 
           <div>
-            <Label>Image URL (optional)</Label>
+            <Label>{selectedPlatforms.has("instagram") ? "Image URL (required for Instagram)" : "Image URL (optional)"}</Label>
             <Input
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
             />
+            {selectedPlatforms.has("instagram") && (
+              <p className="text-xs text-muted-foreground mt-1">Use a JPEG image that Meta can access.</p>
+            )}
             <div className="flex items-center gap-2 mt-2">
               <Input
                 value={imagePrompt}
@@ -2545,6 +2554,8 @@ function SuggestionsTab() {
                   <input
                     type="checkbox"
                     checked={selectedSuggestions.has(index)}
+                    disabled={suggestion.platform === "instagram" && !suggestion.imageUrl}
+                    aria-label={`Select ${getPlatformLabel(suggestion.platform)} suggestion for bulk scheduling`}
                     onChange={(e) => {
                       const next = new Set(selectedSuggestions);
                       e.target.checked ? next.add(index) : next.delete(index);
@@ -2554,16 +2565,45 @@ function SuggestionsTab() {
                   />
                 </div>
                 <p className="text-sm mb-3 whitespace-pre-line">{suggestion.content}</p>
+                {suggestion.platform === "instagram" && (
+                  suggestion.imageUrl ? (
+                    <div className="mb-3">
+                      <PostImageThumbnail imageUrl={suggestion.imageUrl} />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Instagram requires a JPEG image. Use Post Now or Schedule to add one.
+                    </p>
+                  )
+                )}
                 <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => createFromSuggestion.mutate({ suggestion, index })}
-                    disabled={createFromSuggestion.isPending}
-                  >
-                    <Send className="w-3 h-3 mr-1" />
-                    Post Now
-                  </Button>
+                  {suggestion.platform === "instagram" ? (
+                    <CreatePostDialog
+                      onCreated={() => {
+                        markUsed([index]);
+                        queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+                      }}
+                      initialContent={suggestion.content}
+                      initialPlatform={suggestion.platform}
+                      initialImageUrl={suggestion.imageUrl}
+                      triggerButton={
+                        <Button size="sm" variant="outline">
+                          <Send className="w-3 h-3 mr-1" />
+                          Post Now
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => createFromSuggestion.mutate({ suggestion, index })}
+                      disabled={createFromSuggestion.isPending}
+                    >
+                      <Send className="w-3 h-3 mr-1" />
+                      Post Now
+                    </Button>
+                  )}
                   <CreatePostDialog
                     onCreated={() => {
                       markUsed([index]);
@@ -2571,6 +2611,7 @@ function SuggestionsTab() {
                     }}
                     initialContent={suggestion.content}
                     initialPlatform={suggestion.platform}
+                    initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
                     initialScheduled={true}
                     triggerButton={
                       <Button size="sm" variant="outline">

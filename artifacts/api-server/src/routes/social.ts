@@ -2883,6 +2883,12 @@ router.post(
       return;
     }
 
+    const scheduledDate = scheduledFor ? new Date(scheduledFor) : null;
+    if (scheduledDate && (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now())) {
+      res.status(400).json({ error: "scheduledFor must be a valid future datetime" });
+      return;
+    }
+
     const postType = coercePostType(rawPostType);
 
     let activeAccountQuery = supabaseAdmin
@@ -2918,8 +2924,7 @@ router.post(
       return;
     }
 
-    const scheduledDate = scheduledFor ? new Date(scheduledFor) : null;
-    const isScheduled = scheduledDate && scheduledDate > new Date();
+    const isScheduled = !!scheduledDate;
 
     if (isScheduled && !hasFacebookPermission(req, "facebook_post_schedule")) {
       res.status(403).json({ error: "Insufficient permissions" });
@@ -3202,6 +3207,10 @@ router.post(
       }
       if (!content) {
         res.status(400).json({ error: `Post ${i + 1} content is required` });
+        return;
+      }
+      if (platform === "instagram" && (typeof p.imageUrl !== "string" || !p.imageUrl.trim())) {
+        res.status(400).json({ error: `Post ${i + 1}: Instagram requires an image` });
         return;
       }
 
