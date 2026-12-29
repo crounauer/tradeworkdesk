@@ -61,48 +61,11 @@ const MFA_CACHE_TTL_MS = 120_000;
 let adminExistsConfirmedUntil = 0;
 
 type CachedUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
-const tokenUserCache = new Map<string, { user: CachedUser; expiresAt: number }>();
 const tokenInflight = new Map<string, Promise<CachedUser | null>>();
-const TOKEN_CACHE_TTL_MS = 60_000;
-const TOKEN_CACHE_MAX_SIZE = 500;
-
-function cleanTokenCache() {
-  if (tokenUserCache.size <= TOKEN_CACHE_MAX_SIZE) return;
-  const now = Date.now();
-  for (const [key, val] of tokenUserCache) {
-    if (val.expiresAt <= now) tokenUserCache.delete(key);
-  }
-  if (tokenUserCache.size > TOKEN_CACHE_MAX_SIZE) {
-    const entries = [...tokenUserCache.entries()];
-    entries.sort((a, b) => a[1].expiresAt - b[1].expiresAt);
-    const toRemove = entries.slice(0, entries.length - TOKEN_CACHE_MAX_SIZE);
-    for (const [key] of toRemove) tokenUserCache.delete(key);
-  }
-}
 
 async function resolveTokenUser(token: string): Promise<CachedUser | null> {
-  const now = Date.now();
-
-  const cached = tokenUserCache.get(token);
-  if (cached && cached.expiresAt > now) return cached.user;
-
   const inflight = tokenInflight.get(token);
   if (inflight) return inflight;
-
-  const payload = decodeJwtPayload(token);
-  const jwtSub = payload?.sub as string | undefined;
-  if (jwtSub) {
-    const uidInflight = tokenInflight.get(`uid:${jwtSub}`);
-    if (uidInflight) {
-      return uidInflight.then((u) => {
-        if (u) {
-          const entry = { user: u, expiresAt: Date.now() + TOKEN_CACHE_TTL_MS };
-          tokenUserCache.set(token, entry);
-        }
-        return u;
-      });
-    }
-  }
 
   const promise = (async (): Promise<CachedUser | null> => {
     try {
@@ -114,11 +77,11 @@ async function resolveTokenUser(token: string): Promise<CachedUser | null> {
         "auth.getUser",
       );
       if (error || !fetchedUser) return null;
-      const slim: CachedUser = { id: fetchedUser.id, email: fetchedUser.email, user_metadata: fetchedUser.user_metadata };
-      const entry = { user: slim, expiresAt: Date.now() + TOKEN_CACHE_TTL_MS };
-      cleanTokenCache();
-      tokenUserCache.set(token, entry);
-      return slim;
+      return {
+        id: fetchedUser.id,
+        email: fetchedUser.email,
+        user_metadata: fetchedUser.user_metadata,
+      };
     } catch (err) {
       console.error("[auth] resolveTokenUser failed:", (err as Error).message);
       return null;
@@ -126,12 +89,10 @@ async function resolveTokenUser(token: string): Promise<CachedUser | null> {
   })();
 
   tokenInflight.set(token, promise);
-  if (jwtSub) tokenInflight.set(`uid:${jwtSub}`, promise);
   try {
     return await promise;
   } finally {
     tokenInflight.delete(token);
-    if (jwtSub) tokenInflight.delete(`uid:${jwtSub}`);
   }
 }
 
@@ -172,6 +133,7 @@ export async function requireAuth(
   const needsProfile = !cachedProfile || cachedProfile.expiresAt <= now;
 
   const parallel: PromiseLike<unknown>[] = [];
+  let mfaLookupFailed = false;
 
   if (needsMfa) {
     parallel.push(
@@ -182,12 +144,16 @@ export async function requireAuth(
         SUPABASE_TIMEOUT_MS,
         "auth.admin.mfa.listFactors",
       ).then(({ data: factors, error: mfaError }) => {
-        if (mfaError) return;
+        if (mfaError) {
+          mfaLookupFailed = true;
+          console.error("[auth] listFactors failed:", mfaError.message);
+          return;
+        }
         const hasVerifiedTotp = factors?.factors?.some((f: { status: string; factor_type: string }) => f.factor_type === "totp" && f.status === "verified") ?? false;
         mfaCache.set(user.id, { hasVerifiedTotp, expiresAt: Date.now() + MFA_CACHE_TTL_MS });
       }).catch((err: Error) => {
+        mfaLookupFailed = true;
         console.error("[auth] listFactors failed:", err.message);
-        // Non-fatal: leave mfaCache empty; MFA check below will treat as no TOTP.
       })
     );
   }
@@ -208,6 +174,11 @@ export async function requireAuth(
   }
 
   if (parallel.length > 0) await Promise.all(parallel);
+
+  if (mfaLookupFailed) {
+    res.status(503).json({ error: "Unable to verify authentication requirements" });
+    return;
+  }
 
   const mfaEntry = mfaCache.get(user.id);
   const hasVerifiedTotp = mfaEntry?.hasVerifiedTotp ?? false;

@@ -24,7 +24,7 @@ type PortalAuthContextType = {
   customerName: string;
   companyName: string;
   isImpersonating: boolean;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 };
 
 const PortalAuthContext = createContext<PortalAuthContextType | undefined>(undefined);
@@ -107,7 +107,7 @@ export function PortalAuthProvider({ children }: { children: React.ReactNode }) 
   const companyName = profile?.company_name || "";
   const isImpersonating = !!impersonationToken;
 
-  const signOut = () => {
+  const signOut = async () => {
     if (impersonationToken) {
       sessionStorage.removeItem(PORTAL_IMPERSONATION_STORAGE_KEY);
       setImpersonationToken(null);
@@ -117,7 +117,15 @@ export function PortalAuthProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
-    supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (error) {
+      console.error("[portal-auth] Sign out failed", error);
+      window.alert("Sign out could not be completed. Please try again.");
+      return;
+    }
+
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith("sb-")) localStorage.removeItem(key);
     }

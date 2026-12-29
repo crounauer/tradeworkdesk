@@ -21,7 +21,7 @@ type AuthContextType = {
   isLoading: boolean;
   profileReady: boolean;
   mfaPending: boolean;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -184,8 +184,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const profile = initData?.profile as Profile | null | undefined;
   const profileReady = !session || !profileLoading;
 
-  const signOut = () => {
-    supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  const signOut = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (error) {
+      console.error("[auth] Sign out failed", error);
+      window.alert("Sign out could not be completed. Please try again.");
+      return;
+    }
+
     setAdminSessionCookie(false);
     localStorage.removeItem("superadmin_readonly_tenant_id");
     localStorage.removeItem("superadmin_community_tenant_id");
