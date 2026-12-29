@@ -13,6 +13,7 @@ export type SiteHeaderBlockProps = {
   variant?: 'default' | 'figma';
   scheduleText?: string;
   locationText?: string;
+  templateSlug?: string;
   theme?: {
     nav_background?: string;
     nav_text?: string;
@@ -36,6 +37,7 @@ export function SiteHeaderBlock({
   variant = 'default',
   scheduleText,
   locationText,
+  templateSlug,
   theme,
 }: SiteHeaderBlockProps) {
   const isClassicDark = headerStyle === 'classic-dark' || tone === 'navy';
@@ -46,6 +48,7 @@ export function SiteHeaderBlock({
   const primaryColor = theme?.primary_color || '#0f172a';
   const primaryTextColor = theme?.primary_text_color || '#ffffff';
   const headingFont = theme?.heading_font_family || 'inherit';
+  const isLocalPlumbingPro = String(templateSlug || "").toLowerCase() === "local-plumbing-pro";
   const headerClassName = isClassicDark
     ? 'border-b border-slate-800 bg-slate-950 text-white'
     : 'border-b border-slate-200 bg-white';
@@ -62,6 +65,44 @@ export function SiteHeaderBlock({
     : isClassicDark || ctaStyle === 'amber-solid' || ctaStyle === 'default'
       ? 'rounded-sm bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950'
       : 'rounded-md bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950';
+
+  if (isLocalPlumbingPro) {
+    return (
+      <header style={{ background: navBackground, color: navText }}>
+        <div style={{ borderBottom: `1px solid ${navText}18`, padding: "6px 16px", fontSize: 12, lineHeight: 1.5 }}>
+          <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ display: "flex", gap: 18, opacity: 0.82 }}>
+              {scheduleText ? <span>{scheduleText}</span> : null}
+              {locationText ? <span>{locationText}</span> : null}
+            </div>
+            {phone ? <a href={'tel:' + phone.replace(/\s+/g, '')} style={{ color: accentColor, fontWeight: 700 }}>{phone}</a> : null}
+          </div>
+        </div>
+        <div style={{ borderBottom: `1px solid ${navText}22` }}>
+          <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 24px", minHeight: 72, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24 }}>
+            <a href="/" style={{ color: navText, fontFamily: headingFont, fontWeight: 800, fontSize: 20, letterSpacing: "-0.02em", textDecoration: "none", whiteSpace: "nowrap" }}>
+              🔧 {logoText}
+            </a>
+            <nav style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 2, flex: 1 }}>
+              {navItems.map((item) => (
+                <a key={item.href} href={item.href} style={{ color: navText, textDecoration: "none", fontSize: 13, fontWeight: 600, padding: "8px 10px" }}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+              {phone ? <a href={'tel:' + phone.replace(/\s+/g, '')} style={{ color: navText, textDecoration: "none", fontWeight: 700, fontSize: 12 }}>{phone}</a> : null}
+              {ctaLabel ? (
+                <a href={ctaHref} style={{ padding: "8px 16px", background: accentColor, color: primaryTextColor, borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: 13 }}>
+                  {ctaLabel}
+                </a>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   if (variant === 'figma') {
     return (

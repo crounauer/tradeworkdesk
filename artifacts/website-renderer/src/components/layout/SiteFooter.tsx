@@ -43,8 +43,8 @@ export default function SiteFooter({ siteName, company, socialLinks, theme, temp
   const displayName = company?.trading_name || company?.name || siteName;
   const footerLogoText = readFooterString(footerProps, ["logoText", "logo_text"], displayName);
   const footerDescription = readFooterString(footerProps, ["description"], tagline || "");
-  const footerPhone = readFooterString(footerProps, ["phone"], company?.phone || "");
-  const footerEmail = readFooterString(footerProps, ["email"], company?.email || "");
+  const footerPhone = company?.phone || readFooterString(footerProps, ["phone"], "");
+  const footerEmail = company?.email || readFooterString(footerProps, ["email"], "");
   const footerServiceArea = (() => {
     const explicit = String(company?.service_area || "").trim();
     if (explicit) return explicit;

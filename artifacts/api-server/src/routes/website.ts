@@ -177,11 +177,14 @@ function withCompanyHeaderDefaults(
   content: Record<string, unknown>,
   companyName: string,
 ): Record<string, unknown> {
+  const next = { ...content };
+  delete next.phone;
+  delete next.header_phone;
   const configured = String(content.logoText || content.logo_text || "").trim();
   const isPlaceholder = !configured || configured.toLowerCase() === "your business";
   return isPlaceholder
-    ? { ...content, logoText: companyName }
-    : { ...content };
+    ? { ...next, logoText: companyName }
+    : next;
 }
 
 function mergeGlobalSiteBlocksIntoTheme(
@@ -483,6 +486,7 @@ async function getWebsiteForTenant(tenantId: string): Promise<Record<string, unk
     data.theme = mergedTheme;
   }
 
+  if (templateSlug) data.template_slug = templateSlug;
   return data;
 }
 
@@ -700,7 +704,28 @@ router.get(
       ? `${rendererBase}/preview/${website.id}${previewToken ? `?token=${previewToken}` : ""}`
       : null;
 
-    res.json({ ...website, domains: domains || [], preview_url: previewUrl });
+    const { data: companySettings } = await supabaseAdmin
+      .from("company_settings")
+      .select("name, trading_name, phone, email")
+      .eq("tenant_id", req.tenantId)
+      .eq("singleton_id", "default")
+      .maybeSingle();
+    const { data: tenantContact } = await supabaseAdmin
+      .from("tenants")
+      .select("contact_phone, contact_email")
+      .eq("id", req.tenantId)
+      .maybeSingle();
+
+    res.json({
+      ...website,
+      company: {
+        name: companySettings?.trading_name || companySettings?.name || website.site_name,
+        phone: companySettings?.phone || tenantContact?.contact_phone || null,
+        email: companySettings?.email || tenantContact?.contact_email || null,
+      },
+      domains: domains || [],
+      preview_url: previewUrl,
+    });
   }
 );
 

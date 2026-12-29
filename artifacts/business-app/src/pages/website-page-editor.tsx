@@ -995,6 +995,8 @@ function BlockEditor({
   domains,
   domainsStatus,
   websiteTheme,
+  websiteTemplateSlug,
+  company,
 }: {
   block: Block;
   onChange: (content: Record<string, unknown>) => void;
@@ -1008,6 +1010,8 @@ function BlockEditor({
   domains: string[];
   domainsStatus: "loading" | "error" | "ready";
   websiteTheme: Record<string, unknown>;
+  websiteTemplateSlug?: string;
+  company?: { name?: string | null; phone?: string | null; email?: string | null };
 }) {
   const savedContent = block.content;
   const editorType = resolveEditorType(block.block_type);
@@ -1191,8 +1195,12 @@ function BlockEditor({
 
   switch (editorType) {
     case "site.header": {
-      const logoText = readString(c, ["logoText", "logo_text"], "Your Business");
-      const phone = readString(c, ["phone"]);
+      const companyName = String(company?.name || "").trim();
+      const configuredLogoText = readString(c, ["logoText", "logo_text"], "Your Business");
+      const logoText = !configuredLogoText || configuredLogoText.toLowerCase() === "your business"
+        ? companyName || "Your Business"
+        : configuredLogoText;
+      const phone = company?.phone || "";
       const ctaLabel = readString(c, ["ctaLabel", "cta_label"]);
       const ctaHref = readString(c, ["ctaHref", "cta_href"], "#contact");
       const layout = readString(c, ["layout"], "default");
@@ -1231,6 +1239,7 @@ function BlockEditor({
                       variant={variant as "default" | "figma"}
                       scheduleText={scheduleText || undefined}
                       locationText={locationText || undefined}
+                      templateSlug={websiteTemplateSlug}
                       theme={websiteTheme as {
                         nav_background?: string;
                         nav_text?: string;
@@ -1264,7 +1273,14 @@ function BlockEditor({
                   <FieldRow label="Logo Text"><Input value={logoText} onChange={(e) => set("logoText", e.target.value)} /></FieldRow>
                   <FieldRow label="Schedule Text"><Input value={scheduleText} onChange={(e) => set("scheduleText", e.target.value)} placeholder="Mon-Sat 7am-8pm | Emergency 24/7" /></FieldRow>
                   <FieldRow label="Location Text"><Input value={locationText} onChange={(e) => set("locationText", e.target.value)} placeholder="Reading & Surrounding Areas" /></FieldRow>
-                  <FieldRow label="Phone"><Input value={phone} onChange={(e) => set("phone", e.target.value)} placeholder="01234 567890" /></FieldRow>
+                  <FieldRow label="Company Phone">
+                    <div className="space-y-1.5">
+                      <Input value={phone || "Not set in Company Settings"} readOnly disabled={!phone} className="bg-muted/40" />
+                      <p className="text-[11px] leading-4 text-muted-foreground">
+                        This comes from Company Settings → Contact Details. Changes update the live header automatically.
+                      </p>
+                    </div>
+                  </FieldRow>
                   <FieldRow label="CTA Label"><Input value={ctaLabel} onChange={(e) => set("ctaLabel", e.target.value)} placeholder="Call Now" /></FieldRow>
                   <FieldRow label="CTA URL">{linkField(ctaHref, (value) => set("ctaHref", value))}</FieldRow>
 
@@ -5744,6 +5760,8 @@ function BlockCard({
   domainsStatus,
   isGlobalBlock = false,
   websiteTheme,
+  websiteTemplateSlug,
+  company,
 }: {
   block: Block;
   index: number;
@@ -5764,6 +5782,8 @@ function BlockCard({
   domainsStatus: "loading" | "error" | "ready";
   isGlobalBlock?: boolean;
   websiteTheme: Record<string, unknown>;
+  websiteTemplateSlug?: string;
+  company?: { name?: string | null; phone?: string | null; email?: string | null };
 }) {
   const [open, setOpen] = useState(false);
   const normalizedType = normalizeTemplateBlockType(block.block_type);
@@ -5856,6 +5876,8 @@ function BlockCard({
                 domains={domains}
                 domainsStatus={domainsStatus}
                 websiteTheme={websiteTheme}
+                websiteTemplateSlug={websiteTemplateSlug}
+                company={company}
               />
             </div>
           </CardContent>
@@ -5914,7 +5936,12 @@ export default function WebsitePageEditor() {
     enabled: !!pageId,
   });
 
-  const { data: website } = useQuery<{ theme?: Record<string, unknown>; site_name?: string }>({
+  const { data: website } = useQuery<{
+    theme?: Record<string, unknown>;
+    site_name?: string;
+    template_slug?: string;
+    company?: { name?: string | null; phone?: string | null; email?: string | null };
+  }>({
     queryKey: ["/api/website"],
     queryFn: () => apiFetch("/api/website"),
     enabled: !!pageId,
@@ -6360,6 +6387,8 @@ export default function WebsitePageEditor() {
                   backgroundInheritOptions={backgroundInheritOptions}
                   isGlobalBlock={resolveEditorType(block.block_type) === "site.header" || resolveEditorType(block.block_type) === "site.footer"}
                   websiteTheme={website?.theme || {}}
+                  websiteTemplateSlug={website?.template_slug}
+                  company={website?.company}
                 />
               );
             })
