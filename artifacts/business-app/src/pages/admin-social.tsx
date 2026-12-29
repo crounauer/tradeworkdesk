@@ -2714,12 +2714,15 @@ function AccountsTab() {
     },
   });
 
+  const hasAccount = (platform: string) =>
+    accounts?.some((account: { platform: string }) => account.platform === platform);
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <ConnectAccountDialog
           initialPlatform="x"
-          triggerLabel="Connect X Manually (OAuth1)"
+          triggerLabel={hasAccount("x") ? "Connect another X account manually" : "Connect X Manually (OAuth1)"}
           onCreated={() => queryClient.invalidateQueries({ queryKey: ["social-accounts"] })}
         />
         <Button
@@ -2728,7 +2731,7 @@ function AccountsTab() {
           disabled={startXOAuthMutation.isPending}
         >
           {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          Connect X (Login)
+          {hasAccount("x") ? "Connect another X account" : "Connect X (Login)"}
         </Button>
         <Button
           variant="default"
@@ -2736,7 +2739,7 @@ function AccountsTab() {
           disabled={startFacebookOAuthMutation.isPending}
         >
           {startFacebookOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          Connect Facebook Page
+          {hasAccount("facebook") ? "Connect another Facebook Page" : "Connect Facebook Page"}
         </Button>
         <Button
           variant="default"
@@ -2744,7 +2747,7 @@ function AccountsTab() {
           disabled={startInstagramOAuthMutation.isPending}
         >
           {startInstagramOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          Connect Instagram via Facebook
+          {hasAccount("instagram") ? "Connect another Instagram" : "Connect Instagram via Facebook"}
         </Button>
         <Button
           variant="default"
@@ -2752,7 +2755,7 @@ function AccountsTab() {
           disabled={startGoogleBusinessOAuthMutation.isPending}
         >
           {startGoogleBusinessOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          Log in with Google Business
+          {hasAccount("google_business") ? "Connect another Google Business" : "Log in with Google Business"}
         </Button>
       </div>
 
