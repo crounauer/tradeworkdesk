@@ -1,5 +1,6 @@
 import { decryptCredentials, encryptCredentials } from "./social-crypto";
 import { supabaseAdmin } from "./supabase";
+import { INSTAGRAM_GRAPH_VERSION } from "./instagram-graph";
 
 export interface SocialPost {
   id: string;
@@ -770,7 +771,7 @@ async function postToInstagram(
   const publishImageUrl = await resolveImageUrlForPublishing(post.image_url);
 
   const containerRes = await fetch(
-    `https://graph.facebook.com/v19.0/${igId}/media`,
+    `https://graph.facebook.com/${INSTAGRAM_GRAPH_VERSION}/${igId}/media`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -788,9 +789,12 @@ async function postToInstagram(
   }
 
   const containerData = await containerRes.json() as { id: string };
+  if (!containerData.id) {
+    throw new Error("Instagram did not return a media container ID");
+  }
 
   const publishRes = await fetch(
-    `https://graph.facebook.com/v19.0/${igId}/media_publish`,
+    `https://graph.facebook.com/${INSTAGRAM_GRAPH_VERSION}/${igId}/media_publish`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -807,9 +811,38 @@ async function postToInstagram(
   }
 
   const publishData = await publishRes.json() as { id: string };
+  if (!publishData.id) {
+    throw new Error("Instagram did not return a media ID. Check Instagram before retrying this post.");
+  }
+  let postUrl: string | undefined;
+  try {
+    const permalinkUrl = new URL(`https://graph.facebook.com/${INSTAGRAM_GRAPH_VERSION}/${encodeURIComponent(publishData.id)}`);
+    permalinkUrl.searchParams.set("fields", "permalink");
+    const permalinkRes = await fetch(permalinkUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!permalinkRes.ok) {
+      console.warn(`[instagram] Published post, but permalink lookup failed (${permalinkRes.status})`);
+    } else {
+      const data = await permalinkRes.json() as { permalink?: string };
+      if (data.permalink) {
+        const url = new URL(data.permalink);
+        if (url.protocol === "https:" && (url.hostname === "instagram.com" || url.hostname === "www.instagram.com")) {
+          postUrl = url.toString();
+        } else {
+          console.warn("[instagram] Published post, but Meta returned an invalid permalink");
+        }
+      } else {
+        console.warn("[instagram] Published post, but Meta did not return a permalink");
+      }
+    }
+  } catch {
+    console.warn("[instagram] Published post, but permalink lookup failed");
+  }
   return {
     postId: publishData.id,
-    postUrl: `https://instagram.com/p/${publishData.id}`,
+    postUrl,
   };
 }
 

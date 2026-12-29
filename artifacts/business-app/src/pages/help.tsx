@@ -432,7 +432,7 @@ const sections: HelpSection[] = [
         q: "Overview — how social media accounts connect",
         a: (
           <div className="space-y-2">
-            <p>TradeWorkDesk posts to social media using official platform APIs. For each account you want to connect, you need to create a developer application on that platform and generate API credentials (keys/tokens). These are then entered once in <strong>Admin → Social Media → Connect Account</strong>.</p>
+            <p>TradeWorkDesk posts to social media using official platform APIs. Some accounts can be connected by logging in; manual credentials can also be entered in <strong>Admin → Social Media → Connect Account</strong>.</p>
             <p>The four supported platforms are <strong>X (Twitter)</strong>, <strong>Facebook</strong>, <strong>Instagram</strong>, and <strong>Google Business Profile</strong>. Follow the guide for each platform below.</p>
           </div>
         ),
@@ -485,16 +485,14 @@ const sections: HelpSection[] = [
         q: "Instagram — setting up API access",
         a: (
           <div className="space-y-3">
-            <p className="font-medium text-foreground">You will need: Page Access Token, Instagram Business Account ID — and a Facebook Page linked to your Instagram account</p>
-            <p className="text-xs bg-blue-50 border border-blue-200 rounded p-2">Instagram Business posting uses the same Meta/Facebook API. You must have an <strong>Instagram Business or Creator account</strong> linked to a Facebook Page before starting.</p>
+            <p className="font-medium text-foreground">You will need an Instagram Business or Creator account linked to a Facebook Page you manage.</p>
             <ol className="list-decimal list-inside space-y-2">
-              <li><strong>Link Instagram to a Facebook Page</strong> (if not done already): In Instagram mobile app go to <em>Settings → Account → Linked Accounts</em> and connect your Facebook Page. Alternatively do this in <a href="https://business.facebook.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Meta Business Suite</a>.</li>
-              <li>Follow steps 1–8 of the Facebook guide above to create a Meta developer app and get a Page Access Token. Also request the <code>instagram_basic</code> and <code>instagram_content_publish</code> permissions in Graph API Explorer.</li>
-              <li>In Graph API Explorer, with the Page Access Token, call: <code>{"{page-id}"}?fields=instagram_business_account</code>. The response will contain the <strong>Instagram Business Account ID</strong>.</li>
-              <li>In TradeWorkDesk go to <strong>Admin → Social Media</strong>, click <strong>Connect Account</strong>, select <em>Instagram</em>. Enter the <strong>Page Access Token</strong>, <strong>Page ID</strong>, and the <strong>Instagram Business Account ID</strong> you just retrieved.</li>
+              <li>Link your Instagram account to your Facebook Page in <a href="https://business.facebook.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Meta Business Suite</a> if you have not already done so.</li>
+              <li>In TradeWorkDesk, open <strong>Admin → Social Media → Accounts</strong> and select <strong>Connect Instagram via Facebook</strong>.</li>
+              <li>Sign in to Facebook, approve the requested permissions, then select the Instagram accounts you want to connect.</li>
             </ol>
             <p className="text-xs bg-amber-50 border border-amber-200 rounded p-2">
-              <strong>Note:</strong> Instagram posts via this API <strong>require an image</strong>. Text-only posts are not supported by the Instagram Content Publishing API.
+              <strong>Note:</strong> Instagram image posts require a JPEG image that Meta can access. Text-only posts are not supported.
             </p>
           </div>
         ),

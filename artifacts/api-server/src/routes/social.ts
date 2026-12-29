@@ -21,6 +21,7 @@ import {
   resolvePromotionPageUrl,
 } from "../lib/social-website-promotion";
 import { generatePlatformFacebookDrafts } from "../lib/platform-social-ai-drafts";
+import { INSTAGRAM_GRAPH_VERSION } from "../lib/instagram-graph";
 
 const SUPPORTED_PLATFORMS = ["x", "facebook", "instagram", "google_business"] as const;
 type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
@@ -237,6 +238,7 @@ function renderFacebookPageSelection(args: {
   payload: string;
   state: string;
   cancelUrl: string;
+  instagram?: boolean;
 }): string {
   const pageOptions = args.pages.map((page) => `
     <label class="page">
@@ -249,7 +251,7 @@ function renderFacebookPageSelection(args: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Choose Facebook Pages | TradeWorkDesk</title>
+  <title>Choose ${args.instagram ? "Instagram accounts" : "Facebook Pages"} | TradeWorkDesk</title>
   <style>
     body{font:16px system-ui,sans-serif;background:#f5f7fb;color:#172033;margin:0;padding:32px 16px}
     main{max-width:560px;margin:5vh auto;background:white;padding:28px;border-radius:12px;box-shadow:0 4px 24px #17203312}
@@ -262,13 +264,13 @@ function renderFacebookPageSelection(args: {
 </head>
 <body>
   <main>
-    <h1>Choose the Facebook Page(s) to connect</h1>
-    <p>Select only the business Page(s) you want TradeWorkDesk to publish to. Your personal Facebook profile is not connected.</p>
-    <form method="post" action="/api/admin/social/facebook/oauth/select">
+    <h1>${args.instagram ? "Choose Instagram accounts to connect" : "Choose the Facebook Page(s) to connect"}</h1>
+    <p>${args.instagram ? "Select only the Instagram accounts you want TradeWorkDesk to publish to." : "Select only the business Page(s) you want TradeWorkDesk to publish to. Your personal Facebook profile is not connected."}</p>
+    <form method="post" action="/api/admin/social/${args.instagram ? "instagram" : "facebook"}/oauth/select">
       <input type="hidden" name="state" value="${escapeHtml(args.state)}">
       <input type="hidden" name="payload" value="${escapeHtml(args.payload)}">
       ${pageOptions}
-      <button type="submit">Connect selected Pages</button>
+      <button type="submit">${args.instagram ? "Connect selected accounts" : "Connect selected Pages"}</button>
     </form>
     <a href="${escapeHtml(args.cancelUrl)}">Cancel</a>
   </main>
@@ -276,11 +278,11 @@ function renderFacebookPageSelection(args: {
 </html>`;
 }
 
-async function exchangeFacebookCodeForToken(code: string, redirectUri: string): Promise<{ accessToken: string; expiresIn: number | null; tokenSource: "long_lived" | "short_lived" }> {
+async function exchangeFacebookCodeForToken(code: string, redirectUri: string, graphVersion = FACEBOOK_GRAPH_VERSION): Promise<{ accessToken: string; expiresIn: number | null; tokenSource: "long_lived" | "short_lived" }> {
   const appId = getRequiredEnv("META_APP_ID");
   const appSecret = getRequiredEnv("META_APP_SECRET");
 
-  const shortTokenUrl = new URL(`https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/oauth/access_token`);
+  const shortTokenUrl = new URL(`https://graph.facebook.com/${graphVersion}/oauth/access_token`);
   shortTokenUrl.searchParams.set("client_id", appId);
   shortTokenUrl.searchParams.set("client_secret", appSecret);
   shortTokenUrl.searchParams.set("redirect_uri", redirectUri);
@@ -297,7 +299,7 @@ async function exchangeFacebookCodeForToken(code: string, redirectUri: string): 
     throw new Error("Facebook token exchange did not return an access token");
   }
 
-  const longTokenUrl = new URL(`https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/oauth/access_token`);
+  const longTokenUrl = new URL(`https://graph.facebook.com/${graphVersion}/oauth/access_token`);
   longTokenUrl.searchParams.set("grant_type", "fb_exchange_token");
   longTokenUrl.searchParams.set("client_id", appId);
   longTokenUrl.searchParams.set("client_secret", appSecret);
@@ -351,28 +353,36 @@ async function fetchInstagramBusinessAccounts(userAccessToken: string): Promise<
   instagramBusinessId: string;
   instagramUsername: string;
 }>> {
-  const pagesUrl = new URL(`https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/me/accounts`);
+  const pagesUrl = new URL(`https://graph.facebook.com/${INSTAGRAM_GRAPH_VERSION}/me/accounts`);
   pagesUrl.searchParams.set("fields", "id,name,access_token,instagram_business_account{id,username}");
   pagesUrl.searchParams.set("access_token", userAccessToken);
 
-  const pagesRes = await fetch(pagesUrl.toString());
-  if (!pagesRes.ok) {
-    throw new Error(`Failed to fetch Instagram-linked pages (${pagesRes.status})`);
+  const rows: Array<{
+    id?: string;
+    name?: string;
+    access_token?: string;
+    instagram_business_account?: { id?: string; username?: string };
+  }> = [];
+  const seenCursors = new Set<string>();
+  while (true) {
+    const pagesRes = await fetch(pagesUrl.toString());
+    if (!pagesRes.ok) {
+      throw new Error(`Failed to fetch Instagram-linked pages (${pagesRes.status})`);
+    }
+
+    const pagesJson = await pagesRes.json() as {
+      data?: typeof rows;
+      paging?: { next?: string; cursors?: { after?: string } };
+    };
+    rows.push(...(pagesJson.data || []));
+    if (!pagesJson.paging?.next) break;
+    const after = pagesJson.paging.cursors?.after;
+    if (!after || seenCursors.has(after)) {
+      throw new Error("Unable to paginate Instagram-linked pages");
+    }
+    seenCursors.add(after);
+    pagesUrl.searchParams.set("after", after);
   }
-
-  const pagesJson = await pagesRes.json() as {
-    data?: Array<{
-      id?: string;
-      name?: string;
-      access_token?: string;
-      instagram_business_account?: {
-        id?: string;
-        username?: string;
-      };
-    }>;
-  };
-
-  const rows = pagesJson.data || [];
   return rows
     .map((row) => ({
       pageId: String(row.id || "").trim(),
@@ -1188,7 +1198,7 @@ router.post(
         return;
       }
 
-      const authUrl = new URL(`https://www.facebook.com/${FACEBOOK_GRAPH_VERSION}/dialog/oauth`);
+      const authUrl = new URL(`https://www.facebook.com/${INSTAGRAM_GRAPH_VERSION}/dialog/oauth`);
       authUrl.searchParams.set("client_id", appId);
       authUrl.searchParams.set("redirect_uri", callbackUrl);
       authUrl.searchParams.set("state", state);
@@ -1267,13 +1277,13 @@ router.get(
         res.redirect(redirectUrl.toString());
       };
 
-      await supabaseAdmin
-        .from(isPlatformScope ? "platform_instagram_oauth_states" : "instagram_oauth_states")
-        .update({ used_at: new Date().toISOString() })
-        .eq("id", pendingState.id)
-        .is("used_at", null);
-
       if (oauthError) {
+        const { error: consumeError } = await supabaseAdmin
+          .from(isPlatformScope ? "platform_instagram_oauth_states" : "instagram_oauth_states")
+          .update({ used_at: new Date().toISOString() })
+          .eq("id", pendingState.id)
+          .is("used_at", null);
+        if (consumeError) throw new Error(`Failed to close Instagram connection: ${consumeError.message}`);
         const message = oauthErrorDescription || oauthErrorReason || oauthError;
         redirectWith("error", message);
         return;
@@ -1285,7 +1295,7 @@ router.get(
       }
 
       const callbackUrl = getInstagramCallbackUrl(req);
-      const tokenResult = await exchangeFacebookCodeForToken(code, callbackUrl);
+      const tokenResult = await exchangeFacebookCodeForToken(code, callbackUrl, INSTAGRAM_GRAPH_VERSION);
       const accounts = await fetchInstagramBusinessAccounts(tokenResult.accessToken);
 
       if (accounts.length === 0) {
@@ -1293,18 +1303,129 @@ router.get(
         return;
       }
 
-      const expiresAt = tokenResult.expiresIn && tokenResult.expiresIn > 0
-        ? new Date(Date.now() + tokenResult.expiresIn * 1000).toISOString()
-        : null;
+      const selectionPayload = encryptCredentials({
+        selectionData: JSON.stringify({
+          stateHash,
+          tenantId: tenantScopeTenantId || "",
+          appOrigin,
+          returnPath,
+          isPlatformScope,
+          tokenSource: tokenResult.tokenSource,
+          expiresAt: tokenResult.expiresIn && tokenResult.expiresIn > 0
+            ? new Date(Date.now() + tokenResult.expiresIn * 1000).toISOString()
+            : null,
+          expiresIn: tokenResult.expiresIn,
+          accounts,
+        }),
+      });
+      res
+        .setHeader("Cache-Control", "no-store")
+        .setHeader("Referrer-Policy", "no-referrer")
+        .type("html")
+        .send(renderFacebookPageSelection({
+          pages: accounts.map((account) => ({
+            id: account.instagramBusinessId,
+            name: account.instagramUsername ? `@${account.instagramUsername} (${account.pageName})` : account.pageName,
+          })),
+          payload: selectionPayload,
+          state,
+          cancelUrl: new URL(returnPath, appOrigin).toString(),
+          instagram: true,
+        }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "oauth_callback_failed";
+      fallbackRedirect("error", message);
+    }
+  },
+);
 
-      for (const account of accounts) {
+router.post(
+  "/admin/social/instagram/oauth/select",
+  async (req, res): Promise<void> => {
+    try {
+      const state = String(req.body?.state || "").trim();
+      const payload = String(req.body?.payload || "").trim();
+      const rawIds = req.body?.pageIds;
+      const selectedIds = [...new Set(
+        (Array.isArray(rawIds) ? rawIds : [rawIds])
+          .map((id: unknown) => String(id || "").trim())
+          .filter(Boolean),
+      )];
+      if (!state || !payload || selectedIds.length === 0) {
+        res.status(400).type("text").send("Select at least one Instagram account, then try again.");
+        return;
+      }
+
+      let selection: {
+        stateHash: string;
+        tenantId: string;
+        appOrigin: string;
+        returnPath: string;
+        isPlatformScope: boolean;
+        tokenSource: string;
+        expiresAt: string | null;
+        expiresIn: number | null;
+        accounts: Array<{
+          pageId: string;
+          pageName: string;
+          pageAccessToken: string;
+          instagramBusinessId: string;
+          instagramUsername: string;
+        }>;
+      };
+      try {
+        const encryptedPayload = decryptCredentials(payload);
+        selection = JSON.parse(String(encryptedPayload.selectionData || ""));
+      } catch {
+        console.warn("[instagram-oauth] Invalid account selection payload");
+        res.status(400).type("text").send("This Instagram connection is invalid. Start again from TradeWorkDesk.");
+        return;
+      }
+      if (!selection || typeof selection !== "object") {
+        res.status(400).type("text").send("This Instagram connection is invalid. Start again from TradeWorkDesk.");
+        return;
+      }
+      const stateHash = sha256(state);
+      if (selection.stateHash !== stateHash || !Array.isArray(selection.accounts)) {
+        res.status(400).type("text").send("This Instagram connection has expired. Start again from TradeWorkDesk.");
+        return;
+      }
+
+      const selectedAccounts = selection.accounts.filter((account) => selectedIds.includes(account.instagramBusinessId));
+      if (selectedAccounts.length !== selectedIds.length) {
+        res.status(400).type("text").send("The selected Instagram accounts could not be verified.");
+        return;
+      }
+
+      const isPlatformScope = selection.isPlatformScope === true;
+      const stateTable = isPlatformScope ? "platform_instagram_oauth_states" : "instagram_oauth_states";
+      const nowIso = new Date().toISOString();
+      let stateQuery = supabaseAdmin
+        .from(stateTable)
+        .update({ used_at: nowIso })
+        .eq("state_hash", stateHash)
+        .is("used_at", null)
+        .gt("expires_at", nowIso);
+      if (!isPlatformScope) stateQuery = stateQuery.eq("tenant_id", selection.tenantId);
+      else if (selection.tenantId) {
+        res.status(400).type("text").send("The Instagram connection scope could not be verified.");
+        return;
+      }
+      const { data: consumedState, error: consumeError } = await stateQuery.select("id").maybeSingle();
+      if (consumeError) throw new Error(`Failed to confirm Instagram connection: ${consumeError.message}`);
+      if (!consumedState) {
+        res.status(400).type("text").send("This Instagram connection has expired or was already used. Start again from TradeWorkDesk.");
+        return;
+      }
+
+      for (const account of selectedAccounts) {
         const encryptedCredentials = encryptCredentials({ accessToken: account.pageAccessToken });
         const tokenMetadata = {
           type: "instagram_page_access_token",
-          oauth_flow: "instagram_login_for_business",
-          token_source: tokenResult.tokenSource,
+          oauth_flow: "facebook_login_for_business",
+          token_source: selection.tokenSource,
           connected_at: new Date().toISOString(),
-          user_token_expires_in_seconds: tokenResult.expiresIn,
+          user_token_expires_in_seconds: selection.expiresIn,
           configuration_id: String(process.env.INSTAGRAM_CONFIGURATION_ID || process.env.META_CONFIGURATION_ID || "").trim() || null,
         };
 
@@ -1315,7 +1436,7 @@ router.get(
           page_id: account.pageId,
           page_name: account.pageName,
           instagram_business_id: account.instagramBusinessId,
-          expires_at: expiresAt,
+          expires_at: selection.expiresAt,
           is_active: true,
           connection_method: "instagram_oauth",
           token_metadata: tokenMetadata,
@@ -1325,7 +1446,7 @@ router.get(
         const accountTable = isPlatformScope ? "platform_social_accounts" : "social_accounts";
         const scopedPayload = isPlatformScope
           ? accountPayload
-          : { ...accountPayload, tenant_id: tenantScopeTenantId };
+          : { ...accountPayload, tenant_id: selection.tenantId };
 
         let findQuery = supabaseAdmin
           .from(accountTable)
@@ -1335,7 +1456,7 @@ router.get(
           .limit(1);
 
         if (!isPlatformScope) {
-          findQuery = findQuery.eq("tenant_id", tenantScopeTenantId);
+          findQuery = findQuery.eq("tenant_id", selection.tenantId);
         }
 
         const { data: existingAccount, error: findError } = await findQuery.maybeSingle();
@@ -1351,7 +1472,7 @@ router.get(
             .eq("id", existingAccount.id);
 
           if (!isPlatformScope) {
-            updateQuery = updateQuery.eq("tenant_id", tenantScopeTenantId);
+            updateQuery = updateQuery.eq("tenant_id", selection.tenantId);
           }
 
           const { error: updateError } = await updateQuery;
@@ -1371,10 +1492,13 @@ router.get(
         }
       }
 
-      redirectWith("success", undefined, accounts.length);
+      const redirectUrl = new URL(sanitizeReturnPath(selection.returnPath), selection.appOrigin);
+      redirectUrl.searchParams.set("instagram_oauth", "success");
+      redirectUrl.searchParams.set("connected", String(selectedAccounts.length));
+      res.redirect(303, redirectUrl.toString());
     } catch (err) {
-      const message = err instanceof Error ? err.message : "oauth_callback_failed";
-      fallbackRedirect("error", message);
+      console.error("[instagram-oauth] Account selection failed:", err instanceof Error ? err.message : String(err));
+      res.status(500).type("text").send("Unable to connect selected Instagram accounts. Some may already be connected; check your accounts before trying again.");
     }
   },
 );

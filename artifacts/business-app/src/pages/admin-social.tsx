@@ -1296,8 +1296,8 @@ function CreatePostDialog({
                       </div>
                     )}
 
-                    {platform === "instagram" && !imageUrl && (
-                      <p className="text-xs text-amber-700">Instagram publishing requires an image.</p>
+                    {platform === "instagram" && (
+                      <p className="text-xs text-muted-foreground">Instagram requires a JPEG image that Meta can access.</p>
                     )}
 
                     {platform === "x" && platformCharCount > 280 && (
@@ -2744,7 +2744,7 @@ function AccountsTab() {
           disabled={startInstagramOAuthMutation.isPending}
         >
           {startInstagramOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          Log in with Instagram
+          Connect Instagram via Facebook
         </Button>
         <Button
           variant="default"
