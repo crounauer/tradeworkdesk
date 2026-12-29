@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { CalendarCheck, Pencil, Trash2 } from "lucide-react";
+import { CalendarCheck, ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { useCompanySettings, useUpdateCompanySettings } from "@/hooks/use-company-settings";
@@ -62,6 +62,7 @@ function MyLeaveList({ technicianId }: { technicianId: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showMobileLeave, setShowMobileLeave] = useState(false);
   const [editScope, setEditScope] = useState<EditScope>("single");
   const [useTimeRange, setUseTimeRange] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", start_date: "", end_date: "", start_time: "", end_time: "", allow_bookings: false, holiday_type: "technician_leave" as TechnicianLeave["holiday_type"] });
@@ -145,8 +146,21 @@ function MyLeaveList({ technicianId }: { technicianId: string }) {
       <CardHeader>
         <CardTitle className="text-lg">My Leave</CardTitle>
         <CardDescription>Your booked holiday, away, and sick leave.</CardDescription>
+        {!isLoading && myLeave.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="md:hidden"
+            aria-expanded={showMobileLeave}
+            aria-controls="my-leave-entries"
+            onClick={() => setShowMobileLeave((show) => !show)}
+          >
+            {showMobileLeave ? "Hide" : "View"} my leave ({myLeave.length})
+            <ChevronDown className={`ml-2 h-4 w-4 ${showMobileLeave ? "rotate-180" : ""}`} />
+          </Button>
+        )}
       </CardHeader>
-      <CardContent>
+      <CardContent id="my-leave-entries" className={!isLoading && myLeave.length > 0 && !showMobileLeave ? "hidden md:block" : undefined}>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading your leave…</p>
         ) : myLeave.length === 0 ? (
