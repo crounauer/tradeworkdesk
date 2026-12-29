@@ -324,6 +324,7 @@ const blockRegistry: Record<string, BlockRendererFn> = {
   services_grid: (context) => <ServicesBlock content={context.content} pages={context.site?.pages} />,
   service_rates: (context) => render(ServiceRatesBlock, context),
   service_detail: renderDetailSection,
+  detail_section: renderDetailSection,
   contact_form: (context) => render(ContactFormBlock, context),
   contact: (context) => render(ContactFormBlock, context),
   testimonials: (context) => render(TestimonialsBlock, context),
@@ -526,9 +527,9 @@ export default function BlockRenderer({ block, websiteId, theme, tenantId, compa
 
   const content = {
     ...base,
-    ...companyBase,
     ...(fallbackContent || {}),
     ...rawContent,
+    ...companyBase,
     ...(tenantId ? { tenant_id: tenantId } : {}),
     ...(websiteId ? { website_id: websiteId } : {}),
     ...(normalizedType === "online_booking" || normalizedType === "booking"

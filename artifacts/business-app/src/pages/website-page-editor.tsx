@@ -4938,8 +4938,10 @@ function BlockEditor({
                       <div style={{ display: "grid", gap: 10, gridTemplateColumns: previewColumns }}>
                         {products.slice(0, layoutVariant === "feature-spotlight" ? 2 : 4).map((product, index) => (
                           <article key={index} style={{ border: `1px solid ${borderColor}`, borderRadius: 12, background: cardBg, padding: 10, display: "grid", gap: 8 }}>
-                            <div style={{ borderRadius: 10, background: "#e2e8f0", minHeight: 100, display: "grid", placeItems: "center", color: "#64748b", fontSize: "0.75rem" }}>
-                              {product.image_url ? "Product Image" : "Image Placeholder"}
+                            <div style={{ borderRadius: 10, background: "#e2e8f0", minHeight: 100, overflow: "hidden", display: "grid", placeItems: "center", color: "#64748b", fontSize: "0.75rem" }}>
+                              {product.image_url ? (
+                                <img src={product.image_url} alt={product.title || "Product"} style={{ width: "100%", height: 140, objectFit: "cover", display: "block" }} />
+                              ) : "Image not set"}
                             </div>
                             {product.badge_text ? (
                               <span style={{ display: "inline-flex", width: "fit-content", borderRadius: 9999, padding: "3px 8px", fontSize: "0.7rem", fontWeight: 700, background: accentColor, color: "#111827" }}>
