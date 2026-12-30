@@ -727,6 +727,16 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
       updates.google_client_secret = null;
     }
   }
+  if ("google_client_id" in updates) {
+    const clientId = String(updates.google_client_id || "").trim();
+    if (clientId && !clientId.endsWith(".apps.googleusercontent.com")) {
+      res.status(400).json({
+        error: "Google Client ID must be an OAuth web client ID ending in .apps.googleusercontent.com. Service account emails and IDs are not supported.",
+      });
+      return;
+    }
+    updates.google_client_id = clientId || null;
+  }
 
   for (const urlField of ["rates_url", "trading_terms_url", "website"] as const) {
     const val = updates[urlField];

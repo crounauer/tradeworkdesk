@@ -49,7 +49,7 @@ type GoogleCalendarStatus = {
   event_count: number;
 };
 
-function GoogleCalendarConnectionPanel() {
+function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clientId: string }) {
   const popup = useRef<Window | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -57,8 +57,18 @@ function GoogleCalendarConnectionPanel() {
     queryKey: ["/api/admin/google-calendar/status"],
     queryFn: async () => {
       const response = await fetch("/api/admin/google-calendar/status");
-      const body = await response.json() as GoogleCalendarStatus & { error?: string };
-      if (!response.ok) throw new Error(body.error || "Could not load Google Calendar status.");
+      const text = await response.text();
+      let body: (GoogleCalendarStatus & { error?: string }) | undefined;
+      try {
+        body = text ? JSON.parse(text) as GoogleCalendarStatus & { error?: string } : undefined;
+      } catch {
+        if (response.status === 404) {
+          throw new Error("Google Calendar support is not available on the deployed API yet. Apply the database migration and deploy the API server.");
+        }
+        throw new Error("The Google Calendar service returned an invalid response. Try again after the API deployment completes.");
+      }
+      if (!response.ok) throw new Error(body?.error || "Could not load Google Calendar status.");
+      if (!body) throw new Error("Google Calendar status was empty.");
       return body;
     },
     retry: false,
@@ -66,8 +76,18 @@ function GoogleCalendarConnectionPanel() {
 
   const request = async (url: string, init?: RequestInit) => {
     const response = await fetch(url, init);
-    const body = response.status === 204 ? null : await response.json().catch(() => ({})) as { error?: string };
-    if (!response.ok) throw new Error(body?.error || `Request failed (${response.status}).`);
+    if (response.status === 204) return null;
+    const text = await response.text();
+    let body: { error?: string } = {};
+    try {
+      body = text ? JSON.parse(text) as { error?: string } : {};
+    } catch {
+      if (response.status === 404) {
+        throw new Error("Google Calendar support is not available on the deployed API yet. Apply the database migration and deploy the API server.");
+      }
+      throw new Error("The Google Calendar service returned an invalid response. Try again after the API deployment completes.");
+    }
+    if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
     return body;
   };
 
@@ -100,6 +120,11 @@ function GoogleCalendarConnectionPanel() {
 
   const connect = async () => {
     setMessage("");
+    const clientId = String(configuredClientId || "").trim();
+    if (clientId && !clientId.endsWith(".apps.googleusercontent.com")) {
+      setMessage("Use an OAuth web Client ID ending in .apps.googleusercontent.com. A service account email or ID will not work.");
+      return;
+    }
     const latest = await refetch();
     if (!latest.data?.enabled || !latest.data?.credentials_configured) {
       setMessage("Save the enabled setting, Client ID, and Client Secret before connecting.");
@@ -2442,7 +2467,7 @@ export default function AdminCompanySettings() {
                 <div className="flex justify-end pt-4">
                   {renderSectionSaveButton("Save calendar settings")}
                 </div>
-                <GoogleCalendarConnectionPanel />
+                <GoogleCalendarConnectionPanel clientId={String(watch("google_client_id") || "")} />
               </CardContent>
             </Card>
             <AccountingIntegrations />
