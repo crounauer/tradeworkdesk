@@ -155,11 +155,12 @@ test("MCP exposes only the expected tools and honours the per-tool switch", asyn
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
     "check_booking_availability", "find_approval_requests", "find_customers", "find_enquiries", "find_invoices", "find_jobs", "find_prices", "find_staff",
-    "get_customer", "get_job", "request_booking_approval", "request_email_approval", "request_invoice_approval", "request_move_job_approval",
-    "request_quote_approval",
+    "get_customer", "get_job", "request_booking_approval", "request_customer_approval", "request_email_approval", "request_enquiry_approval",
+    "request_invoice_approval", "request_move_job_approval", "request_quote_approval",
   ]);
   assert.deepEqual(tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name).sort(), [
-    "request_booking_approval", "request_email_approval", "request_invoice_approval", "request_move_job_approval", "request_quote_approval",
+    "request_booking_approval", "request_customer_approval", "request_email_approval", "request_enquiry_approval",
+    "request_invoice_approval", "request_move_job_approval", "request_quote_approval",
   ]);
 });
 

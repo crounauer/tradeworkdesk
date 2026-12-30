@@ -4,7 +4,7 @@ import type { Request } from "express";
 const MCP_PATH = "/api/mcp";
 // The only thing an assistant may write: a request that a person must then approve.
 const REQUEST_PATHS: ReadonlySet<string> = new Set(
-  ["job-invoice", "quote", "job", "move-job", "message"].map((path) => `/api/approval-requests/${path}`),
+  ["job-invoice", "quote", "customer", "enquiry", "job", "move-job", "message"].map((path) => `/api/approval-requests/${path}`),
 );
 const ADAPTER_HEADER = "x-twd-assistant-adapter";
 

@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { ApiError, Appliance, ApplianceDetail, ApprovalRequest, ApprovalRequestList, ApproveApprovalRequestBody, ApproveAssistantConnectionBody, AssistantConnectionList, BookingSlot, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateHeatPumpCommissioningRecordBody, CreateHeatPumpServiceRecordBody, CreateInvoiceBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobFromQuoteBody, CreateJobInternalInvoiceBody, CreateJobNoteBody, CreateJobTimeEntryBody, CreateJobTypeBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, CreatedJobFromQuote, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetBookingAvailabilityParams, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, HeatPumpCommissioningRecord, HeatPumpServiceRecord, InvoiceRecord, Job, JobCompletionReport, JobDetail, JobInternalInvoiceResult, JobNote, JobTimeEntry, JobType, ListAppliancesParams, ListApprovalRequestsParams, ListCustomersParams, ListFilesParams, ListJobTypesParams, ListJobsParams, ListJobsResponse, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, RequestJobApprovalBody, RequestJobInvoiceApprovalBody, RequestMessageApprovalBody, RequestMoveJobApprovalBody, RequestQuoteApprovalBody, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateHeatPumpCommissioningRecordBody, UpdateHeatPumpServiceRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateJobTimeEntryBody, UpdateJobTypeBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody } from "./api.schemas";
+import type { ApiError, Appliance, ApplianceDetail, ApprovalRequest, ApprovalRequestList, ApproveApprovalRequestBody, ApproveAssistantConnectionBody, AssistantConnectionList, BookingSlot, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateHeatPumpCommissioningRecordBody, CreateHeatPumpServiceRecordBody, CreateInvoiceBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobFromQuoteBody, CreateJobInternalInvoiceBody, CreateJobNoteBody, CreateJobTimeEntryBody, CreateJobTypeBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, CreatedJobFromQuote, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetBookingAvailabilityParams, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, HeatPumpCommissioningRecord, HeatPumpServiceRecord, InvoiceRecord, Job, JobCompletionReport, JobDetail, JobInternalInvoiceResult, JobNote, JobTimeEntry, JobType, ListAppliancesParams, ListApprovalRequestsParams, ListCustomersParams, ListFilesParams, ListJobTypesParams, ListJobsParams, ListJobsResponse, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, RequestCustomerApprovalBody, RequestEnquiryApprovalBody, RequestJobApprovalBody, RequestJobInvoiceApprovalBody, RequestMessageApprovalBody, RequestMoveJobApprovalBody, RequestQuoteApprovalBody, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateHeatPumpCommissioningRecordBody, UpdateHeatPumpServiceRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateJobTimeEntryBody, UpdateJobTypeBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -920,6 +920,63 @@ export declare const useRequestQuoteApproval: <TError = ErrorType<ApiError>, TCo
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof requestQuoteApproval>>, TError, {
     data: BodyType<RequestQuoteApprovalBody>;
+}, TContext>;
+/**
+ * Nothing happens until a person approves it.
+ * @summary Ask for approval to create a customer
+ */
+export declare const getRequestCustomerApprovalUrl: () => string;
+export declare const requestCustomerApproval: (requestCustomerApprovalBody: RequestCustomerApprovalBody, options?: RequestInit) => Promise<ApprovalRequest>;
+export declare const getRequestCustomerApprovalMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof requestCustomerApproval>>, TError, {
+        data: BodyType<RequestCustomerApprovalBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof requestCustomerApproval>>, TError, {
+    data: BodyType<RequestCustomerApprovalBody>;
+}, TContext>;
+export type RequestCustomerApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof requestCustomerApproval>>>;
+export type RequestCustomerApprovalMutationBody = BodyType<RequestCustomerApprovalBody>;
+export type RequestCustomerApprovalMutationError = ErrorType<ApiError>;
+/**
+ * @summary Ask for approval to create a customer
+ */
+export declare const useRequestCustomerApproval: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof requestCustomerApproval>>, TError, {
+        data: BodyType<RequestCustomerApprovalBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof requestCustomerApproval>>, TError, {
+    data: BodyType<RequestCustomerApprovalBody>;
+}, TContext>;
+/**
+ * Approval may also create or link a customer. It does not send an acknowledgement email.
+
+ * @summary Ask for approval to create an enquiry
+ */
+export declare const getRequestEnquiryApprovalUrl: () => string;
+export declare const requestEnquiryApproval: (requestEnquiryApprovalBody: RequestEnquiryApprovalBody, options?: RequestInit) => Promise<ApprovalRequest>;
+export declare const getRequestEnquiryApprovalMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof requestEnquiryApproval>>, TError, {
+        data: BodyType<RequestEnquiryApprovalBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof requestEnquiryApproval>>, TError, {
+    data: BodyType<RequestEnquiryApprovalBody>;
+}, TContext>;
+export type RequestEnquiryApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof requestEnquiryApproval>>>;
+export type RequestEnquiryApprovalMutationBody = BodyType<RequestEnquiryApprovalBody>;
+export type RequestEnquiryApprovalMutationError = ErrorType<ApiError>;
+/**
+ * @summary Ask for approval to create an enquiry
+ */
+export declare const useRequestEnquiryApproval: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof requestEnquiryApproval>>, TError, {
+        data: BodyType<RequestEnquiryApprovalBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof requestEnquiryApproval>>, TError, {
+    data: BodyType<RequestEnquiryApprovalBody>;
 }, TContext>;
 /**
  * Refused when the engineer already has a job or leave at that time. Nothing happens until a person approves it.

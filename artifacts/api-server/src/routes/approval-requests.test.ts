@@ -278,6 +278,56 @@ const move = { job_id: bookedJobId, date: "2098-06-09", time: "13:00" };
 const email = { customer_id: customerId, subject: "Your part has arrived", body: "Hi Jane,\n\nYour part is here." };
 const clash = { id: "other", job_id: "other", tenant_id: tenantA, assigned_technician_id: engineerId, job_ref: "JOB-0009", status: "scheduled", is_active: true, all_day: false, estimated_duration: 60 };
 
+test("an assistant can request a customer, but only approval creates it", async (t) => {
+  const { db, post, callTool } = await start(t);
+  const asked = await callTool("request_customer_approval", {
+    first_name: "Alice", last_name: "Green", business_name: "Green Plumbing",
+    email: "alice@private.test", phone: "07700 900456", postcode: "NE1 1AA",
+  });
+  assert.equal(asked.isError, false, asked.text);
+  assert.doesNotMatch(asked.text, /private\.test|07700/);
+  const { data } = JSON.parse(asked.text);
+  assert.equal(data.request.customer_name, "Alice Green");
+  assert.equal(db.customers.length, 1);
+
+  const approved = await post("office", `/approval-requests/${data.id}/approve`);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  assert.equal(db.customers.length, 2);
+  assert.equal(approved.body.customer_id, db.customers[1].id);
+  assert.deepEqual(
+    [db.customers[1].first_name, db.customers[1].last_name, db.customers[1].business_name, db.customers[1].email],
+    ["Alice", "Green", "Green Plumbing", "alice@private.test"],
+  );
+});
+
+test("an enquiry approval creates its linked customer without sending an acknowledgement", async (t) => {
+  const { db, post, callTool, emails } = await start(t);
+  const asked = await callTool("request_enquiry_approval", {
+    contact_name: "Chris Brown",
+    contact_email: "chris@private.test",
+    contact_phone: "07700 900789",
+    source: "email",
+    priority: "high",
+    description: "Please quote for a new boiler",
+    postcode: "NE2 2BB",
+  });
+  assert.equal(asked.isError, false, asked.text);
+  assert.doesNotMatch(asked.text, /private\.test|07700/);
+  assert.equal(db.enquiries.length, 1);
+  assert.equal(db.customers.length, 1);
+  const { data } = JSON.parse(asked.text);
+  assert.equal(data.request.creates_customer, true);
+
+  const approved = await post("office", `/approval-requests/${data.id}/approve`);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  assert.equal(db.enquiries.length, 2);
+  assert.equal(db.customers.length, 2);
+  assert.equal(db.enquiries[1].linked_customer_id, db.customers[1].id);
+  assert.equal(approved.body.enquiry_id, db.enquiries[1].id);
+  assert.equal(approved.body.customer_id, db.customers[1].id);
+  assert.equal(emails.length, 0);
+});
+
 test("a quote for a new enquiry adds the customer and creates a draft, only on approval", async (t) => {
   const { db, post, callTool, emails } = await start(t);
   const asked = await callTool("request_quote_approval", quote);
@@ -355,6 +405,9 @@ for (const [name, path, body, change] of [
   ["a move after someone else moved the job", "move-job", move, (db) => { Object.assign(db.jobs[1], { scheduled_date: "2098-06-05", scheduled_end_date: "2098-06-06" }); }],
   ["a move after the job is finished", "move-job", move, (db) => { db.jobs[1].status = "completed"; }],
   ["an email after the address changes", "message", email, (db) => { db.customers[0].email = "new@private.test"; }],
+  ["a customer after a duplicate is added", "customer", { first_name: "Alice", last_name: "Green", email: "alice@private.test" }, (db) => {
+    db.customers.push({ id: randomUUID(), tenant_id: tenantA, first_name: "Alice", last_name: "Green", email: "alice@private.test", is_active: true });
+  }],
 ] as [string, string, Row, (db: Record<string, Row[]>) => void][]) {
   test(`approval is refused for ${name}`, async (t) => {
     const { db, post, emails } = await start(t);
@@ -388,6 +441,8 @@ test("requests that cannot work are refused with a reason the assistant can act 
   assert.match(await ask("message", email), /^400 .*no email address/);
   for (const path of ["quote", "job", "move-job", "message"]) {
     assert.match(await ask(path, { quote, job: booking, "move-job": move, message: email }[path]!, "outsider"), /^404/, `${path} stays within the company`);
+  }
+  for (const path of ["quote", "customer", "enquiry", "job", "move-job", "message"]) {
     assert.match(await ask(path, {}, "technician"), /^403/);
   }
   assert.equal(db.approval_requests.length, 0);

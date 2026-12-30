@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
-  RequestJobApprovalBody, RequestJobInvoiceApprovalBody, RequestMessageApprovalBody, RequestMoveJobApprovalBody, RequestQuoteApprovalBody,
+  RequestCustomerApprovalBody, RequestEnquiryApprovalBody, RequestJobApprovalBody, RequestJobInvoiceApprovalBody,
+  RequestMessageApprovalBody, RequestMoveJobApprovalBody, RequestQuoteApprovalBody,
 } from "@workspace/api-zod";
 import { calculateInvoiceTotals } from "@workspace/api-zod/invoice-totals";
 import type { z } from "zod";
@@ -33,6 +34,8 @@ export interface ApprovalResult {
   invoice_id?: string;
   invoice_number?: string;
   job_id?: string;
+  customer_id?: string;
+  enquiry_id?: string;
 }
 
 export interface MessageEdits {
@@ -320,6 +323,132 @@ const createQuote: ApprovalAction = {
   },
 };
 
+// ─── Customers and enquiries ───────────────────────────────────────────────
+
+const createCustomer: ApprovalAction = {
+  roles: OFFICE_ROLES,
+  needsInvoicing: false,
+  acceptsEdits: false,
+  describe: ({ customer_name }) => ({ customer_name }),
+  async prepare(raw, { tenantId, call }) {
+    const { replaces: _replaces, ...parsed } = parse(RequestCustomerApprovalBody, raw);
+    const input = Object.fromEntries(Object.entries(parsed).map(([key, value]) => [
+      key, typeof value === "string" ? value.trim() || undefined : value,
+    ])) as z.output<typeof RequestCustomerApprovalBody>;
+    if (!input.first_name || !input.last_name) fail(400, "First name and last name are required");
+
+    const duplicate = await findMatchingCustomer(supabaseAdmin, tenantId, input);
+    if (duplicate) fail(409, `A matching customer already exists (${duplicate.first_name} ${duplicate.last_name}). Use that customer instead.`);
+
+    const customerName = [input.title, input.first_name, input.last_name].filter(Boolean).join(" ")
+      || String(input.business_name || "New customer");
+    const preview = {
+      customer_id: null,
+      customer_name: customerName,
+      title: input.title ?? null,
+      business_name: input.business_name ?? null,
+      first_name: input.first_name,
+      last_name: input.last_name,
+      email: input.email ?? null,
+      phone: input.phone ?? null,
+      mobile: input.mobile ?? null,
+      address: addressOf(input) || null,
+      notes: input.notes ?? null,
+      warnings: input.email || input.phone || input.mobile ? [] : ["no phone or email address"],
+    };
+    return {
+      entityId: idFrom(sha256(input)),
+      input,
+      preview,
+      fingerprint: sha256({ input, preview }),
+      async execute() {
+        const customer = await call("POST", "/customers", input);
+        return {
+          result: { customer_id: String(customer.id) },
+          preview: { ...preview, customer_id: String(customer.id) },
+        };
+      },
+    };
+  },
+};
+
+const createEnquiry: ApprovalAction = {
+  roles: OFFICE_ROLES,
+  needsInvoicing: false,
+  acceptsEdits: false,
+  describe: ({ customer_name, source }) => ({ customer_name, source }),
+  async prepare(raw, { tenantId, call }) {
+    const { replaces: _replaces, ...parsed } = parse(RequestEnquiryApprovalBody, raw);
+    const input = Object.fromEntries(Object.entries(parsed).map(([key, value]) => [
+      key, typeof value === "string" ? value.trim() || undefined : value,
+    ])) as z.output<typeof RequestEnquiryApprovalBody>;
+    if (!input.contact_name) fail(400, "Contact name is required");
+
+    const source = input.source ?? "other";
+    const priority = input.priority ?? "medium";
+    const normalizedInput = { ...input, source, priority };
+    let customer: Row | null = null;
+    let createsCustomer = false;
+    if (input.linked_customer_id) {
+      customer = await loadCustomer(input.linked_customer_id, tenantId);
+    } else {
+      const [firstName, ...rest] = input.contact_name.split(/\s+/);
+      const duplicate = await findMatchingCustomer(supabaseAdmin, tenantId, {
+        first_name: firstName,
+        last_name: rest.join(" ") || "-",
+        email: input.contact_email,
+        phone: input.contact_phone,
+        address_line1: input.address_line1,
+        postcode: input.postcode,
+      });
+      if (duplicate) customer = await loadCustomer(duplicate.id, tenantId);
+      else createsCustomer = true;
+    }
+
+    const preview = {
+      enquiry_id: null,
+      customer_id: customer?.id ?? null,
+      customer_name: customer ? getCustomerDisplayName(customer) : input.contact_name,
+      contact_name: input.contact_name,
+      contact_email: input.contact_email ?? null,
+      contact_phone: input.contact_phone ?? null,
+      source,
+      priority,
+      description: input.description ?? null,
+      notes: input.notes ?? null,
+      address: addressOf(input) || null,
+      creates_customer: createsCustomer,
+      warnings: [
+        ...(createsCustomer ? ["a customer will also be created"] : []),
+        ...(!input.contact_email && !input.contact_phone ? ["no phone or email address"] : []),
+        ...(!input.description ? ["no work description"] : []),
+      ],
+    };
+    return {
+      entityId: idFrom(sha256(input)),
+      input: normalizedInput,
+      preview,
+      fingerprint: sha256({ input: normalizedInput, preview }),
+      async execute() {
+        const enquiry = await call("POST", "/enquiries", {
+          ...normalizedInput,
+          send_acknowledgement_email: false,
+        });
+        const enquiryId = String(enquiry.id);
+        const customerId = String(enquiry.linked_customer_id || customer?.id || "");
+        return {
+          result: { enquiry_id: enquiryId, ...(customerId ? { customer_id: customerId } : {}) },
+          preview: {
+            ...preview,
+            enquiry_id: enquiryId,
+            customer_id: customerId || null,
+          },
+        };
+      },
+    };
+  },
+};
+
 // ─── Bookings ───────────────────────────────────────────────────────────────
 
 function checkDate(date: string): void {
@@ -560,6 +689,8 @@ const sendMessage: ApprovalAction = {
 export const APPROVAL_ACTIONS: Readonly<Record<string, ApprovalAction>> = {
   create_job_invoice: createJobInvoice,
   create_quote: createQuote,
+  create_customer: createCustomer,
+  create_enquiry: createEnquiry,
   create_job: createJob,
   move_job: moveJob,
   send_message: sendMessage,

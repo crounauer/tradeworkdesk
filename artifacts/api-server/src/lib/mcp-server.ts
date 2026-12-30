@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
-  RequestJobApprovalBody, RequestMessageApprovalBody, RequestMoveJobApprovalBody, RequestQuoteApprovalBody,
+  RequestCustomerApprovalBody, RequestEnquiryApprovalBody, RequestJobApprovalBody, RequestMessageApprovalBody,
+  RequestMoveJobApprovalBody, RequestQuoteApprovalBody,
 } from "@workspace/api-zod";
 import { adapterHeaders } from "./assistant-access";
 
@@ -93,12 +94,13 @@ export function hideContactDetails(value: unknown): string | undefined {
 const APPROVAL_PREVIEW_FIELDS = [
   "job_id", "job_ref", "enquiry_id", "customer_id", "customer_name", "property_address", "currency", "subtotal", "vat_rate", "vat_amount", "total",
   "job_type", "service_name", "priority", "description", "schedule", "from", "to", "subject", "body", "edited", "warnings",
+  "business_name", "address", "source", "contact_name", "creates_customer",
 ] as const;
 
 function approvalSummary(request: Row): Row {
   const preview = asRow(request.preview);
   return {
-    ...pick(request, ["id", "action", "status", "created_at", "expires_at", "decided_at", "invoice_id", "invoice_number", "job_id", "error"]),
+    ...pick(request, ["id", "action", "status", "created_at", "expires_at", "decided_at", "invoice_id", "invoice_number", "job_id", "customer_id", "enquiry_id", "error"]),
     request: {
       ...pick(preview, APPROVAL_PREVIEW_FIELDS),
       ...(preview.new_customer ? { creates_customer: true } : {}),
@@ -124,7 +126,7 @@ export function createMcpServer(context: McpContext): McpServer {
     { name: "tradeworkdesk", version: "0.1.0" },
     {
       instructions:
-        "Look up the signed-in user's TradeWorkDesk company data, and prepare draft invoices, draft quotes, bookings, job moves and customer emails. " +
+        "Look up the signed-in user's TradeWorkDesk company data, and prepare draft invoices, draft quotes, customers, enquiries, bookings, job moves and customer emails. " +
         "Everything you prepare waits for a person to approve it in TradeWorkDesk. You cannot approve requests or change anything directly. " +
         "Use the request tools instead of writing invoices, quotes or emails yourself, unless the user only wants wording to read. " +
         "Before requesting, make sure you have the right customer and that the user agrees with prices, dates and wording. Never guess a price: use find_prices or ask. " +
@@ -352,6 +354,24 @@ export function createMcpServer(context: McpContext): McpServer {
   }
 
   addRequestTool(
+    "request_customer_approval",
+    "Request a customer",
+    "Prepare a new customer from confirmed contact and address details. Refused if a matching customer already exists; use find_customers first. " +
+      "Approving creates the customer.",
+    "customer",
+    RequestCustomerApprovalBody.shape,
+  );
+
+  addRequestTool(
+    "request_enquiry_approval",
+    "Request an enquiry",
+    "Prepare an enquiry from a phone, email or other lead. Use linked_customer_id for an existing customer found with find_customers. " +
+      "Approval can also create a customer when none matches. It does not send an acknowledgement email.",
+    "enquiry",
+    RequestEnquiryApprovalBody.shape,
+  );
+
+  addRequestTool(
     "request_quote_approval",
     "Request a draft quote",
     "Prepare a draft quote for an enquiry (enquiry_id) or an existing customer (customer_id). Prices exclude VAT. " +
@@ -456,7 +476,7 @@ export function createMcpServer(context: McpContext): McpServer {
   addTool(
     "find_approval_requests",
     "Find approval requests",
-    "List requests for invoices, quotes, bookings, moves and emails, and whether a person has approved or rejected them. Needs an office or finance role. Read-only.",
+    "List requests for invoices, quotes, customers, enquiries, bookings, moves and emails, and whether a person has approved or rejected them. Needs an office or finance role. Read-only.",
     { waiting_only: z.boolean().default(false).describe("Only requests still waiting for a decision") },
     async ({ waiting_only }) => {
       const body = asRow(await apiGet("/approval-requests", { status: waiting_only ? "pending" : undefined }));

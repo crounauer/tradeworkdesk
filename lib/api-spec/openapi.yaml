@@ -1048,6 +1048,87 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /approval-requests/customer:
+    post:
+      operationId: requestCustomerApproval
+      tags: [approvals]
+      summary: Ask for approval to create a customer
+      description: Nothing happens until a person approves it.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestCustomerApprovalBody"
+      responses:
+        "200":
+          description: The same request is already waiting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "201":
+          description: Request recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "400":
+          description: Invalid customer details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: A matching customer already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /approval-requests/enquiry:
+    post:
+      operationId: requestEnquiryApproval
+      tags: [approvals]
+      summary: Ask for approval to create an enquiry
+      description: >
+        Approval may also create or link a customer. It does not send an acknowledgement email.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestEnquiryApprovalBody"
+      responses:
+        "200":
+          description: The same request is already waiting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "201":
+          description: Request recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "400":
+          description: Invalid enquiry details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Linked customer not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /approval-requests/job:
     post:
       operationId: requestJobApproval
@@ -2871,6 +2952,45 @@ components:
         item_type: { type: string, enum: [product, service, labour, other] }
         price_list_id: { type: string, format: uuid, description: The product or service this price came from. }
 
+    RequestCustomerApprovalBody:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        title: { type: string, maxLength: 50 }
+        business_name: { type: string, maxLength: 200 }
+        first_name: { type: string, minLength: 1, maxLength: 100 }
+        last_name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, maxLength: 320 }
+        phone: { type: string, maxLength: 50 }
+        mobile: { type: string, maxLength: 50 }
+        address_line1: { type: string, maxLength: 200 }
+        address_line2: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 100 }
+        county: { type: string, maxLength: 100 }
+        postcode: { type: string, maxLength: 20 }
+        notes: { type: string, maxLength: 4000 }
+        replaces: { $ref: "#/components/schemas/ApprovalReplaces" }
+
+    RequestEnquiryApprovalBody:
+      type: object
+      required: [contact_name]
+      properties:
+        contact_name: { type: string, minLength: 1, maxLength: 200 }
+        contact_phone: { type: string, maxLength: 50 }
+        contact_email: { type: string, maxLength: 320 }
+        source:
+          type: string
+          enum: [phone, email, text, facebook, whatsapp, messenger, website, website_contact_form, website_free_survey, referral, other]
+        description: { type: string, maxLength: 4000 }
+        notes: { type: string, maxLength: 4000 }
+        address_line1: { type: string, maxLength: 200 }
+        address_line2: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 100 }
+        postcode: { type: string, maxLength: 20 }
+        priority: { type: string, enum: [low, medium, high, urgent] }
+        linked_customer_id: { type: string, format: uuid }
+        replaces: { $ref: "#/components/schemas/ApprovalReplaces" }
+
     RequestJobApprovalBody:
       type: object
       required: [customer_id, property_id, job_type, date]
@@ -2950,6 +3070,41 @@ components:
         total: { type: number }
         works_order: { type: ["string", "null"] }
         customer_notes: { type: ["string", "null"] }
+        warnings: { type: array, items: { type: string } }
+
+    ApprovalCustomerPreview:
+      type: object
+      required: [customer_id, customer_name, title, business_name, first_name, last_name, email, phone, mobile, address, notes, warnings]
+      properties:
+        customer_id: { type: ["string", "null"], format: uuid }
+        customer_name: { type: string }
+        title: { type: ["string", "null"] }
+        business_name: { type: ["string", "null"] }
+        first_name: { type: string }
+        last_name: { type: string }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        mobile: { type: ["string", "null"] }
+        address: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        warnings: { type: array, items: { type: string } }
+
+    ApprovalEnquiryPreview:
+      type: object
+      required: [enquiry_id, customer_id, customer_name, contact_name, contact_email, contact_phone, source, priority, description, notes, address, creates_customer, warnings]
+      properties:
+        enquiry_id: { type: ["string", "null"], format: uuid }
+        customer_id: { type: ["string", "null"], format: uuid }
+        customer_name: { type: string }
+        contact_name: { type: string }
+        contact_email: { type: ["string", "null"] }
+        contact_phone: { type: ["string", "null"] }
+        source: { type: string }
+        priority: { type: string }
+        description: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        address: { type: ["string", "null"] }
+        creates_customer: { type: boolean }
         warnings: { type: array, items: { type: string } }
 
     ApprovalSchedule:
@@ -3040,7 +3195,7 @@ components:
 
     ApprovalRequestBase:
       type: object
-      required: [id, status, requested_by_name, requested_by_assistant, decided_by_name, decided_at, invoice_id, invoice_number, job_id, error, expires_at, created_at]
+      required: [id, status, requested_by_name, requested_by_assistant, decided_by_name, decided_at, invoice_id, invoice_number, job_id, customer_id, enquiry_id, error, expires_at, created_at]
       properties:
         id: { type: string, format: uuid }
         status:
@@ -3056,6 +3211,8 @@ components:
         invoice_id: { type: ["string", "null"], format: uuid }
         invoice_number: { type: ["string", "null"], description: The invoice or quote that was created. }
         job_id: { type: ["string", "null"], format: uuid, description: The job that was booked or moved. }
+        customer_id: { type: ["string", "null"], format: uuid, description: The customer that was created. }
+        enquiry_id: { type: ["string", "null"], format: uuid, description: The enquiry that was created. }
         error: { type: ["string", "null"] }
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
@@ -3087,6 +3244,24 @@ components:
             action: { type: string, enum: [create_job] }
             preview: { $ref: "#/components/schemas/ApprovalJobPreview" }
 
+    CustomerApprovalRequest:
+      allOf:
+        - $ref: "#/components/schemas/ApprovalRequestBase"
+        - type: object
+          required: [action, preview]
+          properties:
+            action: { type: string, enum: [create_customer] }
+            preview: { $ref: "#/components/schemas/ApprovalCustomerPreview" }
+
+    EnquiryApprovalRequest:
+      allOf:
+        - $ref: "#/components/schemas/ApprovalRequestBase"
+        - type: object
+          required: [action, preview]
+          properties:
+            action: { type: string, enum: [create_enquiry] }
+            preview: { $ref: "#/components/schemas/ApprovalEnquiryPreview" }
+
     MoveJobApprovalRequest:
       allOf:
         - $ref: "#/components/schemas/ApprovalRequestBase"
@@ -3110,6 +3285,8 @@ components:
         - $ref: "#/components/schemas/InvoiceApprovalRequest"
         - $ref: "#/components/schemas/QuoteApprovalRequest"
         - $ref: "#/components/schemas/JobApprovalRequest"
+        - $ref: "#/components/schemas/CustomerApprovalRequest"
+        - $ref: "#/components/schemas/EnquiryApprovalRequest"
         - $ref: "#/components/schemas/MoveJobApprovalRequest"
         - $ref: "#/components/schemas/MessageApprovalRequest"
 

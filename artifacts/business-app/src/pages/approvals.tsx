@@ -60,6 +60,10 @@ function wording(request: ApprovalRequest): { title: string; approve: string; bu
       return { title: `Draft invoice for ${name}`, approve: "Approve and create draft", busy: "Creating draft...", effect: "Approving creates a draft. Nothing is sent to the customer.", done: "Draft invoice created", doneDetail: "It has not been sent to the customer." };
     case "create_quote":
       return { title: `Draft quote for ${name}`, approve: "Approve and create draft", busy: "Creating draft...", effect: `Approving creates a draft quote${request.preview.customer_id ? "" : " and adds the customer"}. Nothing is sent.`, done: "Draft quote created", doneDetail: "It has not been sent to the customer." };
+    case "create_customer":
+      return { title: `New customer: ${name}`, approve: "Approve and create customer", busy: "Creating customer...", effect: "Approving adds this customer. Nothing is sent to them.", done: "Customer created", doneDetail: "The customer has been added." };
+    case "create_enquiry":
+      return { title: `New enquiry from ${name}`, approve: "Approve and create enquiry", busy: "Creating enquiry...", effect: `Approving creates the enquiry${request.preview.creates_customer ? " and adds a customer" : ""}. It does not send an acknowledgement email.`, done: "Enquiry created", doneDetail: "No acknowledgement email was sent." };
     case "create_job":
       return { title: `Book a job for ${name}`, approve: "Approve and book", busy: "Booking...", effect: "Approving books the job and tells the engineer. It does not message the customer, but any automatic reminders you use will still go out.", done: "Job booked", doneDetail: "The customer has not been told." };
     case "move_job":
@@ -151,6 +155,28 @@ function Details({ request }: { request: ApprovalRequest }): ReactNode {
         </>
       );
     }
+    case "create_customer": {
+      const { preview } = request;
+      return <Notes items={[
+        ["Business name", preview.business_name],
+        ["Email", preview.email],
+        ["Phone", [preview.phone, preview.mobile].filter(Boolean).join("\n")],
+        ["Address", preview.address],
+        ["Notes", preview.notes],
+      ]} />;
+    }
+    case "create_enquiry": {
+      const { preview } = request;
+      return <Notes items={[
+        ["Source", preview.source],
+        ["Priority", preview.priority],
+        ["Email", preview.contact_email],
+        ["Phone", preview.contact_phone],
+        ["Address", preview.address],
+        ["Description", preview.description],
+        ["Notes", preview.notes],
+      ]} />;
+    }
     case "create_job": {
       const { preview } = request;
       return (
@@ -210,6 +236,10 @@ function subject(request: ApprovalRequest): { href: string; label: string } | nu
     case "create_quote":
     case "send_message":
       if (request.preview.enquiry_id) return { href: `/enquiries/${request.preview.enquiry_id}`, label: "Enquiry" };
+      return request.preview.customer_id ? { href: `/customers/${request.preview.customer_id}`, label: "Customer" } : null;
+    case "create_customer":
+      return request.preview.customer_id ? { href: `/customers/${request.preview.customer_id}`, label: "Customer" } : null;
+    case "create_enquiry":
       return request.preview.customer_id ? { href: `/customers/${request.preview.customer_id}`, label: "Customer" } : null;
     case "create_job":
       return { href: `/customers/${request.preview.customer_id}`, label: "Customer" };
@@ -293,6 +323,8 @@ function PendingRequest({ request }: { request: ApprovalRequest }) {
 function outcomeLink(request: ApprovalRequest): { href: string; label: string } | null {
   if (request.invoice_id) return { href: `/invoices/${request.invoice_id}`, label: `Open ${request.invoice_number}` };
   if (request.job_id) return { href: `/jobs/${request.job_id}`, label: "Open job" };
+  if (request.enquiry_id) return { href: `/enquiries/${request.enquiry_id}`, label: "Open enquiry" };
+  if (request.customer_id) return { href: `/customers/${request.customer_id}`, label: "Open customer" };
   return null;
 }
 
@@ -349,7 +381,7 @@ export default function Approvals() {
               <Card className="flex flex-col items-center p-8 text-center">
                 <ClipboardCheck className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
                 <p className="mt-3 font-medium">Nothing waiting for approval</p>
-                <p className="mt-1 text-sm text-muted-foreground">Ask your assistant to draft a quote or invoice, book or move a job, or write to a customer, and it will appear here.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Ask your assistant to prepare a quote, invoice, customer, enquiry or job, and it will appear here.</p>
               </Card>
             )}
           </section>

@@ -88,6 +88,8 @@ import type {
   Profile,
   Property,
   PropertyDetail,
+  RequestCustomerApprovalBody,
+  RequestEnquiryApprovalBody,
   RequestJobApprovalBody,
   RequestJobInvoiceApprovalBody,
   RequestMessageApprovalBody,
@@ -3142,6 +3144,183 @@ export const useRequestQuoteApproval = <
   TContext
 > => {
   return useMutation(getRequestQuoteApprovalMutationOptions(options));
+};
+
+/**
+ * Nothing happens until a person approves it.
+ * @summary Ask for approval to create a customer
+ */
+export const getRequestCustomerApprovalUrl = () => {
+  return `/api/approval-requests/customer`;
+};
+
+export const requestCustomerApproval = async (
+  requestCustomerApprovalBody: RequestCustomerApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestCustomerApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestCustomerApprovalBody),
+  });
+};
+
+export const getRequestCustomerApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestCustomerApproval>>,
+    TError,
+    { data: BodyType<RequestCustomerApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestCustomerApproval>>,
+  TError,
+  { data: BodyType<RequestCustomerApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestCustomerApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestCustomerApproval>>,
+    { data: BodyType<RequestCustomerApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestCustomerApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestCustomerApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestCustomerApproval>>
+>;
+export type RequestCustomerApprovalMutationBody =
+  BodyType<RequestCustomerApprovalBody>;
+export type RequestCustomerApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to create a customer
+ */
+export const useRequestCustomerApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestCustomerApproval>>,
+    TError,
+    { data: BodyType<RequestCustomerApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestCustomerApproval>>,
+  TError,
+  { data: BodyType<RequestCustomerApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestCustomerApprovalMutationOptions(options));
+};
+
+/**
+ * Approval may also create or link a customer. It does not send an acknowledgement email.
+
+ * @summary Ask for approval to create an enquiry
+ */
+export const getRequestEnquiryApprovalUrl = () => {
+  return `/api/approval-requests/enquiry`;
+};
+
+export const requestEnquiryApproval = async (
+  requestEnquiryApprovalBody: RequestEnquiryApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestEnquiryApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestEnquiryApprovalBody),
+  });
+};
+
+export const getRequestEnquiryApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestEnquiryApproval>>,
+    TError,
+    { data: BodyType<RequestEnquiryApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestEnquiryApproval>>,
+  TError,
+  { data: BodyType<RequestEnquiryApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestEnquiryApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestEnquiryApproval>>,
+    { data: BodyType<RequestEnquiryApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestEnquiryApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestEnquiryApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestEnquiryApproval>>
+>;
+export type RequestEnquiryApprovalMutationBody =
+  BodyType<RequestEnquiryApprovalBody>;
+export type RequestEnquiryApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to create an enquiry
+ */
+export const useRequestEnquiryApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestEnquiryApproval>>,
+    TError,
+    { data: BodyType<RequestEnquiryApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestEnquiryApproval>>,
+  TError,
+  { data: BodyType<RequestEnquiryApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestEnquiryApprovalMutationOptions(options));
 };
 
 /**

@@ -89,6 +89,8 @@ async function toResponse(rows: ApprovalRow[], tenantId: string) {
     invoice_id: row.result?.invoice_id ?? null,
     invoice_number: row.result?.invoice_number ?? null,
     job_id: row.result?.job_id ?? null,
+    customer_id: row.result?.customer_id ?? null,
+    enquiry_id: row.result?.enquiry_id ?? null,
     error: row.result?.error ?? null,
     expires_at: row.expires_at,
     created_at: row.created_at,
@@ -225,7 +227,8 @@ async function requestApproval(action: string, req: AuthenticatedRequest, res: R
 }
 
 for (const [path, action] of [
-  ["job-invoice", "create_job_invoice"], ["quote", "create_quote"], ["job", "create_job"], ["move-job", "move_job"], ["message", "send_message"],
+  ["job-invoice", "create_job_invoice"], ["quote", "create_quote"], ["customer", "create_customer"],
+  ["enquiry", "create_enquiry"], ["job", "create_job"], ["move-job", "move_job"], ["message", "send_message"],
 ] as const) {
   router.post(`/approval-requests/${path}`, ...protect, (req: AuthenticatedRequest, res) => requestApproval(action, req, res));
 }

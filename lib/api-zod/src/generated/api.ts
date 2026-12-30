@@ -2432,6 +2432,16 @@ export const ListApprovalRequestsResponse = zod.object({
             .uuid()
             .nullable()
             .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
           error: zod.string().nullable(),
           expires_at: zod.coerce.date(),
           created_at: zod.coerce.date(),
@@ -2503,6 +2513,16 @@ export const ListApprovalRequestsResponse = zod.object({
             .uuid()
             .nullable()
             .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
           error: zod.string().nullable(),
           expires_at: zod.coerce.date(),
           created_at: zod.coerce.date(),
@@ -2579,6 +2599,16 @@ export const ListApprovalRequestsResponse = zod.object({
             .uuid()
             .nullable()
             .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
           error: zod.string().nullable(),
           expires_at: zod.coerce.date(),
           created_at: zod.coerce.date(),
@@ -2635,6 +2665,143 @@ export const ListApprovalRequestsResponse = zod.object({
             .uuid()
             .nullable()
             .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
+          error: zod.string().nullable(),
+          expires_at: zod.coerce.date(),
+          created_at: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            action: zod.enum(["create_customer"]),
+            preview: zod.object({
+              customer_id: zod.string().uuid().nullable(),
+              customer_name: zod.string(),
+              title: zod.string().nullable(),
+              business_name: zod.string().nullable(),
+              first_name: zod.string(),
+              last_name: zod.string(),
+              email: zod.string().nullable(),
+              phone: zod.string().nullable(),
+              mobile: zod.string().nullable(),
+              address: zod.string().nullable(),
+              notes: zod.string().nullable(),
+              warnings: zod.array(zod.string()),
+            }),
+          }),
+        ),
+      zod
+        .object({
+          id: zod.string().uuid(),
+          status: zod
+            .enum([
+              "pending",
+              "approved",
+              "completed",
+              "rejected",
+              "outdated",
+              "expired",
+              "failed",
+            ])
+            .describe(
+              "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+            ),
+          requested_by_name: zod.string().nullable(),
+          requested_by_assistant: zod.boolean(),
+          decided_by_name: zod.string().nullable(),
+          decided_at: zod.coerce.date().nullable(),
+          invoice_id: zod.string().uuid().nullable(),
+          invoice_number: zod
+            .string()
+            .nullable()
+            .describe("The invoice or quote that was created."),
+          job_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
+          error: zod.string().nullable(),
+          expires_at: zod.coerce.date(),
+          created_at: zod.coerce.date(),
+        })
+        .and(
+          zod.object({
+            action: zod.enum(["create_enquiry"]),
+            preview: zod.object({
+              enquiry_id: zod.string().uuid().nullable(),
+              customer_id: zod.string().uuid().nullable(),
+              customer_name: zod.string(),
+              contact_name: zod.string(),
+              contact_email: zod.string().nullable(),
+              contact_phone: zod.string().nullable(),
+              source: zod.string(),
+              priority: zod.string(),
+              description: zod.string().nullable(),
+              notes: zod.string().nullable(),
+              address: zod.string().nullable(),
+              creates_customer: zod.boolean(),
+              warnings: zod.array(zod.string()),
+            }),
+          }),
+        ),
+      zod
+        .object({
+          id: zod.string().uuid(),
+          status: zod
+            .enum([
+              "pending",
+              "approved",
+              "completed",
+              "rejected",
+              "outdated",
+              "expired",
+              "failed",
+            ])
+            .describe(
+              "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+            ),
+          requested_by_name: zod.string().nullable(),
+          requested_by_assistant: zod.boolean(),
+          decided_by_name: zod.string().nullable(),
+          decided_at: zod.coerce.date().nullable(),
+          invoice_id: zod.string().uuid().nullable(),
+          invoice_number: zod
+            .string()
+            .nullable()
+            .describe("The invoice or quote that was created."),
+          job_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
           error: zod.string().nullable(),
           expires_at: zod.coerce.date(),
           created_at: zod.coerce.date(),
@@ -2695,6 +2862,16 @@ export const ListApprovalRequestsResponse = zod.object({
             .uuid()
             .nullable()
             .describe("The job that was booked or moved."),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The customer that was created."),
+          enquiry_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("The enquiry that was created."),
           error: zod.string().nullable(),
           expires_at: zod.coerce.date(),
           created_at: zod.coerce.date(),
@@ -2760,6 +2937,16 @@ export const RequestJobInvoiceApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -2831,6 +3018,16 @@ export const RequestJobInvoiceApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -2907,6 +3104,16 @@ export const RequestJobInvoiceApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -2963,6 +3170,143 @@ export const RequestJobInvoiceApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3023,6 +3367,16 @@ export const RequestJobInvoiceApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3145,6 +3499,16 @@ export const RequestQuoteApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3216,6 +3580,16 @@ export const RequestQuoteApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3292,6 +3666,16 @@ export const RequestQuoteApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3348,6 +3732,143 @@ export const RequestQuoteApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3408,6 +3929,1139 @@ export const RequestQuoteApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["send_message"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          to_email: zod.string(),
+          subject: zod.string(),
+          body: zod.string(),
+          edited: zod
+            .boolean()
+            .describe("The approver changed the wording before sending."),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+]);
+
+/**
+ * Nothing happens until a person approves it.
+ * @summary Ask for approval to create a customer
+ */
+export const requestCustomerApprovalBodyTitleMax = 50;
+
+export const requestCustomerApprovalBodyBusinessNameMax = 200;
+
+export const requestCustomerApprovalBodyFirstNameMax = 100;
+
+export const requestCustomerApprovalBodyLastNameMax = 100;
+
+export const requestCustomerApprovalBodyEmailMax = 320;
+
+export const requestCustomerApprovalBodyPhoneMax = 50;
+
+export const requestCustomerApprovalBodyMobileMax = 50;
+
+export const requestCustomerApprovalBodyAddressLine1Max = 200;
+
+export const requestCustomerApprovalBodyAddressLine2Max = 200;
+
+export const requestCustomerApprovalBodyCityMax = 100;
+
+export const requestCustomerApprovalBodyCountyMax = 100;
+
+export const requestCustomerApprovalBodyPostcodeMax = 20;
+
+export const requestCustomerApprovalBodyNotesMax = 4000;
+
+export const RequestCustomerApprovalBody = zod.object({
+  title: zod.string().max(requestCustomerApprovalBodyTitleMax).optional(),
+  business_name: zod
+    .string()
+    .max(requestCustomerApprovalBodyBusinessNameMax)
+    .optional(),
+  first_name: zod.string().min(1).max(requestCustomerApprovalBodyFirstNameMax),
+  last_name: zod.string().min(1).max(requestCustomerApprovalBodyLastNameMax),
+  email: zod.string().max(requestCustomerApprovalBodyEmailMax).optional(),
+  phone: zod.string().max(requestCustomerApprovalBodyPhoneMax).optional(),
+  mobile: zod.string().max(requestCustomerApprovalBodyMobileMax).optional(),
+  address_line1: zod
+    .string()
+    .max(requestCustomerApprovalBodyAddressLine1Max)
+    .optional(),
+  address_line2: zod
+    .string()
+    .max(requestCustomerApprovalBodyAddressLine2Max)
+    .optional(),
+  city: zod.string().max(requestCustomerApprovalBodyCityMax).optional(),
+  county: zod.string().max(requestCustomerApprovalBodyCountyMax).optional(),
+  postcode: zod.string().max(requestCustomerApprovalBodyPostcodeMax).optional(),
+  notes: zod.string().max(requestCustomerApprovalBodyNotesMax).optional(),
+  replaces: zod
+    .string()
+    .uuid()
+    .optional()
+    .describe("A waiting request of the same kind that this one corrects."),
+});
+
+export const RequestCustomerApprovalResponse = zod.union([
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_job_invoice"]),
+        preview: zod.object({
+          job_id: zod.string().uuid(),
+          job_ref: zod.string(),
+          customer_id: zod.string().uuid(),
+          customer_name: zod.string(),
+          currency: zod.string(),
+          lines: zod.array(
+            zod.object({
+              description: zod.string(),
+              quantity: zod.number(),
+              unit_price: zod.number(),
+              total: zod.number(),
+              to_order: zod
+                .boolean()
+                .describe(
+                  "Part is still to be ordered, so it is not charged yet.",
+                ),
+            }),
+          ),
+          subtotal: zod.number(),
+          vat_rate: zod.number(),
+          vat_amount: zod.number(),
+          total: zod.number(),
+          works_order: zod.string().nullable(),
+          customer_notes: zod.string().nullable(),
+          internal_notes: zod.string().nullable(),
+          warnings: zod
+            .array(zod.string())
+            .describe(
+              "Things the approver should check, such as lines with no price.",
+            ),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_quote"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("Null when approval creates the customer."),
+          customer_name: zod.string(),
+          new_customer: zod
+            .object({
+              email: zod.string().nullable(),
+              phone: zod.string().nullable(),
+              address: zod.string().nullable(),
+            })
+            .nullable()
+            .describe(
+              "Contact details for the customer that approval creates.",
+            ),
+          property_address: zod.string().nullable(),
+          currency: zod.string(),
+          lines: zod.array(
+            zod.object({
+              description: zod.string(),
+              quantity: zod.number(),
+              unit_price: zod.number(),
+              total: zod.number(),
+              from_price_list: zod.boolean(),
+            }),
+          ),
+          subtotal: zod.number(),
+          vat_rate: zod.number(),
+          vat_amount: zod.number(),
+          total: zod.number(),
+          works_order: zod.string().nullable(),
+          customer_notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_job"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid(),
+          customer_name: zod.string(),
+          property_address: zod.string(),
+          job_type: zod.string(),
+          service_name: zod.string().nullable(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          schedule: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["move_job"]),
+        preview: zod.object({
+          job_id: zod.string().uuid(),
+          job_ref: zod.string(),
+          customer_name: zod.string(),
+          property_address: zod.string(),
+          from: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          to: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["send_message"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          to_email: zod.string(),
+          subject: zod.string(),
+          body: zod.string(),
+          edited: zod
+            .boolean()
+            .describe("The approver changed the wording before sending."),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+]);
+
+/**
+ * Approval may also create or link a customer. It does not send an acknowledgement email.
+
+ * @summary Ask for approval to create an enquiry
+ */
+export const requestEnquiryApprovalBodyContactNameMax = 200;
+
+export const requestEnquiryApprovalBodyContactPhoneMax = 50;
+
+export const requestEnquiryApprovalBodyContactEmailMax = 320;
+
+export const requestEnquiryApprovalBodyDescriptionMax = 4000;
+
+export const requestEnquiryApprovalBodyNotesMax = 4000;
+
+export const requestEnquiryApprovalBodyAddressLine1Max = 200;
+
+export const requestEnquiryApprovalBodyAddressLine2Max = 200;
+
+export const requestEnquiryApprovalBodyCityMax = 100;
+
+export const requestEnquiryApprovalBodyPostcodeMax = 20;
+
+export const RequestEnquiryApprovalBody = zod.object({
+  contact_name: zod
+    .string()
+    .min(1)
+    .max(requestEnquiryApprovalBodyContactNameMax),
+  contact_phone: zod
+    .string()
+    .max(requestEnquiryApprovalBodyContactPhoneMax)
+    .optional(),
+  contact_email: zod
+    .string()
+    .max(requestEnquiryApprovalBodyContactEmailMax)
+    .optional(),
+  source: zod
+    .enum([
+      "phone",
+      "email",
+      "text",
+      "facebook",
+      "whatsapp",
+      "messenger",
+      "website",
+      "website_contact_form",
+      "website_free_survey",
+      "referral",
+      "other",
+    ])
+    .optional(),
+  description: zod
+    .string()
+    .max(requestEnquiryApprovalBodyDescriptionMax)
+    .optional(),
+  notes: zod.string().max(requestEnquiryApprovalBodyNotesMax).optional(),
+  address_line1: zod
+    .string()
+    .max(requestEnquiryApprovalBodyAddressLine1Max)
+    .optional(),
+  address_line2: zod
+    .string()
+    .max(requestEnquiryApprovalBodyAddressLine2Max)
+    .optional(),
+  city: zod.string().max(requestEnquiryApprovalBodyCityMax).optional(),
+  postcode: zod.string().max(requestEnquiryApprovalBodyPostcodeMax).optional(),
+  priority: zod.enum(["low", "medium", "high", "urgent"]).optional(),
+  linked_customer_id: zod.string().uuid().optional(),
+  replaces: zod
+    .string()
+    .uuid()
+    .optional()
+    .describe("A waiting request of the same kind that this one corrects."),
+});
+
+export const RequestEnquiryApprovalResponse = zod.union([
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_job_invoice"]),
+        preview: zod.object({
+          job_id: zod.string().uuid(),
+          job_ref: zod.string(),
+          customer_id: zod.string().uuid(),
+          customer_name: zod.string(),
+          currency: zod.string(),
+          lines: zod.array(
+            zod.object({
+              description: zod.string(),
+              quantity: zod.number(),
+              unit_price: zod.number(),
+              total: zod.number(),
+              to_order: zod
+                .boolean()
+                .describe(
+                  "Part is still to be ordered, so it is not charged yet.",
+                ),
+            }),
+          ),
+          subtotal: zod.number(),
+          vat_rate: zod.number(),
+          vat_amount: zod.number(),
+          total: zod.number(),
+          works_order: zod.string().nullable(),
+          customer_notes: zod.string().nullable(),
+          internal_notes: zod.string().nullable(),
+          warnings: zod
+            .array(zod.string())
+            .describe(
+              "Things the approver should check, such as lines with no price.",
+            ),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_quote"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod
+            .string()
+            .uuid()
+            .nullable()
+            .describe("Null when approval creates the customer."),
+          customer_name: zod.string(),
+          new_customer: zod
+            .object({
+              email: zod.string().nullable(),
+              phone: zod.string().nullable(),
+              address: zod.string().nullable(),
+            })
+            .nullable()
+            .describe(
+              "Contact details for the customer that approval creates.",
+            ),
+          property_address: zod.string().nullable(),
+          currency: zod.string(),
+          lines: zod.array(
+            zod.object({
+              description: zod.string(),
+              quantity: zod.number(),
+              unit_price: zod.number(),
+              total: zod.number(),
+              from_price_list: zod.boolean(),
+            }),
+          ),
+          subtotal: zod.number(),
+          vat_rate: zod.number(),
+          vat_amount: zod.number(),
+          total: zod.number(),
+          works_order: zod.string().nullable(),
+          customer_notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_job"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid(),
+          customer_name: zod.string(),
+          property_address: zod.string(),
+          job_type: zod.string(),
+          service_name: zod.string().nullable(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          schedule: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["move_job"]),
+        preview: zod.object({
+          job_id: zod.string().uuid(),
+          job_ref: zod.string(),
+          customer_name: zod.string(),
+          property_address: zod.string(),
+          from: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          to: zod.object({
+            date: zod.string(),
+            time: zod.string().nullable().describe("Null means all day."),
+            end_date: zod.string().nullable(),
+            duration_minutes: zod.number().nullable(),
+            engineer_name: zod.string().nullable(),
+          }),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3511,6 +5165,16 @@ export const RequestJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3582,6 +5246,16 @@ export const RequestJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3658,6 +5332,16 @@ export const RequestJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3714,6 +5398,143 @@ export const RequestJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3774,6 +5595,16 @@ export const RequestJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3867,6 +5698,16 @@ export const RequestMoveJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -3938,6 +5779,16 @@ export const RequestMoveJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4014,6 +5865,16 @@ export const RequestMoveJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4070,6 +5931,143 @@ export const RequestMoveJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4130,6 +6128,16 @@ export const RequestMoveJobApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4207,6 +6215,16 @@ export const RequestMessageApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4278,6 +6296,16 @@ export const RequestMessageApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4354,6 +6382,16 @@ export const RequestMessageApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4410,6 +6448,143 @@ export const RequestMessageApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4470,6 +6645,16 @@ export const RequestMessageApprovalResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4550,6 +6735,16 @@ export const ApproveApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4621,6 +6816,16 @@ export const ApproveApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4697,6 +6902,16 @@ export const ApproveApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4753,6 +6968,143 @@ export const ApproveApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4813,6 +7165,16 @@ export const ApproveApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4874,6 +7236,16 @@ export const RejectApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -4945,6 +7317,16 @@ export const RejectApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -5021,6 +7403,16 @@ export const RejectApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -5077,6 +7469,143 @@ export const RejectApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_customer"]),
+        preview: zod.object({
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          title: zod.string().nullable(),
+          business_name: zod.string().nullable(),
+          first_name: zod.string(),
+          last_name: zod.string(),
+          email: zod.string().nullable(),
+          phone: zod.string().nullable(),
+          mobile: zod.string().nullable(),
+          address: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    })
+    .and(
+      zod.object({
+        action: zod.enum(["create_enquiry"]),
+        preview: zod.object({
+          enquiry_id: zod.string().uuid().nullable(),
+          customer_id: zod.string().uuid().nullable(),
+          customer_name: zod.string(),
+          contact_name: zod.string(),
+          contact_email: zod.string().nullable(),
+          contact_phone: zod.string().nullable(),
+          source: zod.string(),
+          priority: zod.string(),
+          description: zod.string().nullable(),
+          notes: zod.string().nullable(),
+          address: zod.string().nullable(),
+          creates_customer: zod.boolean(),
+          warnings: zod.array(zod.string()),
+        }),
+      }),
+    ),
+  zod
+    .object({
+      id: zod.string().uuid(),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod
+        .string()
+        .nullable()
+        .describe("The invoice or quote that was created."),
+      job_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),
@@ -5137,6 +7666,16 @@ export const RejectApprovalRequestResponse = zod.union([
         .uuid()
         .nullable()
         .describe("The job that was booked or moved."),
+      customer_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The customer that was created."),
+      enquiry_id: zod
+        .string()
+        .uuid()
+        .nullable()
+        .describe("The enquiry that was created."),
       error: zod.string().nullable(),
       expires_at: zod.coerce.date(),
       created_at: zod.coerce.date(),

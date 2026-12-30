@@ -95,6 +95,97 @@ export interface RequestQuoteApprovalBody {
   replaces?: ApprovalReplaces;
 }
 
+export interface RequestCustomerApprovalBody {
+  /** @maxLength 50 */
+  title?: string;
+  /** @maxLength 200 */
+  business_name?: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  first_name: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  last_name: string;
+  /** @maxLength 320 */
+  email?: string;
+  /** @maxLength 50 */
+  phone?: string;
+  /** @maxLength 50 */
+  mobile?: string;
+  /** @maxLength 200 */
+  address_line1?: string;
+  /** @maxLength 200 */
+  address_line2?: string;
+  /** @maxLength 100 */
+  city?: string;
+  /** @maxLength 100 */
+  county?: string;
+  /** @maxLength 20 */
+  postcode?: string;
+  /** @maxLength 4000 */
+  notes?: string;
+  replaces?: ApprovalReplaces;
+}
+
+export type RequestEnquiryApprovalBodySource =
+  (typeof RequestEnquiryApprovalBodySource)[keyof typeof RequestEnquiryApprovalBodySource];
+
+export const RequestEnquiryApprovalBodySource = {
+  phone: "phone",
+  email: "email",
+  text: "text",
+  facebook: "facebook",
+  whatsapp: "whatsapp",
+  messenger: "messenger",
+  website: "website",
+  website_contact_form: "website_contact_form",
+  website_free_survey: "website_free_survey",
+  referral: "referral",
+  other: "other",
+} as const;
+
+export type RequestEnquiryApprovalBodyPriority =
+  (typeof RequestEnquiryApprovalBodyPriority)[keyof typeof RequestEnquiryApprovalBodyPriority];
+
+export const RequestEnquiryApprovalBodyPriority = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  urgent: "urgent",
+} as const;
+
+export interface RequestEnquiryApprovalBody {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  contact_name: string;
+  /** @maxLength 50 */
+  contact_phone?: string;
+  /** @maxLength 320 */
+  contact_email?: string;
+  source?: RequestEnquiryApprovalBodySource;
+  /** @maxLength 4000 */
+  description?: string;
+  /** @maxLength 4000 */
+  notes?: string;
+  /** @maxLength 200 */
+  address_line1?: string;
+  /** @maxLength 200 */
+  address_line2?: string;
+  /** @maxLength 100 */
+  city?: string;
+  /** @maxLength 20 */
+  postcode?: string;
+  priority?: RequestEnquiryApprovalBodyPriority;
+  linked_customer_id?: string;
+  replaces?: ApprovalReplaces;
+}
+
 export type RequestJobApprovalBodyJobType =
   (typeof RequestJobApprovalBodyJobType)[keyof typeof RequestJobApprovalBodyJobType];
 
@@ -244,6 +335,52 @@ export interface ApprovalQuotePreview {
   warnings: string[];
 }
 
+export interface ApprovalCustomerPreview {
+  /** @nullable */
+  customer_id: string | null;
+  customer_name: string;
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  business_name: string | null;
+  first_name: string;
+  last_name: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  mobile: string | null;
+  /** @nullable */
+  address: string | null;
+  /** @nullable */
+  notes: string | null;
+  warnings: string[];
+}
+
+export interface ApprovalEnquiryPreview {
+  /** @nullable */
+  enquiry_id: string | null;
+  /** @nullable */
+  customer_id: string | null;
+  customer_name: string;
+  contact_name: string;
+  /** @nullable */
+  contact_email: string | null;
+  /** @nullable */
+  contact_phone: string | null;
+  source: string;
+  priority: string;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  notes: string | null;
+  /** @nullable */
+  address: string | null;
+  creates_customer: boolean;
+  warnings: string[];
+}
+
 export interface ApprovalSchedule {
   date: string;
   /**
@@ -368,6 +505,16 @@ export interface ApprovalRequestBase {
    * @nullable
    */
   job_id: string | null;
+  /**
+   * The customer that was created.
+   * @nullable
+   */
+  customer_id: string | null;
+  /**
+   * The enquiry that was created.
+   * @nullable
+   */
+  enquiry_id: string | null;
   /** @nullable */
   error: string | null;
   expires_at: string;
@@ -410,6 +557,30 @@ export type JobApprovalRequest = ApprovalRequestBase & {
   preview: ApprovalJobPreview;
 };
 
+export type CustomerApprovalRequestAction =
+  (typeof CustomerApprovalRequestAction)[keyof typeof CustomerApprovalRequestAction];
+
+export const CustomerApprovalRequestAction = {
+  create_customer: "create_customer",
+} as const;
+
+export type CustomerApprovalRequest = ApprovalRequestBase & {
+  action: CustomerApprovalRequestAction;
+  preview: ApprovalCustomerPreview;
+};
+
+export type EnquiryApprovalRequestAction =
+  (typeof EnquiryApprovalRequestAction)[keyof typeof EnquiryApprovalRequestAction];
+
+export const EnquiryApprovalRequestAction = {
+  create_enquiry: "create_enquiry",
+} as const;
+
+export type EnquiryApprovalRequest = ApprovalRequestBase & {
+  action: EnquiryApprovalRequestAction;
+  preview: ApprovalEnquiryPreview;
+};
+
 export type MoveJobApprovalRequestAction =
   (typeof MoveJobApprovalRequestAction)[keyof typeof MoveJobApprovalRequestAction];
 
@@ -438,6 +609,8 @@ export type ApprovalRequest =
   | InvoiceApprovalRequest
   | QuoteApprovalRequest
   | JobApprovalRequest
+  | CustomerApprovalRequest
+  | EnquiryApprovalRequest
   | MoveJobApprovalRequest
   | MessageApprovalRequest;
 
