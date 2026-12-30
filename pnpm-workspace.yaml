@@ -38,6 +38,8 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # v2 needs Node 22; the API image runs Node 20.
+  '@modelcontextprotocol/sdk>@hono/node-server': ^1.19.9
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'

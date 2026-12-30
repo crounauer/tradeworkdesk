@@ -6,6 +6,7 @@ import propertiesRouter from "./properties";
 import appliancesRouter from "./appliances";
 import jobsRouter from "./jobs";
 import jobVisitsRouter from "./job-visits";
+import mcpRouter from "./mcp";
 import serviceRecordsRouter from "./service-records";
 import commissioningRecordsRouter from "./commissioning-records";
 import heatPumpServiceRecordsRouter from "./heat-pump-service-records";
@@ -161,6 +162,7 @@ router.use(emailCampaignsRouter);
 router.use(emailCampaignsPublicRouter);
 router.use(missedCallRouter);
 router.use(missedCallPublicRouter);
+router.use(mcpRouter);
 if (process.env.NODE_ENV !== "production") {
   router.use(emailPreviewRouter);
 }
