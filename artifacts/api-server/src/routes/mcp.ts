@@ -33,7 +33,7 @@ function addSignInChallenge(_req: AuthenticatedRequest, res: Response, next: Nex
   res.json = (body) => {
     if (res.statusCode === 401) {
       const { origin, pathname } = publicMcpUrl();
-      res.set("WWW-Authenticate", `Bearer resource_metadata="${origin}${METADATA_PATH}${pathname}"`);
+      res.set("WWW-Authenticate", `Bearer resource_metadata="${origin}${METADATA_PATH}${pathname}", scope="email"`);
     }
     return sendJson(body);
   };

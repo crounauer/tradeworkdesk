@@ -87,7 +87,7 @@ const features = [
   {
     icon: Bot,
     title: "AI Assistant",
-    desc: "Ask Claude about your jobs, or have it draft quotes, bookings and emails for you to approve. In early access, on request.",
+    desc: "Ask Claude or ChatGPT about your jobs, or have it draft quotes, bookings and emails for you to approve. In early access, on request.",
   },
 ];
 
@@ -372,7 +372,7 @@ export default function HomePage() {
         <details>
           <summary>Can I use it with an AI assistant?</summary>
           <p>
-            Yes, with Claude, in early access. It can look things up and prepare
+            Yes, with Claude or ChatGPT, in early access. It can look things up and prepare
             quotes, invoices, bookings and emails, but nothing happens until you
             approve it.{" "}
             <a href="/features#ai-assistant" className="underline">

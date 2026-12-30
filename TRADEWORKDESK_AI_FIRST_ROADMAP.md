@@ -102,14 +102,15 @@ Give each tool a narrow input schema, bounded results, clear side-effect descrip
 - Supabase handles sign-in and approval, then our `/api/oauth/token` swaps the result for our own token and discards Supabase's login. Our tokens are stored as hashes (`assistant_connections`, migration `0198`), work only at `/api/mcp`, last an hour, and renew for up to 60 days between uses. Signing out of the web app does not end them; disconnecting in My Account does, straight away.
 - The API refuses tokens Supabase issues to OAuth clients. Migration `0195` still blocks them from the database and storage APIs, in case an assistant exchanges a code with Supabase directly.
 - An account with two-factor is refused unless a two-factor verified session approved that exact connection. The approval page registers the one-time code (`assistant_approvals`) before the assistant receives it. Matching on user or time instead would let someone with only the password connect alongside a genuine approval. Turning on two-factor after connecting means reconnecting.
-- Register assistants in Supabase as public clients. Client secrets are not supported.
+- Claude is registered in Supabase as a public client. Client secrets are not supported.
+- ChatGPT can register a public client automatically at `/api/oauth/register`. The endpoint accepts only official `chatgpt.com` connector callback URLs and creates the client in Supabase using the service role; global Supabase dynamic registration remains off.
 
 To switch it on, in this order:
 
 1. Deploy the API and frontend.
 2. Run migrations `0195` to `0199` in the Supabase SQL Editor, in order.
 3. In Supabase, under Authentication > OAuth Server, enable the server and set the authorization path to `/oauth/consent`. Keep dynamic client registration off.
-4. Register each approved assistant there as an OAuth client, using the callback URL that assistant provides.
+4. Register Claude there as an OAuth client, using the callback URL it provides. ChatGPT registers through the restricted `/api/oauth/register` endpoint during connector setup.
 5. Set `MCP_TENANT_IDS` on Fly to the pilot tenant IDs, then connect the assistant to `https://www.tradeworkdesk.co.uk/api/mcp`.
 
 **Exit:** authenticated users can complete the selected read tasks through a compatible assistant; authorization matches the web API; no tested path crosses tenant or role boundaries.

@@ -13,7 +13,7 @@ TradeWorkDesk is a software platform for businesses, not a provider of plumbing 
 - Website enquiries, online booking, a customer portal, appointment reminders and annual service reminders.
 - Team roles, leave tracking and shopping lists.
 - Social media posting to Facebook, Instagram, X and Google Business.
-- AI assistant access, in early access and switched on by request. Claude can look up company data and prepare draft invoices, draft quotes, bookings, job moves and customer emails. A person must approve each one before anything happens.
+- AI assistant access, in early access and switched on by request. Claude and supported ChatGPT workspaces can look up company data and prepare draft invoices, draft quotes, bookings, job moves and customer emails. A person must approve each one before anything happens.
 - A website builder with templates, editable pages, custom domain support and search-engine tools.
 
 Job management and the website builder are included together in a monthly subscription. The subscription includes two users; additional users are charged separately. Prices exclude VAT, and domain registration and some usage-based services may cost extra. Consult the pricing page for current prices and terms.

@@ -300,10 +300,10 @@ export default function FeaturesPage() {
                 Ask your AI assistant. You approve the work.
               </h2>
               <p className="mt-4 text-lg text-slate-300 leading-relaxed">
-                Connect Claude to TradeWorkDesk, then ask what's booked this week or have it draft a quote between visits. Nothing is created, booked or sent until someone on your team approves it.
+                Connect Claude or ChatGPT to TradeWorkDesk, then ask what's booked this week or have it draft a quote between visits. Nothing is created, booked or sent until someone on your team approves it.
               </p>
               <p className="mt-4 text-slate-300 leading-relaxed">
-                This is in early access, so we switch it on for each company on request. You'll also need your own Claude account.
+                This is in early access, so we switch it on for each company on request. You'll need your own assistant account; ChatGPT custom connectors require a Business or Enterprise/Edu workspace.
               </p>
               <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-slate-100 text-base px-8 h-12">
                 <Link href="/contact">

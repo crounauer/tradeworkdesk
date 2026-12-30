@@ -27,6 +27,7 @@ async function start(t: TestContext, { twoFactor = false } = {}) {
   const account = { bannedUntil: null as string | null, supabaseDown: false, dbDown: false };
   const codes = new Map<string, string>();
   const forwarded: URLSearchParams[] = [];
+  const registrations: Array<Record<string, unknown>> = [];
   const db: Record<string, Row[]> = {
     profiles: [userId, otherId].map((id) => ({ id, role: "admin", tenant_id: tenantId })),
     tenants: [{ id: tenantId, status: "active", stripe_subscription_id: "sub", plan_id: "plan" }],
@@ -56,6 +57,13 @@ async function start(t: TestContext, { twoFactor = false } = {}) {
       if (!owner || form.get("code_verifier") !== "right") return Response.json({ error: "invalid_grant" }, { status: 400 });
       codes.delete(form.get("code")!);
       return Response.json({ access_token: jwt({ sub: owner, client_id: form.get("client_id"), session_id: randomUUID() }), refresh_token: "supabase-refresh" });
+    }
+    if (url.pathname === "/auth/v1/admin/oauth/clients" && init?.method === "POST") {
+      assert.equal(headers.get("authorization"), "Bearer assistant-test-key");
+      assert.equal(headers.get("apikey"), "assistant-test-key");
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      registrations.push(body);
+      return Response.json({ client_id: `chatgpt-${registrations.length}`, ...body }, { status: 201 });
     }
     if (url.pathname.includes("/oauth/clients/")) return Response.json({ client_id: clientId, client_name: "Claude" });
     if (url.pathname.endsWith("/factors")) return Response.json(twoFactor ? [{ id: "f", factor_type: "totp", status: "verified" }] : []);
@@ -106,7 +114,7 @@ async function start(t: TestContext, { twoFactor = false } = {}) {
     headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
   });
   return {
-    db, account, codes, forwarded, sessions, userId, otherId, origin, token, send,
+    db, account, codes, forwarded, registrations, sessions, userId, otherId, origin, token, send,
     use: async (accessToken: string) => (await send("POST", "/mcp", accessToken, listTools)).status,
     approve: async (bearer: string, code: string) => (await send("POST", "/assistant-connections/approve", bearer, { code })).status,
     /** Stands in for the user approving at Supabase. */
@@ -120,6 +128,7 @@ test("connecting gives the assistant our tokens and never Supabase's", async (t)
   const metadata = await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json() as Row;
   assert.equal(metadata.issuer, "https://www.tradeworkdesk.co.uk", "must match the address it is listed under");
   assert.equal(metadata.token_endpoint, "https://www.tradeworkdesk.co.uk/api/oauth/token");
+  assert.equal(metadata.registration_endpoint, "https://www.tradeworkdesk.co.uk/api/oauth/register");
 
   const { status, body } = await connect(issueCode());
   assert.equal(status, 200);
@@ -134,6 +143,65 @@ test("connecting gives the assistant our tokens and never Supabase's", async (t)
   assert.deepEqual([wrongProof.status, wrongProof.body.error], [400, "invalid_grant"]);
   assert.equal((await token({ grant_type: "password", username: "a", password: "b" })).body.error, "unsupported_grant_type");
   assert.equal(forwarded.length, 2, "other sign-in methods are never forwarded");
+});
+
+test("ChatGPT can register a public OAuth client with its official callback", async (t) => {
+  const { origin, registrations } = await start(t);
+  const metadata = await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json() as Row;
+  const redirectUri = "https://chatgpt.com/connector/oauth/callback_123";
+  const response = await fetch(String(metadata.registration_endpoint).replace(
+    "https://www.tradeworkdesk.co.uk", origin,
+  ), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: "ChatGPT",
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+    }),
+  });
+  assert.equal(response.status, 201);
+  assert.deepEqual(registrations, [{
+    name: "ChatGPT",
+    redirect_uris: [redirectUri],
+    client_type: "public",
+    token_endpoint_auth_method: "none",
+  }]);
+  const registered = await response.json() as Row;
+  assert.equal(registered.client_id, "chatgpt-1");
+  assert.equal(registered.token_endpoint_auth_method, "none");
+  assert.deepEqual(registered.redirect_uris, [redirectUri]);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("assistant registration refuses non-ChatGPT callbacks and client secrets", async (t) => {
+  const { origin, registrations } = await start(t);
+  const register = (body: Row) => fetch(`${origin}/api/oauth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  assert.equal((await register({
+    redirect_uris: ["https://attacker.invalid/callback"],
+  })).status, 400);
+  assert.equal((await register({
+    redirect_uris: ["https://chatgpt.com.evil.invalid/connector/oauth/callback"],
+  })).status, 400);
+  assert.equal((await register({
+    redirect_uris: ["https://chatgpt.com/connector/oauth/callback?next=https://attacker.invalid"],
+  })).status, 400);
+  assert.equal((await register({
+    redirect_uris: ["https://chatgpt.com/connector/oauth/callback"],
+    token_endpoint_auth_method: "client_secret_basic",
+  })).status, 400);
+  assert.equal((await register({
+    redirect_uris: ["https://chatgpt.com/connector/oauth/callback"],
+    grant_types: ["client_credentials"],
+  })).status, 400);
+  assert.deepEqual(registrations, [], "invalid clients never reach Supabase");
 });
 
 test("a standard MCP client can find the sign-in, connect and renew by itself", async (t) => {

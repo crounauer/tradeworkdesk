@@ -530,15 +530,29 @@ const sections: HelpSection[] = [
     items: [
       {
         q: "What does the AI assistant do?",
-        a: "It lets you ask Claude about your TradeWorkDesk work in plain English. Claude can look up jobs, customers, enquiries, prices, invoices and quotes. Office staff can also ask it to prepare quotes, invoices, bookings, job moves and customer emails. Those always wait for someone to approve them.",
+        a: "It lets you ask an AI assistant, such as Claude or ChatGPT, about your TradeWorkDesk work in plain English. It can look up jobs, customers, enquiries, prices, invoices and quotes. Office staff can also ask it to prepare quotes, invoices, bookings, job moves and customer emails. Those always wait for someone to approve them.",
       },
       {
         q: "How do I get it?",
         a: (
           <>
             It's in early access, so we switch it on for one company at a time. Ask us through{" "}
-            <Link href="/support" className="text-primary hover:underline">Support</Link>. You also need your own Claude account. Claude's free plan allows one connection like this.
+            <Link href="/support" className="text-primary hover:underline">Support</Link>. You also need your own assistant account. Claude's free plan allows one connection like this. ChatGPT custom MCP connections require a Business or Enterprise/Edu workspace.
           </>
+        ),
+      },
+      {
+        q: "How do I connect ChatGPT?",
+        a: (
+          <ol className="list-decimal list-outside space-y-1.5 pl-4 text-muted-foreground">
+            <li>Your ChatGPT workspace admin must have permission to add custom MCP servers</li>
+            <li>In ChatGPT, open <strong>Plugins</strong>, choose the <strong>+</strong>, then <strong>Add custom MCP server</strong></li>
+            <li>Enter <strong>TradeWorkDesk</strong> as the name and this endpoint: <code className="break-all text-foreground">{ASSISTANT_URL}</code></li>
+            <li>Choose OAuth when asked to configure authentication. ChatGPT discovers the sign-in and registration settings itself; don't enter a client ID or secret</li>
+            <li>Acknowledge the risk warning, create the connection and complete the TradeWorkDesk sign-in</li>
+            <li>Check that the consent page shows your email address, then choose <strong>Allow access</strong></li>
+            <li>Start a chat, select TradeWorkDesk, and try “What jobs are booked this week?”</li>
+          </ol>
         ),
       },
       {
@@ -596,19 +610,19 @@ const sections: HelpSection[] = [
         a: "Admins and office staff can approve everything. Bookkeepers and accountants can approve invoices made from completed jobs. Technicians can't ask for or approve anything, but can look up their own jobs. Claude can never approve its own requests.",
       },
       {
-        q: "Claude says it can't make an invoice for a job. Why?",
+        q: "The assistant says it can't make an invoice for a job. Why?",
         a: "The job must be marked completed, must not already have an invoice, and must have something to charge. Claude only uses the time, parts and services recorded on the job, so add any missing charges there and ask again.",
       },
       {
-        q: "What can Claude see?",
-        a: "Only what your own login can see. It isn't shown customer phone numbers or email addresses, job notes, photos, files or property access details. It can read job descriptions, enquiries and invoice lines, so avoid putting key codes or passwords in those. What it looks up is sent to Anthropic, the company that runs Claude.",
+        q: "What can the assistant see?",
+        a: "Only what your own login can see. It isn't shown customer phone numbers or email addresses, job notes, photos, files or property access details. It can read job descriptions, enquiries and invoice lines, so avoid putting key codes or passwords in those. What it looks up is sent to the company running the assistant: Anthropic for Claude or OpenAI for ChatGPT.",
       },
       {
         q: "Does it work with two-factor authentication?",
         a: "Yes. You'll be asked for your code when you connect. If you turn on two-factor after connecting, Claude stops working until you connect it again with your code.",
       },
       {
-        q: "How do I disconnect Claude?",
+        q: "How do I disconnect an assistant?",
         a: (
           <>
             Open <Link href="/account" className="text-primary hover:underline">My Account</Link>, find Connected assistants and choose Disconnect. It stops working straight away. Signing out of TradeWorkDesk doesn't disconnect it.
@@ -616,13 +630,14 @@ const sections: HelpSection[] = [
         ),
       },
       {
-        q: "Claude won't connect, or can't do something it should",
+        q: "The assistant won't connect, or can't do something it should",
         a: (
           <ul className="list-disc list-outside space-y-1 pl-4">
             <li>If it says access isn't enabled, ask us to switch it on for your company</li>
             <li>If a new ability is missing, disconnect and connect again, then start a new chat</li>
             <li>If it writes its own quote or invoice, ask it to "use TradeWorkDesk", and check TradeWorkDesk is turned on in the chat's + menu</li>
-            <li>If it keeps asking permission, choose Always allow. Claude asks once for each ability</li>
+            <li>If it keeps asking permission, choose Always allow. The assistant asks once for each ability</li>
+            <li>If ChatGPT cannot add the connector, check that you are a Business or Enterprise/Edu admin or have permission to add custom MCP servers</li>
           </ul>
         ),
       },

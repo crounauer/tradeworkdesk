@@ -250,7 +250,7 @@ test("MCP tells assistants where to sign in, only while it is switched on", asyn
     assert.equal(refused.status, 401);
     assert.equal(
       refused.headers.get("www-authenticate"),
-      'Bearer resource_metadata="https://www.tradeworkdesk.co.uk/.well-known/oauth-protected-resource/api/mcp"',
+      'Bearer resource_metadata="https://www.tradeworkdesk.co.uk/.well-known/oauth-protected-resource/api/mcp", scope="email"',
     );
     const metadata = await (await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`)).json() as Record<string, unknown>;
     assert.equal(metadata.resource, "https://www.tradeworkdesk.co.uk/api/mcp");

@@ -62,7 +62,7 @@ export default function PrivacyPolicyPage() {
               <li><strong>Email provider:</strong> We use a third-party email service to send transactional emails</li>
             </ul>
             <p>These providers are bound by data processing agreements and process data only on our instructions.</p>
-            <p><strong>AI assistants you connect:</strong> If you or someone in your team connects an AI assistant, such as Claude, to TradeWorkDesk, the information it looks up is sent to the company that runs that assistant. This can include customer names, addresses, job details, enquiries, and invoice and quote details. We do this only because you asked us to. That company handles the information under your own agreement with it, not on our instructions. You can disconnect an assistant at any time in <strong>My Account</strong>.</p>
+            <p><strong>AI assistants you connect:</strong> If you or someone in your team connects an AI assistant, such as Claude or ChatGPT, to TradeWorkDesk, the information it looks up is sent to the company that runs that assistant. This can include customer names, addresses, job details, enquiries, and invoice and quote details. We do this only because you asked us to. That company handles the information under your own agreement with it, not on our instructions. You can disconnect an assistant at any time in <strong>My Account</strong>.</p>
           </section>
 
           <section id="section-4">

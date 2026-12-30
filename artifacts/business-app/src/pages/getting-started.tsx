@@ -232,8 +232,8 @@ const phases: Phase[] = [
         label: "Open Support",
       },
       {
-        title: "Connect Claude",
-        detail: "You need your own Claude account. The User Guide lists the address and settings to enter. It works with two-factor authentication too.",
+        title: "Connect Claude or ChatGPT",
+        detail: "You need your own assistant account. The User Guide covers both connection methods, and they work with two-factor authentication.",
         href: "/help#ai-assistant",
         label: "See how to connect",
       },
