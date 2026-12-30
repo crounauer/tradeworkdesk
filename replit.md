@@ -2,7 +2,7 @@
 
 BoilerTech is a pnpm workspace monorepo using TypeScript, designed as a web application for managing boiler service technicians. Its primary purpose is to streamline the operations of boiler service companies by providing tools for job management, technician scheduling, service record keeping, and customer interaction. The platform aims to serve as a comprehensive solution for managing gas and oil appliance services, installations, and various inspections. The business vision is to become the leading software solution for heating engineers, enabling them to operate more efficiently, ensure compliance, and enhance customer satisfaction.
 
-Key capabilities include: differentiated service record forms, commissioning records, multi-tenant architecture with role-based authorization, client-side PDF generation, invoice export, pluggable accounting integrations, Google Calendar sync, social media integration, a platform administration panel, a public-facing marketing site, customer CSV import, configurable job number prefixes, and a customer login portal.
+Key capabilities include: differentiated service record forms, commissioning records, multi-tenant architecture with role-based authorization, client-side PDF generation, invoice export, pluggable accounting integrations, social media integration, a platform administration panel, a public-facing marketing site, customer CSV import, configurable job number prefixes, and a customer login portal.
 
 # User Preferences
 

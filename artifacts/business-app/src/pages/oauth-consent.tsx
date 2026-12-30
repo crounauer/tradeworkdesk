@@ -138,19 +138,19 @@ export default function OAuthConsent() {
 
             <h2 className="mt-5 text-sm font-semibold">It can look up</h2>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {["Jobs and their descriptions, schedules, site addresses and appliances", "Customer names, towns and postcodes", "Free booking slots", "Invoices and quotes, if your role allows it"].map((item) => (
+              {["Jobs and their descriptions, schedules, site addresses and appliances", "Customer names and addresses, staff names, and what people ask for in enquiries", "Free booking slots and your price list", "Invoices and quotes, if your role allows it"].map((item) => (
                 <li key={item} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />{item}</li>
               ))}
             </ul>
 
             <h2 className="mt-5 text-sm font-semibold">It can prepare, for you to approve</h2>
             <ul className="mt-2 space-y-1.5 text-sm">
-              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />Draft invoices for completed jobs, if your role allows it</li>
+              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />Draft invoices and quotes, bookings, job moves and customer emails, if your role allows it</li>
             </ul>
 
             <h2 className="mt-5 text-sm font-semibold">It can't</h2>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {["Approve its own requests, or change, send or delete anything", "See job notes, files, phone numbers or email addresses"].map((item) => (
+              {["Approve its own requests, or change, send or delete anything without approval", "See job notes, files, phone numbers or email addresses"].map((item) => (
                 <li key={item} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />{item}</li>
               ))}
             </ul>

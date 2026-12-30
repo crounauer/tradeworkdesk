@@ -39,7 +39,7 @@ export function ConnectedAssistants() {
   return (
     <Card className="p-6 border border-border/50 shadow-sm">
       <h2 className="font-bold text-lg mb-1">Connected assistants</h2>
-      <p className="text-sm text-muted-foreground mb-4">These AI assistants can look up your TradeWorkDesk data and prepare draft invoices for approval. They can't approve or change anything themselves. They stay connected when you sign out.</p>
+      <p className="text-sm text-muted-foreground mb-4">These AI assistants can look up your TradeWorkDesk data and prepare invoices, quotes, bookings and emails. Nothing they prepare happens until someone approves it. They stay connected when you sign out.</p>
       <ul className="divide-y">
         {connections.map((connection) => (
           <li key={connection.client_id} className="flex items-center justify-between gap-3 py-3">

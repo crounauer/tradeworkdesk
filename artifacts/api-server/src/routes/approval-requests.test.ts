@@ -7,16 +7,26 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 process.env.SUPABASE_URL = "https://approvals-test.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "approvals-test-key";
+process.env.RESEND_API_KEY = "re_test";
 const { default: approvalsRouter } = await import("./approval-requests");
 const { default: mcpRouter } = await import("./mcp");
+const { default: invoicesRouter } = await import("./invoices");
+const { default: jobsRouter } = await import("./jobs");
+const { default: customersRouter } = await import("./customers");
+const { default: enquiriesRouter } = await import("./enquiries");
 
 type Row = Record<string, unknown>;
 const tenantA = "11111111-1111-4111-8111-111111111111";
 const tenantB = "22222222-2222-4222-8222-222222222222";
 const jobId = "33333333-3333-4333-8333-333333333333";
 const customerId = "44444444-4444-4444-8444-444444444444";
+const propertyId = "55555555-5555-4555-8555-555555555555";
+const enquiryId = "66666666-6666-4666-8666-666666666666";
+const priceId = "77777777-7777-4777-8777-777777777777";
+const bookedJobId = "88888888-8888-4888-8888-888888888888";
+const engineerId = "b0000000-0000-4000-8000-000000000002";
 const assistant = "twa_claude";
-const user = (n: number, role: string, tenant_id = tenantA) => ({ id: `b0000000-0000-4000-8000-00000000000${n}`, role, tenant_id, full_name: `User ${n}` });
+const user = (n: number, role: string, tenant_id = tenantA) => ({ id: `b0000000-0000-4000-8000-00000000000${n}`, role, tenant_id, full_name: `User ${n}`, is_active: true, can_be_assigned_jobs: role === "technician" });
 const users: Record<string, ReturnType<typeof user>> = {
   office: user(1, "office_staff"), technician: user(2, "technician"), outsider: user(3, "admin", tenantB), [assistant]: user(4, "admin"),
 };
@@ -29,8 +39,16 @@ async function start(t: TestContext) {
     profiles: Object.values(users),
     tenants: [tenantA, tenantB].map((id) => ({ id, status: "active", stripe_subscription_id: "sub", plan_id: "plan" })),
     company_settings: [{ tenant_id: tenantA, singleton_id: "default", default_vat_rate: 20, currency: "GBP", invoices_enabled: true }],
-    customers: [{ id: customerId, tenant_id: tenantA, first_name: "Jane", last_name: "Smith" }],
-    jobs: [{ id: jobId, tenant_id: tenantA, customer_id: customerId, status: "completed", is_active: true, job_ref: "JOB-0001", job_type: "service", description: "Boiler service", from_quote_id: null, created_at: "2026-12-01T00:00:00Z" }],
+    customers: [{ id: customerId, tenant_id: tenantA, first_name: "Jane", last_name: "Smith", email: "jane@private.test", is_active: true }],
+    properties: [{ id: propertyId, tenant_id: tenantA, customer_id: customerId, address_line1: "1 High Street", postcode: "AB1 2CD", is_active: true }],
+    enquiries: [{ id: enquiryId, tenant_id: tenantA, status: "new", contact_name: "Bob Jones", contact_email: "bob@private.test", contact_phone: "07700 900123", address_line1: "2 Low Road", postcode: "AB1 3EF", description: "New boiler please. Call 07700 900123 or bob@private.test", linked_customer_id: null }],
+    product_catalogue: [{ id: priceId, tenant_id: tenantA, name: "Boiler", default_price: 1500, is_active: true }],
+    service_catalogue: [], job_schedule_entries: [], calendar_holidays: [],
+    jobs: [{ id: jobId, tenant_id: tenantA, customer_id: customerId, status: "completed", is_active: true, job_ref: "JOB-0001", job_type: "service", description: "Boiler service", from_quote_id: null, created_at: "2026-12-01T00:00:00Z" }, {
+      id: bookedJobId, tenant_id: tenantA, customer_id: customerId, property_id: propertyId, status: "scheduled", is_active: true, job_ref: "JOB-0002", job_type: "service",
+      priority: "medium", scheduled_date: "2098-06-02", scheduled_end_date: "2098-06-03", scheduled_time: "09:00:00", all_day: false, estimated_duration: 90,
+      assigned_technician_id: engineerId, customer_confirmation_status: "confirmed", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
+    }],
     job_services: [{ id: "s1", tenant_id: tenantA, job_id: jobId, service_name: "Annual service", quantity: 1, unit_price: 100 }],
     job_parts: [{ id: "p1", tenant_id: tenantA, job_id: jobId, part_name: "Filter", quantity: 2, unit_price: 10, status: "fitted" }],
     invoices: [], invoice_line_items: [], approval_requests: [], tenant_audit_log: [],
@@ -40,12 +58,18 @@ async function start(t: TestContext) {
     }],
   };
   const failures = new Set<string>();
+  const emails: Row[] = [];
   const originalFetch = globalThis.fetch;
   t.mock.method(console, "log", () => {});
   t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    if (url.hostname === "api.resend.com") {
+      if (failures.has("email")) return Response.json({ name: "validation_error", message: "bad", statusCode: 422 }, { status: 422 });
+      emails.push(JSON.parse(String(init?.body)));
+      return Response.json({ id: "email-1" });
+    }
     assert.equal(url.hostname, "approvals-test.invalid");
     const headers = new Headers(init?.headers);
     if (url.pathname === "/auth/v1/user") {
@@ -61,19 +85,22 @@ async function start(t: TestContext) {
     if (failures.has(`${method} ${table}`)) return Response.json({ message: "database failure" }, { status: 500 });
     const all = (db[table] ??= []);
     const matches = (row: Row) => [...url.searchParams].every(([field, filter]) => {
-      const [, op, value] = filter.match(/^(eq|neq|gt|in|is)\.(.*)$/) ?? [];
+      const [, op, value] = filter.match(/^(eq|neq|gt|gte|lt|lte|in|is)\.(.*)$/) ?? [];
       if (!op) return true;
       const actual = String(row[field] ?? "");
       if (op === "eq") return actual === value;
       if (op === "neq") return actual !== value;
       if (op === "gt") return actual > value;
+      if (op === "gte") return actual >= value;
+      if (op === "lt") return actual < value;
+      if (op === "lte") return actual <= value;
       if (op === "in") return value.includes(actual);
       return true;
     });
     let rows: Row[];
     if (method === "POST") {
       const bodies = [JSON.parse(String(init?.body))].flat() as Row[];
-      if (table === "approval_requests" && all.some((row) => row.status === "pending" && row.entity_id === bodies[0].entity_id)) {
+      if (table === "approval_requests" && all.some((row) => row.status === "pending" && row.action === bodies[0].action && row.entity_id === bodies[0].entity_id)) {
         return Response.json({ code: "23505", message: "duplicate" }, { status: 409 });
       }
       rows = bodies.map((body) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...(table === "approval_requests" ? { status: "pending" } : {}), decided_by: null, decided_at: null, result: null, ...body }));
@@ -91,7 +118,7 @@ async function start(t: TestContext) {
 
   const app = express();
   app.use(express.json());
-  app.use("/api", approvalsRouter, mcpRouter);
+  app.use("/api", approvalsRouter, invoicesRouter, jobsRouter, customersRouter, enquiriesRouter, mcpRouter);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
@@ -104,7 +131,7 @@ async function start(t: TestContext) {
     return { status: response.status, body: await response.json() as Row };
   };
   return {
-    db, failures, post,
+    db, failures, emails, post,
     ask: (token = "office") => post(token, "/approval-requests/job-invoice", { job_id: jobId }),
     async callTool(name: string, args: Row) {
       const client = new Client({ name: "test", version: "1" });
@@ -121,7 +148,7 @@ test("an assistant can ask, but only a person's approval creates the draft invoi
   const asked = await callTool("request_invoice_approval", { job_id: jobId });
   assert.equal(asked.isError, false, asked.text);
   const { data } = JSON.parse(asked.text);
-  assert.equal(data.total, 144);
+  assert.equal(data.request.total, 144);
   assert.equal(data.status, "pending");
   assert.equal(db.invoices.length, 0, "asking must not create an invoice");
   assert.equal(db.approval_requests[0].requested_client_id, "claude");
@@ -240,4 +267,172 @@ test("a failed save is recorded, and a failed record never hides a real invoice"
     assert.equal(approved.body.invoice_number, "INV-0001");
     assert.equal(db.approval_requests[0].status, "completed");
   });
+});
+
+const quote = { enquiry_id: enquiryId, works_order: "Replace boiler", lines: [
+  { description: "Boiler", quantity: 1, unit_price: 1500, item_type: "product", price_list_id: priceId },
+  { description: "Fitting", quantity: 8, unit_price: 50, item_type: "labour" },
+] };
+const booking = { customer_id: customerId, property_id: propertyId, job_type: "service", date: "2098-06-10", time: "10:30", duration_minutes: 60, description: "Annual service" };
+const move = { job_id: bookedJobId, date: "2098-06-09", time: "13:00" };
+const email = { customer_id: customerId, subject: "Your part has arrived", body: "Hi Jane,\n\nYour part is here." };
+const clash = { id: "other", job_id: "other", tenant_id: tenantA, assigned_technician_id: engineerId, job_ref: "JOB-0009", status: "scheduled", is_active: true, all_day: false, estimated_duration: 60 };
+
+test("a quote for a new enquiry adds the customer and creates a draft, only on approval", async (t) => {
+  const { db, post, callTool, emails } = await start(t);
+  const asked = await callTool("request_quote_approval", quote);
+  assert.equal(asked.isError, false, asked.text);
+  const { data } = JSON.parse(asked.text);
+  assert.equal(data.request.total, 2280);
+  assert.deepEqual(data.request.warnings, ["1 price not from your price list"]);
+  assert.equal(data.request.creates_customer, true);
+  assert.doesNotMatch(asked.text, /private\.test|07700/, "contact details are for the approver only");
+  assert.equal((db.approval_requests[0].preview as Row & { new_customer: Row }).new_customer.email, "bob@private.test");
+  assert.equal(db.customers.length, 1);
+  assert.equal((await post(assistant, `/approval-requests/${data.id}/approve`)).status, 403);
+
+  const approved = await post("office", `/approval-requests/${data.id}/approve`);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  assert.equal(db.invoices.length, 1);
+  assert.deepEqual([db.invoices[0].type, db.invoices[0].status, db.invoices[0].total, db.invoices[0].works_order], ["quote", "draft", 2280, "Replace boiler"]);
+  assert.deepEqual(db.invoice_line_items.map((line) => [line.description, line.catalogue_item_id]), [["Boiler", priceId], ["Fitting", null]]);
+  const added = db.customers[1];
+  assert.deepEqual([added.first_name, added.last_name, added.email], ["Bob", "Jones", "bob@private.test"]);
+  assert.equal(db.invoices[0].customer_id, added.id);
+  assert.equal(db.enquiries[0].linked_customer_id, added.id);
+  assert.equal(emails.length, 0, "nothing is sent");
+});
+
+test("a booking and a move go through the normal job routes", async (t) => {
+  const { db, post } = await start(t);
+  const asked = await post("office", "/approval-requests/job", booking);
+  assert.equal(asked.status, 201, JSON.stringify(asked.body));
+  assert.deepEqual((asked.body.preview as Row).schedule, { date: "2098-06-10", time: "10:30", end_date: null, duration_minutes: 60, engineer_name: "User 2" });
+  assert.equal(db.jobs.length, 2);
+  const booked = await post("office", `/approval-requests/${asked.body.id}/approve`);
+  assert.equal(booked.status, 200, JSON.stringify(booked.body));
+  const job = db.jobs[2];
+  assert.equal(booked.body.job_id, job.id);
+  assert.deepEqual([job.scheduled_time, job.estimated_duration, job.assigned_technician_id, job.description], ["10:30", 60, engineerId, "Annual service"]);
+
+  const moving = await post("office", "/approval-requests/move-job", move);
+  assert.equal(moving.status, 201, JSON.stringify(moving.body));
+  assert.deepEqual((moving.body.preview as Row).warnings, ["the customer confirmed the old time, so let them know"]);
+  await post("office", `/approval-requests/${moving.body.id}/approve`);
+  const moved = db.jobs[1];
+  assert.equal(new Date(String(moved.scheduled_date)).toISOString().slice(0, 10), "2098-06-09");
+  assert.deepEqual([moved.scheduled_time, moved.scheduled_end_date, moved.estimated_duration], ["13:00", "2098-06-10", 90], "keeps its length");
+});
+
+test("an email goes to the address on file, once, with the approver's wording", async (t) => {
+  const { db, post, callTool, emails } = await start(t);
+  const asked = await callTool("request_email_approval", { ...email, body: `${email.body} See http://evil.test or [your name]` });
+  assert.doesNotMatch(asked.text, /jane@private/);
+  const { data } = JSON.parse(asked.text);
+  assert.equal(data.request.warnings.length, 2);
+  assert.equal(emails.length, 0);
+
+  const path = `/approval-requests/${data.id}/approve`;
+  assert.equal((await post("office", path, { subject: "" })).status, 400);
+  const results = await Promise.all([1, 2].map(() => post("office", path, { subject: "Part arrived", body: "Hi Jane, it is here." })));
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].to, "jane@private.test");
+  assert.equal(emails[0].subject, "Part arrived");
+  assert.match(String(emails[0].html), /it is here/);
+  assert.doesNotMatch(String(emails[0].html), /evil/);
+  assert.deepEqual((({ subject, edited }) => ({ subject, edited }))(db.approval_requests[0].preview as Row), { subject: "Part arrived", edited: true });
+
+  const reply = await post("office", "/approval-requests/message", { enquiry_id: enquiryId, subject: "Your enquiry", body: "Thanks Bob" });
+  assert.equal((await post("office", `/approval-requests/${reply.body.id}/approve`)).status, 200);
+  assert.equal(emails[1].to, "bob@private.test");
+});
+
+for (const [name, path, body, change] of [
+  ["a quote after the enquiry is lost", "quote", quote, (db) => { db.enquiries[0].status = "lost"; }],
+  ["a quote after the price list changes", "quote", quote, (db) => { db.product_catalogue[0].default_price = 1800; }],
+  ["a booking after the engineer gets another job", "job", booking, (db) => { db.job_schedule_entries.push({ ...clash, scheduled_date: "2098-06-10", scheduled_time: "10:00" }); }],
+  ["a move after someone else moved the job", "move-job", move, (db) => { Object.assign(db.jobs[1], { scheduled_date: "2098-06-05", scheduled_end_date: "2098-06-06" }); }],
+  ["a move after the job is finished", "move-job", move, (db) => { db.jobs[1].status = "completed"; }],
+  ["an email after the address changes", "message", email, (db) => { db.customers[0].email = "new@private.test"; }],
+] as [string, string, Row, (db: Record<string, Row[]>) => void][]) {
+  test(`approval is refused for ${name}`, async (t) => {
+    const { db, post, emails } = await start(t);
+    const asked = await post("office", `/approval-requests/${path}`, body);
+    assert.equal(asked.status, 201, JSON.stringify(asked.body));
+    change(db);
+    const before = JSON.stringify([db.jobs, db.invoices, db.customers]);
+    const approved = await post("office", `/approval-requests/${asked.body.id}/approve`);
+    assert.equal(approved.status, 409);
+    assert.match(String(approved.body.error), /Nothing was done/);
+    assert.equal(JSON.stringify([db.jobs, db.invoices, db.customers]), before);
+    assert.equal(emails.length, 0);
+    assert.equal(db.approval_requests[0].status, "outdated");
+  });
+}
+
+test("requests that cannot work are refused with a reason the assistant can act on", async (t) => {
+  const { db, post } = await start(t);
+  const ask = async (path: string, body: Row, token = "office") => { const { status, body: reply } = await post(token, `/approval-requests/${path}`, body); return `${status} ${reply.error}`; };
+  assert.match(await ask("job", { ...booking, date: "2020-01-01" }), /^400 .*already passed/);
+  assert.match(await ask("job", { ...booking, date: "2098-02-30" }), /^400 .*real date/);
+  assert.match(await ask("job", { ...booking, property_id: customerId }), /^404/);
+  assert.match(await ask("job", { ...booking, engineer_id: users.office.id }), /^404 .*assigned jobs/);
+  db.job_schedule_entries.push({ ...clash, scheduled_date: "2098-06-10", scheduled_time: "10:00" });
+  assert.match(await ask("job", booking), /^409 User 2 already has JOB-0009/);
+  assert.match(await ask("move-job", { job_id: bookedJobId, date: "2098-06-02" }), /^400 .*already booked for then/);
+  assert.match(await ask("move-job", { job_id: jobId, date: "2098-06-02" }), /^409 .*completed/);
+  assert.match(await ask("quote", { ...quote, customer_id: customerId }), /^400/);
+  assert.match(await ask("quote", { ...quote, lines: [] }), /^400/);
+  db.customers[0].email = null;
+  assert.match(await ask("message", email), /^400 .*no email address/);
+  for (const path of ["quote", "job", "move-job", "message"]) {
+    assert.match(await ask(path, { quote, job: booking, "move-job": move, message: email }[path]!, "outsider"), /^404/, `${path} stays within the company`);
+    assert.match(await ask(path, {}, "technician"), /^403/);
+  }
+  assert.equal(db.approval_requests.length, 0);
+});
+
+test("different requests wait side by side, and a correction replaces the one it names", async (t) => {
+  const { db, post } = await start(t);
+  const first = await post("office", "/approval-requests/message", email);
+  assert.equal((await post("office", "/approval-requests/message", email)).body.id, first.body.id, "a retry does not queue twice");
+  await post("office", "/approval-requests/message", { ...email, subject: "Something else" });
+  assert.deepEqual(db.approval_requests.map((row) => row.status), ["pending", "pending"]);
+  await post("office", "/approval-requests/message", { ...email, subject: "Corrected", replaces: first.body.id });
+  assert.deepEqual(db.approval_requests.map((row) => row.status), ["outdated", "pending", "pending"]);
+  const filler = Array.from({ length: 50 }, () => ({ ...db.approval_requests[1], id: randomUUID(), entity_id: randomUUID() }));
+  db.approval_requests.push(...filler);
+  assert.equal((await post("office", "/approval-requests/message", { ...email, subject: "One more" })).status, 409);
+});
+
+test("a finance user sees and decides only what their role allows", async (t) => {
+  users.bookkeeper = user(5, "bookkeeper");
+  t.after(() => { delete users.bookkeeper; });
+  const { post } = await start(t);
+  const asked = await post("office", "/approval-requests/message", email);
+  assert.equal((await post("bookkeeper", `/approval-requests/${asked.body.id}/approve`)).status, 403);
+  assert.equal((await post("bookkeeper", `/approval-requests/${asked.body.id}/reject`)).status, 403);
+  assert.equal((await post("bookkeeper", "/approval-requests/message", email)).status, 403);
+  assert.equal((await post("bookkeeper", "/approval-requests/job-invoice", { job_id: jobId })).status, 201);
+});
+
+test("a request goes back to waiting if it could not be checked", async (t) => {
+  const { db, failures, post, emails } = await start(t);
+  const asked = await post("office", "/approval-requests/message", email);
+  failures.add("GET customers");
+  assert.equal((await post("office", `/approval-requests/${asked.body.id}/approve`)).status, 503);
+  assert.deepEqual([db.approval_requests[0].status, db.approval_requests[0].decided_by, emails.length], ["pending", null, 0]);
+  failures.clear();
+  assert.equal((await post("office", `/approval-requests/${asked.body.id}/approve`)).status, 200);
+});
+
+test("an email that may not have been sent is never offered as safe to repeat", async (t) => {
+  const { db, failures, post } = await start(t);
+  const asked = await post("office", "/approval-requests/message", email);
+  failures.add("email");
+  const approved = await post("office", `/approval-requests/${asked.body.id}/approve`);
+  assert.equal(approved.status, 500);
+  assert.match(String(approved.body.error), /Check before asking again/);
+  assert.equal(db.approval_requests[0].status, "failed");
 });

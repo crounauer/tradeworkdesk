@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20">
         <h1 className="font-display text-3xl md:text-4xl font-bold text-slate-900 mb-2">Privacy Policy</h1>
-        <p className="text-sm text-slate-500 mb-10">Last updated: 28 October 2026</p>
+        <p className="text-sm text-slate-500 mb-10">Last updated: 30 December 2026</p>
 
         <details className="desk-contents"><summary>On this page</summary><nav aria-label="On this page"><a href="#section-0">1. Who We Are</a><a href="#section-1">2. What Data We Collect</a><a href="#section-2">3. How We Use Your Data</a><a href="#section-3">4. Data Sharing</a><a href="#section-4">5. Data Retention</a><a href="#section-5">6. Facebook Data and Deletion</a><a href="#section-6">7. Your Rights</a><a href="#section-7">8. Cookies</a><a href="#section-8">9. Security</a><a href="#section-9">10. Changes to This Policy</a><a href="#section-10">11. Complaints</a></nav></details>
         <div className="desk-document prose prose-slate max-w-none space-y-8 text-slate-700 leading-relaxed">
@@ -61,7 +61,8 @@ export default function PrivacyPolicyPage() {
               <li><strong>Payment processor:</strong> Stripe processes payment transactions on our behalf</li>
               <li><strong>Email provider:</strong> We use a third-party email service to send transactional emails</li>
             </ul>
-            <p>All third-party providers are bound by data processing agreements and process data only on our instructions.</p>
+            <p>These providers are bound by data processing agreements and process data only on our instructions.</p>
+            <p><strong>AI assistants you connect:</strong> If you or someone in your team connects an AI assistant, such as Claude, to TradeWorkDesk, the information it looks up is sent to the company that runs that assistant. This can include customer names, addresses, job details, enquiries, and invoice and quote details. We do this only because you asked us to. That company handles the information under your own agreement with it, not on our instructions. You can disconnect an assistant at any time in <strong>My Account</strong>.</p>
           </section>
 
           <section id="section-4">

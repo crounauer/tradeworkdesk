@@ -33,6 +33,270 @@ export interface RequestJobInvoiceApprovalBody {
   job_id: string;
 }
 
+/**
+ * A waiting request of the same kind that this one corrects.
+ */
+export type ApprovalReplaces = string;
+
+export type RequestQuoteLineItemType =
+  (typeof RequestQuoteLineItemType)[keyof typeof RequestQuoteLineItemType];
+
+export const RequestQuoteLineItemType = {
+  product: "product",
+  service: "service",
+  labour: "labour",
+  other: "other",
+} as const;
+
+export interface RequestQuoteLine {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  description: string;
+  /**
+   * @minimum 0.01
+   * @maximum 10000
+   */
+  quantity: number;
+  /**
+   * Before VAT.
+   * @minimum 0
+   * @maximum 1000000
+   */
+  unit_price: number;
+  item_type: RequestQuoteLineItemType;
+  /** The product or service this price came from. */
+  price_list_id?: string;
+}
+
+/**
+ * Supply enquiry_id or customer_id.
+ */
+export interface RequestQuoteApprovalBody {
+  enquiry_id?: string;
+  customer_id?: string;
+  property_id?: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  lines: RequestQuoteLine[];
+  /**
+   * Description of the work.
+   * @maxLength 4000
+   */
+  works_order?: string;
+  /**
+   * Shown to the customer on the quote.
+   * @maxLength 4000
+   */
+  customer_notes?: string;
+  replaces?: ApprovalReplaces;
+}
+
+export type RequestJobApprovalBodyJobType =
+  (typeof RequestJobApprovalBodyJobType)[keyof typeof RequestJobApprovalBodyJobType];
+
+export const RequestJobApprovalBodyJobType = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+} as const;
+
+export type RequestJobApprovalBodyPriority =
+  (typeof RequestJobApprovalBodyPriority)[keyof typeof RequestJobApprovalBodyPriority];
+
+export const RequestJobApprovalBodyPriority = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  urgent: "urgent",
+} as const;
+
+export interface RequestJobApprovalBody {
+  customer_id: string;
+  property_id: string;
+  job_type: RequestJobApprovalBodyJobType;
+  /** A service from the price list. */
+  service_id?: string;
+  engineer_id?: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+   * UK time. Leave out for all day.
+   * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+   */
+  time?: string;
+  /**
+   * @minimum 15
+   * @maximum 720
+   */
+  duration_minutes?: number;
+  priority?: RequestJobApprovalBodyPriority;
+  /** @maxLength 2000 */
+  description?: string;
+  replaces?: ApprovalReplaces;
+}
+
+export interface RequestMoveJobApprovalBody {
+  job_id: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+   * UK time. Leave out to keep the current time.
+   * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+   */
+  time?: string;
+  /**
+   * @minimum 15
+   * @maximum 720
+   */
+  duration_minutes?: number;
+  /** Leave out to keep the current engineer. */
+  engineer_id?: string;
+  replaces?: ApprovalReplaces;
+}
+
+/**
+ * Supply customer_id or enquiry_id.
+ */
+export interface RequestMessageApprovalBody {
+  customer_id?: string;
+  enquiry_id?: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  subject: string;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  body: string;
+  replaces?: ApprovalReplaces;
+}
+
+/**
+ * Only for emails. The approver's own wording, sent instead of the original.
+ */
+export interface ApproveApprovalRequestBody {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  subject?: string;
+  /**
+   * @minLength 1
+   * @maxLength 5000
+   */
+  body?: string;
+}
+
+/**
+ * Contact details for the customer that approval creates.
+ * @nullable
+ */
+export type ApprovalQuotePreviewNewCustomer = {
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  address: string | null;
+} | null;
+
+export type ApprovalQuotePreviewLinesItem = {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+  from_price_list: boolean;
+};
+
+export interface ApprovalQuotePreview {
+  /** @nullable */
+  enquiry_id: string | null;
+  /**
+   * Null when approval creates the customer.
+   * @nullable
+   */
+  customer_id: string | null;
+  customer_name: string;
+  /**
+   * Contact details for the customer that approval creates.
+   * @nullable
+   */
+  new_customer: ApprovalQuotePreviewNewCustomer;
+  /** @nullable */
+  property_address: string | null;
+  currency: string;
+  lines: ApprovalQuotePreviewLinesItem[];
+  subtotal: number;
+  vat_rate: number;
+  vat_amount: number;
+  total: number;
+  /** @nullable */
+  works_order: string | null;
+  /** @nullable */
+  customer_notes: string | null;
+  warnings: string[];
+}
+
+export interface ApprovalSchedule {
+  date: string;
+  /**
+   * Null means all day.
+   * @nullable
+   */
+  time: string | null;
+  /** @nullable */
+  end_date: string | null;
+  /** @nullable */
+  duration_minutes: number | null;
+  /** @nullable */
+  engineer_name: string | null;
+}
+
+export interface ApprovalJobPreview {
+  customer_id: string;
+  customer_name: string;
+  property_address: string;
+  job_type: string;
+  /** @nullable */
+  service_name: string | null;
+  priority: string;
+  /** @nullable */
+  description: string | null;
+  schedule: ApprovalSchedule;
+  warnings: string[];
+}
+
+export interface ApprovalMoveJobPreview {
+  job_id: string;
+  job_ref: string;
+  customer_name: string;
+  property_address: string;
+  from: ApprovalSchedule;
+  to: ApprovalSchedule;
+  warnings: string[];
+}
+
+export interface ApprovalMessagePreview {
+  /** @nullable */
+  customer_id: string | null;
+  /** @nullable */
+  enquiry_id: string | null;
+  customer_name: string;
+  to_email: string;
+  subject: string;
+  body: string;
+  /** The approver changed the wording before sending. */
+  edited: boolean;
+  warnings: string[];
+}
+
 export interface ApprovalInvoiceLine {
   description: string;
   quantity: number;
@@ -63,21 +327,14 @@ export interface ApprovalInvoicePreview {
   warnings: string[];
 }
 
-export type ApprovalRequestAction =
-  (typeof ApprovalRequestAction)[keyof typeof ApprovalRequestAction];
-
-export const ApprovalRequestAction = {
-  create_job_invoice: "create_job_invoice",
-} as const;
-
 /**
  * approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.
 
  */
-export type ApprovalRequestStatus =
-  (typeof ApprovalRequestStatus)[keyof typeof ApprovalRequestStatus];
+export type ApprovalRequestBaseStatus =
+  (typeof ApprovalRequestBaseStatus)[keyof typeof ApprovalRequestBaseStatus];
 
-export const ApprovalRequestStatus = {
+export const ApprovalRequestBaseStatus = {
   pending: "pending",
   approved: "approved",
   completed: "completed",
@@ -87,13 +344,11 @@ export const ApprovalRequestStatus = {
   failed: "failed",
 } as const;
 
-export interface ApprovalRequest {
+export interface ApprovalRequestBase {
   id: string;
-  action: ApprovalRequestAction;
   /** approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.
    */
-  status: ApprovalRequestStatus;
-  preview: ApprovalInvoicePreview;
+  status: ApprovalRequestBaseStatus;
   /** @nullable */
   requested_by_name: string | null;
   requested_by_assistant: boolean;
@@ -103,13 +358,88 @@ export interface ApprovalRequest {
   decided_at: string | null;
   /** @nullable */
   invoice_id: string | null;
-  /** @nullable */
+  /**
+   * The invoice or quote that was created.
+   * @nullable
+   */
   invoice_number: string | null;
+  /**
+   * The job that was booked or moved.
+   * @nullable
+   */
+  job_id: string | null;
   /** @nullable */
   error: string | null;
   expires_at: string;
   created_at: string;
 }
+
+export type InvoiceApprovalRequestAction =
+  (typeof InvoiceApprovalRequestAction)[keyof typeof InvoiceApprovalRequestAction];
+
+export const InvoiceApprovalRequestAction = {
+  create_job_invoice: "create_job_invoice",
+} as const;
+
+export type InvoiceApprovalRequest = ApprovalRequestBase & {
+  action: InvoiceApprovalRequestAction;
+  preview: ApprovalInvoicePreview;
+};
+
+export type QuoteApprovalRequestAction =
+  (typeof QuoteApprovalRequestAction)[keyof typeof QuoteApprovalRequestAction];
+
+export const QuoteApprovalRequestAction = {
+  create_quote: "create_quote",
+} as const;
+
+export type QuoteApprovalRequest = ApprovalRequestBase & {
+  action: QuoteApprovalRequestAction;
+  preview: ApprovalQuotePreview;
+};
+
+export type JobApprovalRequestAction =
+  (typeof JobApprovalRequestAction)[keyof typeof JobApprovalRequestAction];
+
+export const JobApprovalRequestAction = {
+  create_job: "create_job",
+} as const;
+
+export type JobApprovalRequest = ApprovalRequestBase & {
+  action: JobApprovalRequestAction;
+  preview: ApprovalJobPreview;
+};
+
+export type MoveJobApprovalRequestAction =
+  (typeof MoveJobApprovalRequestAction)[keyof typeof MoveJobApprovalRequestAction];
+
+export const MoveJobApprovalRequestAction = {
+  move_job: "move_job",
+} as const;
+
+export type MoveJobApprovalRequest = ApprovalRequestBase & {
+  action: MoveJobApprovalRequestAction;
+  preview: ApprovalMoveJobPreview;
+};
+
+export type MessageApprovalRequestAction =
+  (typeof MessageApprovalRequestAction)[keyof typeof MessageApprovalRequestAction];
+
+export const MessageApprovalRequestAction = {
+  send_message: "send_message",
+} as const;
+
+export type MessageApprovalRequest = ApprovalRequestBase & {
+  action: MessageApprovalRequestAction;
+  preview: ApprovalMessagePreview;
+};
+
+export type ApprovalRequest =
+  | InvoiceApprovalRequest
+  | QuoteApprovalRequest
+  | JobApprovalRequest
+  | MoveJobApprovalRequest
+  | MessageApprovalRequest;
 
 export interface ApprovalRequestList {
   requests: ApprovalRequest[];

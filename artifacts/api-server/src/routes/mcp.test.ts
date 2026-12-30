@@ -154,10 +154,13 @@ test("MCP exposes only the expected tools and honours the per-tool switch", asyn
   const { client } = await connect("office");
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    "check_booking_availability", "find_approval_requests", "find_customers", "find_invoices", "find_jobs", "get_job",
-    "request_invoice_approval",
+    "check_booking_availability", "find_approval_requests", "find_customers", "find_enquiries", "find_invoices", "find_jobs", "find_prices", "find_staff",
+    "get_customer", "get_job", "request_booking_approval", "request_email_approval", "request_invoice_approval", "request_move_job_approval",
+    "request_quote_approval",
   ]);
-  assert.deepEqual(tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name), ["request_invoice_approval"]);
+  assert.deepEqual(tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name).sort(), [
+    "request_booking_approval", "request_email_approval", "request_invoice_approval", "request_move_job_approval", "request_quote_approval",
+  ]);
 });
 
 test("MCP is off without a pilot list and refuses anyone outside it", async (t) => {
@@ -265,4 +268,12 @@ test("MCP limits how often one user can call it", async (t) => {
   for (let i = 0; i < 61; i += 1) statuses.push((await post("busy", listTools)).status);
   assert.equal(statuses[59], 200);
   assert.equal(statuses[60], 429);
+});
+
+test("contact details typed into free text are hidden from assistants", async () => {
+  const { hideContactDetails } = await import("../lib/mcp-server");
+  assert.equal(
+    hideContactDetails("Call 07700 900123, (0191) 498 0123 or +44 7700 900123, bob.j@x.co.uk. Boiler 30i, £1,500, 2098-06-10, NE1 4ST, job 12345"),
+    "Call [phone hidden], ([phone hidden] or [phone hidden], [email hidden] Boiler 30i, £1,500, 2098-06-10, NE1 4ST, job 12345",
+  );
 });

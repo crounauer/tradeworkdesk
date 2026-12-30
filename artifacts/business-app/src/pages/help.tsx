@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocationProperty } from "wouter/use-browser-location";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
@@ -7,7 +8,7 @@ import {
   ChevronDown, ChevronRight, BookOpen, Rocket, Users,
   Briefcase, CalendarDays, Receipt, CreditCard, ShieldCheck,
   UserCog, HelpCircle, CheckCircle2, Wrench, Settings2, Share2, Globe2, Megaphone,
-  ExternalLink,
+  ExternalLink, Bot, Wallet, Bell, BarChart3, CheckSquare,
 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,10 @@ type PartnerProduct = {
   disclosure_text?: string | null;
 };
 
+const ASSISTANT_URL = "https://www.tradeworkdesk.co.uk/api/mcp";
+/** Identifies Claude to our sign-in. It is public, not a secret. */
+const CLAUDE_CLIENT_ID = "ef136106-9eda-4c7d-ba64-1ef933f68b0e";
+
 const sections: HelpSection[] = [
   {
     id: "getting-started",
@@ -57,15 +62,15 @@ const sections: HelpSection[] = [
       },
       {
         q: "Where is the full onboarding checklist?",
-        a: "Use Getting Started in the left sidebar. It is a launch plan covering setup, operations, payments, website launch, analytics and optimisation with direct links to each page.",
+        a: "Use Getting Started in the left sidebar. It is a launch plan covering setup, payments, customer reminders, your website and day-to-day work, with direct links to each page.",
       },
       {
         q: "How do I invite my team?",
-        a: "Go to Admin → Invite Codes. Generate an invite code and share the link with your engineers or office staff. They sign up using that code and are automatically linked to your company. Team membership and assignability are managed in Admin → Company Settings → Team.",
+        a: "Go to Admin → Company Settings → Team and choose Invite Team Member. Pick their role, then email the invite or copy the link. It expires after 7 days. When they sign up, they join your company automatically.",
       },
       {
-        q: "What is the difference between Admin, Office Staff, and Technician roles?",
-        a: "Admin can access everything including billing and settings. Office Staff can manage customers, jobs, and invoices but not billing or company settings. Technicians only see jobs assigned to them and can add service records.",
+        q: "What can each role do?",
+        a: "Admins can use everything, including billing and settings. Office Staff can manage customers, jobs, invoices and expenses, but not billing or company settings. Technicians only see jobs assigned to them, and can fill in forms and record their time. Bookkeepers and Accountants can see invoices, expenses and reports, but can't change company settings.",
       },
       {
         q: "How do I set up my company logo and details?",
@@ -127,8 +132,16 @@ const sections: HelpSection[] = [
         a: "Yes — open a customer record to see all their properties, jobs, invoices, and service records in one place.",
       },
       {
+        q: "Can I import my existing customers?",
+        a: "Yes. Admins and office staff can open Customers and choose Import CSV. The first row of your file should be column headings. Anyone who matches an existing customer is skipped, so you won't get duplicates.",
+      },
+      {
+        q: "I have the same customer twice. What do I do?",
+        a: "Open the record you want to keep and choose Merge Duplicate, then pick the other one. Their jobs, properties and invoices move across, and any blank details are filled in.",
+      },
+      {
         q: "What is the Customer Portal?",
-        a: "A self-service portal your customers can log into to view their jobs, properties, and pay invoices online. Open a customer record and expand Customer Portal to send an invitation. Once access is enabled, use Email Portal Access Guide to email a complete guide covering registration (if needed), sign-in, password resets and using the portal. Expired invitations must be resent first. Sending a guide does not change access or passwords.",
+        a: "A self-service portal where your customers can see their appointments, properties and service history, download invoices, pay online, and accept or decline quotes. Open a customer record and expand Customer Portal to send an invitation. Once access is enabled, use Email Portal Access Guide to email a complete guide covering registration (if needed), sign-in, password resets and using the portal. Expired invitations must be resent first. Sending a guide does not change access or passwords.",
       },
     ],
   },
@@ -192,15 +205,35 @@ const sections: HelpSection[] = [
       },
       {
         q: "How do I create a quote?",
-        a: "Same as an invoice — click '+ Quote'. Quotes can be converted to invoices once the customer accepts.",
+        a: "Same as an invoice — click '+ Quote'. You can also create one from an enquiry.",
+      },
+      {
+        q: "How does a customer accept a quote?",
+        a: "The quote email includes a link to accept it, with no login needed. Customers with portal access can also accept or decline it there. You're told when they do. If they accept by phone, open the quote and choose Mark as Accepted.",
+      },
+      {
+        q: "What happens after a quote is accepted?",
+        a: "Open the quote and choose Create Job from Quote to book the work, or Convert to Invoice if no visit is needed. Either way, the details carry over.",
+      },
+      {
+        q: "How do I chase an unpaid invoice?",
+        a: "Open the invoice and choose Send Reminder. It emails the customer the balance due. Reminders are only sent when you choose to send one.",
+      },
+      {
+        q: "Can I record a part payment?",
+        a: "Yes. Open the invoice and choose Record Payment. Enter the amount, date and method. The invoice shows what's still owed, and you can correct or delete a payment later.",
+      },
+      {
+        q: "Can I reuse a quote or invoice?",
+        a: "Yes. Open it and choose Duplicate for Customer to make a copy for someone else.",
       },
       {
         q: "How does online payment work?",
-        a: "Once you have connected Stripe (card payments) or GoCardless (direct debit) in Admin → Payment Providers, a Pay Now button appears on the invoice email and in the customer portal. When the customer pays, the invoice is automatically marked as paid.",
+        a: "Once you have connected Stripe (card payments) or GoCardless (direct debit) in Admin → Company Settings → Finance → Payments, a Pay Now button appears on the invoice email and in the customer portal. When the customer pays, the invoice is automatically marked as paid.",
       },
       {
         q: "Where are plans, add-ons and credits managed now?",
-        a: "Go to Admin → Company Settings → Finance. Plans and Add-ons are split into dedicated tabs, and usage credits show remaining balances from day one with top-up options.",
+        a: "Go to Admin → Company Settings → Finance. Plans, Add Ons and Billing have their own tabs, and Add Ons shows your remaining credits. New add-on sales are paused at the moment, but you can keep using the credits you have.",
       },
       {
         q: "Where can I see all unpaid invoices?",
@@ -225,6 +258,35 @@ const sections: HelpSection[] = [
     ],
   },
   {
+    id: "expenses",
+    title: "Expenses",
+    icon: Wallet,
+    color: "text-lime-700 bg-lime-50",
+    roles: ["admin", "office_staff", "bookkeeper", "accountant", "super_admin"],
+    items: [
+      {
+        q: "What can I do in Expenses?",
+        a: "Record what your business spends, attach receipts, sort spending into categories and see the VAT you can reclaim. Admins, office staff, bookkeepers and accountants can use it.",
+      },
+      {
+        q: "How do I import a bank statement?",
+        a: "Open Expenses and choose Import Bank Statement. You can upload a CSV or PDF of up to 15 MB. For a CSV, check which columns hold the date, description and amount, then confirm. Transactions you've already imported are skipped.",
+      },
+      {
+        q: "How do I categorise lots of expenses at once?",
+        a: "Choose Bulk Categorize, enter a word that appears in the description, such as a supplier's name, and pick a category. Tick Remember this to save the rule for future imports.",
+      },
+      {
+        q: "How do I keep a receipt?",
+        a: "Find the expense and attach a photo or PDF of the receipt. You can open it again from the same row.",
+      },
+      {
+        q: "What do I give my accountant?",
+        a: "Pick the financial year, then choose Export CSV. The year starts on 6 April unless you change it in the financial year settings. You can also invite your accountant with the Accountant role, so they can see invoices, expenses and reports for themselves.",
+      },
+    ],
+  },
+  {
     id: "payments",
     title: "Payment Setup",
     icon: CreditCard,
@@ -233,11 +295,11 @@ const sections: HelpSection[] = [
     items: [
       {
         q: "How do I accept card payments from customers?",
-        a: "Go to Admin → Payment Providers → Connect Stripe. This walks you through creating a Stripe account (or linking an existing one). Once connected, a Pay by Card button appears on all invoices you send.",
+        a: "Go to Admin → Company Settings → Finance → Payments and choose Manage Stripe Connection. This walks you through creating a Stripe account (or linking an existing one). Once connected, a Pay by Card button appears on all invoices you send.",
       },
       {
         q: "How do I set up Direct Debit (GoCardless)?",
-        a: "Go to Admin → Payment Providers → Connect GoCardless. You will be taken through GoCardless's verification process. Once live, you can collect direct debit or instant bank pay from customers.",
+        a: "Go to Admin → Company Settings → Finance → Payments and connect GoCardless. You will be taken through GoCardless's verification process. Once live, you can collect direct debit or instant bank pay from customers.",
       },
       {
         q: "Is there a transaction fee?",
@@ -258,19 +320,25 @@ const sections: HelpSection[] = [
     items: [
       {
         q: "How do I add a new engineer or office staff member?",
-        a: "Go to Admin → Invite Codes, generate a code, and share the sign-up link. They register using that link and are automatically added to your company with the role you chose.",
+        a: "Go to Admin → Company Settings → Team and choose Invite Team Member. Pick a role, then enter their email to send the invite, or leave it blank to copy a link. The invite expires after 7 days.",
       },
       {
         q: "Can I reassign jobs from one technician to another?",
-        a: "For a single job, admins and office staff can open the job, click Edit Job, choose Assign Technician (or Unassigned), then Save Changes. Changing the technician requires an internet connection and checks for appointment clashes and leave. To bulk-move jobs, go to Admin → Reassign Jobs, select the technician and choose a date range. Useful if someone is off sick.",
+        a: (
+          <>
+            For one job, admins and office staff can open it, choose Edit Job, pick someone under Assign Technician, then Save Changes. You need to be online, and you'll be warned about clashes and leave. To move several at once, for example when someone is off sick, admins can use{" "}
+            <Link href="/admin/reassign-jobs" className="text-primary hover:underline">Reassign Jobs</Link>{" "}
+            to pick the technician and a date range.
+          </>
+        ),
       },
       {
         q: "How do I remove a team member?",
-        a: "Go to Admin → Team. Find the user and deactivate their account. Their historical jobs and records are kept.",
+        a: "Reassign any upcoming jobs first. Then go to Admin → Company Settings → Team, find them and choose Remove. This deletes their login and can't be undone. The jobs stay on your account.",
       },
       {
-        q: "Where is assignment control handled?",
-        a: "Per-user assignment is controlled in Admin → Company Settings → Team using the Can be assigned jobs toggle in the team member table.",
+        q: "How do I choose who can be given jobs?",
+        a: "Go to Admin → Company Settings → Team and use the Assignable switch next to each person.",
       },
     ],
   },
@@ -282,20 +350,24 @@ const sections: HelpSection[] = [
     roles: ["admin", "office_staff", "super_admin"],
     items: [
       {
-        q: "Which website pages should I use first?",
-        a: "Use Website Setup, Website Pages, Page Editor, Domain, and Website Settings. Publish once your pages/forms/branding are complete.",
+        q: "How do I launch my website?",
+        a: "Open My Website in the top menu. Choose a style, edit your pages, check your contact form, then publish. You get a free web address straight away, and can connect your own domain when you're ready.",
       },
       {
-        q: "What does Analytics now include?",
-        a: "Analytics includes lead/form metrics plus real website traffic: hits, unique users, sessions, average time on site, bounce rate, pages per session, top pages, traffic channels, and daily traffic trend.",
+        q: "How do I see how my website is doing?",
+        a: "Open Reporting → Analytics. It shows enquiries from your forms, visits, your most popular pages and where visitors came from. There's also a health score with suggestions for what to improve.",
       },
       {
         q: "Where do website leads appear in operations?",
-        a: "Website form submissions feed into Enquiries (source-tagged), so office workflows and website lead follow-up are connected.",
+        a: "Forms on your website create an enquiry automatically, marked with where it came from. Suspected spam is held back, and you can restore anything that was caught by mistake.",
       },
       {
         q: "How do I manage website blog and AI writing?",
-        a: "Use Website → Blog for post management and AI writing helpers. Track related usage credits in Finance → Add-ons / Credits.",
+        a: "Open My Website → Blog to write and publish posts. The AI writing helper uses AI credits. You can see your balance in Company Settings → Finance → Add Ons.",
+      },
+      {
+        q: "How do I get listed on Find a Tradesperson?",
+        a: "Go to Admin → Company Settings → Directory and turn on Show my business in the public directory. It's free. Add your services, the area you cover and any manufacturer training, then choose Save Listing.",
       },
     ],
   },
@@ -307,20 +379,20 @@ const sections: HelpSection[] = [
     roles: ["admin", "office_staff", "super_admin"],
     items: [
       {
-        q: "What growth modules are available?",
-        a: "Review Requests, Email Campaigns, Missed Call settings, Booking setup, and Social Media publishing are all available from the main navigation / admin area.",
+        q: "How do I ask customers for reviews?",
+        a: "Open My Website → Review Requests and add your Google, Trustpilot or Checkatrade link. You can send a request yourself, or have one sent automatically after a job is completed or an invoice is paid.",
       },
       {
-        q: "How do social media connections work?",
-        a: "Use Admin → Social Media to connect platform APIs (X, Facebook, Instagram, Google Business), then create and schedule posts from the Social page.",
+        q: "Can I reply to missed calls automatically?",
+        a: "Missed Call Text-Back, in My Website, can text people who ring when you can't answer. It only works with a business number from a supported phone provider, so ask Support before you set it up.",
       },
       {
-        q: "How do bookings connect into job workflow?",
-        a: "Configure services/slots in Booking Setup. Incoming bookings flow into your operational pipeline so office staff can confirm and schedule jobs.",
+        q: "What happens to online bookings?",
+        a: "They appear in Online Bookings for you to confirm and turn into jobs. See Online Booking below for how to set it up.",
       },
       {
         q: "What about maintenance plans?",
-        a: "Maintenance Plans helps track recurring service obligations and drives proactive customer follow-up.",
+        a: "Open My Website → Maintenance Plans to set up plan levels, with prices and what's included, and record which customers are on each one. You book the visits yourself.",
       },
     ],
   },
@@ -369,6 +441,194 @@ const sections: HelpSection[] = [
     ],
   },
   {
+    id: "reminders",
+    title: "Reminders & Notifications",
+    icon: Bell,
+    color: "text-orange-700 bg-orange-50",
+    roles: ["admin", "super_admin"],
+    items: [
+      {
+        q: "How do I remind customers about appointments?",
+        a: "Go to Admin → Company Settings → Notifications and turn on Scheduled job reminder emails. Choose how many days before to send them and at what time. For example, 7, 1 sends one a week before and another the day before.",
+      },
+      {
+        q: "How do I remind customers their annual service is due?",
+        a: "In the same Notifications tab, turn on Annual service reminders and choose when the first and follow-up reminders go out. They use the Next Service Due date on each appliance, so keep those up to date. Customers need an email address on file.",
+      },
+      {
+        q: "Can engineers get a list of tomorrow's jobs?",
+        a: "Yes. Turn on the technician daily summary in the Notifications tab. Everyone with jobs tomorrow gets one email at the time you choose. Admins can get a summary of the whole company's jobs instead.",
+      },
+      {
+        q: "How do I get alerts on my phone or computer?",
+        a: "In the Notifications tab, choose Enable on this device and allow notifications when your browser asks. Admins can choose which alerts each person gets, such as changes to their jobs, new enquiries and payments.",
+      },
+      {
+        q: "How do I change the wording of customer emails?",
+        a: "Go to Admin → Email Templates. Text message templates are linked from the bottom of the same page.",
+      },
+    ],
+  },
+  {
+    id: "reporting",
+    title: "Reporting",
+    icon: BarChart3,
+    color: "text-blue-700 bg-blue-50",
+    roles: ["admin", "office_staff", "bookkeeper", "accountant", "super_admin"],
+    items: [
+      {
+        q: "What reports are there?",
+        a: "Open Reporting. The Reports tab shows what you're owed, revenue for the last 6 months, jobs by type and status, jobs completed by technician, payments by method, and overdue and upcoming services.",
+      },
+      {
+        q: "What are the other tabs?",
+        a: "Analytics covers your website. Customer Portal shows which customers have signed up. Audit Trail shows who changed what. Email Log lists the emails sent to customers. What you can open depends on your role.",
+      },
+      {
+        q: "What is the monthly website report?",
+        a: "If your website is published, a report on the previous month appears in Reporting → Analytics. You can download it as a PDF, and it's also emailed to your company's contact address. It covers visits and the technical health of your site.",
+      },
+    ],
+  },
+  {
+    id: "team-tools",
+    title: "Everyday Tools",
+    icon: CheckSquare,
+    color: "text-indigo-700 bg-indigo-50",
+    items: [
+      {
+        q: "Where do I find these tools?",
+        a: "They're in the menu along the top of the page. On a phone, tap More.",
+      },
+      {
+        q: "How do shopping lists work?",
+        a: "Create a list, add items from your product catalogue or type your own, and tick them off as you buy them. Admins and office staff can assign a list to one technician or all of them, and email it. An admin can let a technician create their own lists in Company Settings → Team.",
+      },
+      {
+        q: "What is the To-Do List for?",
+        a: "It's your own list of tasks that aren't jobs, such as ringing a supplier. For work that belongs to a customer, use Follow-Ups.",
+      },
+      {
+        q: "How do I record holidays and sick leave?",
+        a: "Admins and office staff can open Leave & Holidays to add time off for a technician, for whole days or set hours, including leave that repeats. Choose whether jobs can still be booked during it. You can also add public holidays, and admins can put a closure notice on your website.",
+      },
+      {
+        q: "What calculators are included?",
+        a: "Tools has calculators and checklists for radiator sizing, hot water running costs, expansion vessels, pump head and pipe sizing, condensate pipes, ventilation, oil tank location, and gas and oil flue siting. Always check the result against current regulations and the manufacturer's instructions.",
+      },
+      {
+        q: "What is Community?",
+        a: "A discussion board for tips and questions.",
+      },
+    ],
+  },
+  {
+    id: "ai-assistant",
+    title: "AI Assistant",
+    icon: Bot,
+    color: "text-teal-700 bg-teal-50",
+    items: [
+      {
+        q: "What does the AI assistant do?",
+        a: "It lets you ask Claude about your TradeWorkDesk work in plain English. Claude can look up jobs, customers, enquiries, prices, invoices and quotes. Office staff can also ask it to prepare quotes, invoices, bookings, job moves and customer emails. Those always wait for someone to approve them.",
+      },
+      {
+        q: "How do I get it?",
+        a: (
+          <>
+            It's in early access, so we switch it on for one company at a time. Ask us through{" "}
+            <Link href="/support" className="text-primary hover:underline">Support</Link>. You also need your own Claude account. Claude's free plan allows one connection like this.
+          </>
+        ),
+      },
+      {
+        q: "How do I connect Claude?",
+        a: (
+          <ol className="list-decimal list-outside space-y-1.5 pl-4 text-muted-foreground">
+            <li>Sign in to TradeWorkDesk with the account you want Claude to use</li>
+            <li>In Claude, open <strong>Plugins</strong>, choose <strong>Add</strong>, then <strong>Add custom connector</strong></li>
+            <li>Enter this address and continue: <code className="break-all text-foreground">{ASSISTANT_URL}</code></li>
+            <li>For the sign-in method choose <strong>OAuth</strong>, then <strong>Your own OAuth client</strong></li>
+            <li>Enter this Client ID and leave the secret blank: <code className="break-all text-foreground">{CLAUDE_CLIENT_ID}</code></li>
+            <li>Choose <strong>Add</strong>, then <strong>Connect</strong>. Check the TradeWorkDesk page shows your email address, then choose <strong>Allow access</strong></li>
+            <li>Start a new chat, open the <strong>+</strong> menu and turn on TradeWorkDesk</li>
+          </ol>
+        ),
+      },
+      {
+        q: "What can I ask?",
+        a: (
+          <div className="space-y-2">
+            <p>To look something up:</p>
+            <ul className="list-disc list-outside space-y-1 pl-4">
+              <li>"What jobs are booked this week?"</li>
+              <li>"What boiler is at JOB-0012, and when was it last serviced?"</li>
+              <li>"Which invoices are overdue?"</li>
+              <li>"Show me new enquiries."</li>
+            </ul>
+            <p>To have something prepared:</p>
+            <ul className="list-disc list-outside space-y-1 pl-4">
+              <li>"Draft a quote for Bob's boiler enquiry."</li>
+              <li>"Create an invoice for JOB-0012."</li>
+              <li>"Book Mrs Smith's boiler service for Tuesday at 10."</li>
+              <li>"Move JOB-0015 to Thursday afternoon."</li>
+              <li>"Email Mrs Smith that her part has arrived."</li>
+            </ul>
+          </div>
+        ),
+      },
+      {
+        q: "How do approvals work?",
+        a: (
+          <div className="space-y-2">
+            <p>When Claude prepares something, <strong>Approvals</strong> appears in the menu with a number. Open it to see exactly what will happen, then approve or reject it.</p>
+            <ul className="list-disc list-outside space-y-1 pl-4">
+              <li><strong>Invoices and quotes</strong> are created as drafts. Nothing is sent to the customer.</li>
+              <li><strong>Bookings and moves</strong> go into the schedule, and the engineer is told about a new booking. The customer isn't messaged, but any automatic reminders you use still go out.</li>
+              <li><strong>Emails</strong> are sent straight away and can't be undone. You can change the wording first.</li>
+            </ul>
+            <p>If the job, price or customer changes before you approve, the request is cancelled and nothing is done. Ask Claude to prepare it again. Requests expire after 7 days.</p>
+          </div>
+        ),
+      },
+      {
+        q: "Who can approve requests?",
+        a: "Admins and office staff can approve everything. Bookkeepers and accountants can approve invoices made from completed jobs. Technicians can't ask for or approve anything, but can look up their own jobs. Claude can never approve its own requests.",
+      },
+      {
+        q: "Claude says it can't make an invoice for a job. Why?",
+        a: "The job must be marked completed, must not already have an invoice, and must have something to charge. Claude only uses the time, parts and services recorded on the job, so add any missing charges there and ask again.",
+      },
+      {
+        q: "What can Claude see?",
+        a: "Only what your own login can see. It isn't shown customer phone numbers or email addresses, job notes, photos, files or property access details. It can read job descriptions, enquiries and invoice lines, so avoid putting key codes or passwords in those. What it looks up is sent to Anthropic, the company that runs Claude.",
+      },
+      {
+        q: "Does it work with two-factor authentication?",
+        a: "Yes. You'll be asked for your code when you connect. If you turn on two-factor after connecting, Claude stops working until you connect it again with your code.",
+      },
+      {
+        q: "How do I disconnect Claude?",
+        a: (
+          <>
+            Open <Link href="/account" className="text-primary hover:underline">My Account</Link>, find Connected assistants and choose Disconnect. It stops working straight away. Signing out of TradeWorkDesk doesn't disconnect it.
+          </>
+        ),
+      },
+      {
+        q: "Claude won't connect, or can't do something it should",
+        a: (
+          <ul className="list-disc list-outside space-y-1 pl-4">
+            <li>If it says access isn't enabled, ask us to switch it on for your company</li>
+            <li>If a new ability is missing, disconnect and connect again, then start a new chat</li>
+            <li>If it writes its own quote or invoice, ask it to "use TradeWorkDesk", and check TradeWorkDesk is turned on in the chat's + menu</li>
+            <li>If it keeps asking permission, choose Always allow. Claude asks once for each ability</li>
+          </ul>
+        ),
+      },
+    ],
+  },
+  {
     id: "account",
     title: "Account & Settings",
     icon: UserCog,
@@ -379,8 +639,12 @@ const sections: HelpSection[] = [
         a: "Go to My Account at the bottom of the sidebar. You can update your name, email, and password there.",
       },
       {
+        q: "How do I make my account more secure?",
+        a: "Turn on two-factor authentication in My Account. You scan a code with an authenticator app, then enter a 6-digit code from it each time you sign in.",
+      },
+      {
         q: "How do I manage my subscription?",
-        a: "Go to Admin → Company Settings → Finance. You can manage plan, add-ons, usage credits and payment setup from one place.",
+        a: "Go to Admin → Company Settings → Finance. The Plans and Billing tabs show your subscription.",
       },
       {
         q: "The app seems outdated or not showing new features. What should I do?",
@@ -404,6 +668,10 @@ const sections: HelpSection[] = [
         a: "Your Dashboard shows today's jobs and upcoming jobs assigned to you. Use the Schedule to see a week or month view.",
       },
       {
+        q: "How do I record my time on site?",
+        a: "Open the job and choose Start Time Attended when you arrive and Stop Time Attended when you leave. You need a signal to do this.",
+      },
+      {
         q: "How do I mark a job as complete?",
         a: "Open the job and change the status to Completed. You can add notes, service records and photos before closing it out.",
       },
@@ -422,137 +690,49 @@ const sections: HelpSection[] = [
     ],
   },
   {
-    id: "social-media-api",
-    title: "Social Media API Setup",
+    id: "social-media",
+    title: "Social Media",
     icon: Share2,
     color: "text-pink-600 bg-pink-50",
     roles: ["admin", "super_admin"],
     items: [
       {
-        q: "Overview — how social media accounts connect",
-        a: (
-          <div className="space-y-2">
-            <p>TradeWorkDesk posts to social media using official platform APIs. Some accounts can be connected by logging in; manual credentials can also be entered in <strong>Admin → Social Media → Connect Account</strong>.</p>
-            <p>The four supported platforms are <strong>X (Twitter)</strong>, <strong>Facebook</strong>, <strong>Instagram</strong>, and <strong>Google Business Profile</strong>. Follow the guide for each platform below.</p>
-          </div>
-        ),
-      },
-      {
-        q: "X (Twitter) — setting up API access",
+        q: "How do I connect my social media accounts?",
         a: (
           <div className="space-y-3">
-            <p className="font-medium text-foreground">You will need: App Key, App Secret, Access Token, Access Secret</p>
-            <ol className="list-decimal list-inside space-y-2">
-              <li>Go to the <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener noreferrer" className="text-primary underline">X Developer Portal</a> and sign in with your X account.</li>
-              <li>Click <strong>+ Create Project</strong>. Give it a name (e.g. "TradeWorkDesk"), choose a use case (e.g. "Making a bot"), and add a description.</li>
-              <li>Inside the project, click <strong>+ Add App</strong>. Give the app a name and click <strong>Next</strong>. <em>Save the keys shown on screen — you will not see them again.</em></li>
-              <li>In the app dashboard, click <strong>App Settings</strong>. Under <em>User authentication settings</em>, click <strong>Set up</strong>.</li>
-              <li>Enable <strong>OAuth 1.0a</strong>. Set <em>App permissions</em> to <strong>Read and Write</strong>. Enter any valid callback URL (e.g. <code>https://example.com</code>) and website URL, then save.</li>
-              <li>Go to <strong>Keys and Tokens</strong> tab. Under <em>Authentication Tokens</em>, click <strong>Generate</strong> next to <em>Access Token and Secret</em>. Copy both values.</li>
-              <li>You now have four values: <strong>API Key</strong> (= App Key), <strong>API Secret</strong> (= App Secret), <strong>Access Token</strong>, and <strong>Access Token Secret</strong>.</li>
-              <li>In TradeWorkDesk go to <strong>Admin → Social Media</strong>, click <strong>Connect Account</strong>, select <em>X (Twitter)</em>, and paste in all four values.</li>
-            </ol>
-            <p className="text-xs bg-amber-50 border border-amber-200 rounded p-2">
-              <strong>Note:</strong> Free X developer accounts only allow posting. If your app was created before 2023 you may need to apply for <em>Basic</em> tier access at developer.x.com/en/portal/products.
-            </p>
+            <p>Go to <strong>Admin → Social Media → Accounts</strong>. You sign in to each platform, so you don't need any developer keys.</p>
+            <ul className="list-disc list-outside space-y-1.5 pl-4">
+              <li><strong>Facebook:</strong> choose <strong>Connect Facebook Page</strong> and sign in with the account that manages your Page.</li>
+              <li><strong>Instagram:</strong> you need a Business or Creator account linked to a Facebook Page you manage. Choose <strong>Connect Instagram via Facebook</strong>.</li>
+              <li><strong>X:</strong> choose <strong>Connect X (Login)</strong> and enter your handle first, so the right account is connected.</li>
+              <li><strong>Google Business:</strong> choose <strong>Connect Google Business</strong> and sign in with the Google account that manages your Business Profile.</li>
+            </ul>
           </div>
         ),
       },
       {
-        q: "Facebook — setting up API access",
-        a: (
-          <div className="space-y-3">
-            <p className="font-medium text-foreground">You will need: Page Access Token, Facebook Page ID</p>
-            <ol className="list-decimal list-inside space-y-2">
-              <li>Go to <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">developers.facebook.com</a> and log in with the Facebook account that manages your business Page.</li>
-              <li>Click <strong>My Apps → Create App</strong>. Choose <em>Business</em> as the type. Enter an app name and contact email, then click <strong>Create App</strong>.</li>
-              <li>In the app dashboard, find <strong>Facebook Login for Business</strong> in the product list and click <strong>Set up</strong>.</li>
-              <li>Also add the <strong>Pages API</strong> product (search for it in the product catalogue).</li>
-              <li>In the left sidebar go to <strong>Tools → Graph API Explorer</strong> (<a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener noreferrer" className="text-primary underline">direct link</a>).</li>
-              <li>Select your app in the top-right dropdown. Click <strong>Generate Access Token</strong>. In the permissions screen, tick <code>pages_show_list</code>, <code>pages_read_engagement</code>, and <code>pages_manage_posts</code>, then allow.</li>
-              <li>With the user token in the input box, type <code>me/accounts</code> in the path field and click <strong>Submit</strong>. This returns a list of your Pages.</li>
-              <li>From the response, copy the <strong>access_token</strong> for your Page (this is the Page Access Token) and the <strong>id</strong> (this is the Page ID).</li>
-              <li><strong>Convert to a long-lived token</strong> (recommended): Use the <a href="https://developers.facebook.com/tools/accesstoken" target="_blank" rel="noopener noreferrer" className="text-primary underline">Access Token Debugger</a> → <em>Extend Access Token</em> to get a 60-day token. For a never-expiring token, exchange it for a permanent Page token via the API.</li>
-              <li>In TradeWorkDesk go to <strong>Admin → Social Media</strong>, click <strong>Connect Account</strong>, select <em>Facebook</em>, enter the Page Access Token, Page ID, and your page's display name.</li>
-            </ol>
-            <p className="text-xs bg-amber-50 border border-amber-200 rounded p-2">
-              <strong>Note:</strong> Your app must be in <em>Live</em> mode (not Development) to post to pages you do not own. Switch mode in App Settings → Basic → App Mode.
-            </p>
-          </div>
-        ),
+        q: "How do I create or schedule a post?",
+        a: "In Admin → Social Media, write your post, choose the platforms and add a picture if you want one. You can publish it straight away, schedule it for later or keep it as a draft. A preview shows how it will look on each platform.",
       },
       {
-        q: "Instagram — setting up API access",
-        a: (
-          <div className="space-y-3">
-            <p className="font-medium text-foreground">You will need an Instagram Business or Creator account linked to a Facebook Page you manage.</p>
-            <ol className="list-decimal list-inside space-y-2">
-              <li>Link your Instagram account to your Facebook Page in <a href="https://business.facebook.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Meta Business Suite</a> if you have not already done so.</li>
-              <li>In TradeWorkDesk, open <strong>Admin → Social Media → Accounts</strong> and select <strong>Connect Instagram via Facebook</strong>.</li>
-              <li>Sign in to Facebook, approve the requested permissions, then select the Instagram accounts you want to connect.</li>
-            </ol>
-            <p className="text-xs bg-amber-50 border border-amber-200 rounded p-2">
-              <strong>Note:</strong> Instagram image posts require a JPEG image that Meta can access. Text-only posts are not supported.
-            </p>
-          </div>
-        ),
+        q: "Can I use photos from my jobs?",
+        a: "Yes. Choose Select Job Image to use a photo already uploaded to a job. Check that the customer is happy for it to be shared, and that it doesn't show their address or anything private.",
       },
       {
-        q: "Google Business Profile — setting up API access",
-        a: (
-          <div className="space-y-3">
-            <p className="font-medium text-foreground">You will need: OAuth Client ID, OAuth Client Secret, OAuth Refresh Token, Account resource name, Location ID</p>
-            <ol className="list-decimal list-inside space-y-2">
-              <li>Go to <a href="https://console.cloud.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Google Cloud Console</a> and sign in with the Google account that manages your Business Profile.</li>
-              <li>Create a new project (or select an existing one). Click <strong>Select a project → New Project</strong>, give it a name, and click <strong>Create</strong>.</li>
-              <li>Enable the required APIs: in the left menu go to <strong>APIs & Services → Library</strong>. Search for and enable both <strong>"My Business Business Information API"</strong> and <strong>"My Business Notifications API"</strong>. Also enable <strong>"My Business Lodging API"</strong> if prompted.</li>
-              <li>Go to <strong>APIs & Services → OAuth consent screen</strong>. Choose <em>External</em>, fill in the app name and your email, and add the scope <code>https://www.googleapis.com/auth/business.manage</code>. Add your own Google account as a test user and save.</li>
-              <li>Go to <strong>APIs & Services → Credentials</strong>. Click <strong>+ Create Credentials → OAuth client ID</strong>. Choose <em>Web application</em> as the type. Under <em>Authorised redirect URIs</em> add <code>https://developers.google.com/oauthplayground</code>. Click <strong>Create</strong> and copy the <strong>Client ID</strong> and <strong>Client Secret</strong>.</li>
-              <li>Open the <a href="https://developers.google.com/oauthplayground" target="_blank" rel="noopener noreferrer" className="text-primary underline">OAuth 2.0 Playground</a>. Click the gear icon (⚙) top-right, tick <em>Use your own OAuth credentials</em>, paste your Client ID and Secret, then close.</li>
-              <li>In Step 1, paste <code>https://www.googleapis.com/auth/business.manage</code> into the scope box and click <strong>Authorise APIs</strong>. Sign in and allow access.</li>
-              <li>In Step 2, click <strong>Exchange authorisation code for tokens</strong>. Copy the <strong>Refresh Token</strong> from the response.</li>
-              <li><strong>Find your Account Name and Location ID</strong>: Call <code>GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts</code> using the Playground (Step 3). The response lists your accounts — copy the <strong>name</strong> field (format: <code>accounts/123456</code>). Then call <code>GET https://mybusinessbusinessinformation.googleapis.com/v1/{"{account-name}"}/locations</code> to get your locations and copy the <strong>name</strong> field (format: <code>locations/789012</code>).</li>
-              <li>In TradeWorkDesk go to <strong>Admin → Social Media</strong>, click <strong>Connect Account</strong>, select <em>Google Business</em>. Enter the Client ID, Client Secret, Refresh Token, Account Name (e.g. <code>accounts/123456</code>), and Location ID (e.g. <code>locations/789012</code>).</li>
-            </ol>
-            <p className="text-xs bg-amber-50 border border-amber-200 rounded p-2">
-              <strong>Note:</strong> The Google OAuth refresh token does not expire as long as the app is used at least once every 6 months. Keep the Client Secret secure — it is stored encrypted in TradeWorkDesk.
-            </p>
-          </div>
-        ),
+        q: "Can it suggest posts for me?",
+        a: "Yes. The Suggestions tab writes ideas you can edit, and you can give it a topic to focus on. Generating posts and images uses AI credits.",
       },
       {
-        q: "How do I find my Facebook Page ID?",
-        a: (
-          <div className="space-y-2">
-            <p>There are two easy ways:</p>
-            <ol className="list-decimal list-inside space-y-1.5">
-              <li>Go to your Facebook Page, click <strong>About</strong> in the left menu, and scroll to the bottom — the Page ID is listed there.</li>
-              <li>Go to <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener noreferrer" className="text-primary underline">Graph API Explorer</a>, call <code>me/accounts</code> with a user token, and copy the <strong>id</strong> from your Page in the response.</li>
-            </ol>
-          </div>
-        ),
+        q: "What does Auto-post do?",
+        a: "It publishes suggested posts for you on the accounts where you turn it on. Keep Require approval before posting on if you want to check each one first.",
       },
       {
-        q: "What permissions does my Meta app need?",
-        a: (
-          <ul className="list-disc list-inside space-y-1.5">
-            <li><code>pages_show_list</code> — see which Pages you manage</li>
-            <li><code>pages_read_engagement</code> — read Page content</li>
-            <li><code>pages_manage_posts</code> — create and publish posts on a Page</li>
-            <li><code>instagram_basic</code> — read Instagram account info (Instagram only)</li>
-            <li><code>instagram_content_publish</code> — publish posts to Instagram (Instagram only)</li>
-          </ul>
-        ),
+        q: "My Instagram post failed. Why?",
+        a: "Instagram posts need a JPEG picture. Text-only posts aren't supported.",
       },
       {
-        q: "My token expired — how do I refresh it?",
-        a: (
-          <div className="space-y-2">
-            <p><strong>X (Twitter):</strong> Access tokens do not expire unless you revoke them. If posting fails, regenerate them in the <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener noreferrer" className="text-primary underline">X Developer Portal</a> under Keys and Tokens.</p>
-            <p><strong>Facebook / Instagram:</strong> Page Access Tokens can be long-lived (60 days) or permanent. Use the <a href="https://developers.facebook.com/tools/accesstoken" target="_blank" rel="noopener noreferrer" className="text-primary underline">Access Token Debugger</a> to check expiry and extend. To get a non-expiring Page token, exchange your long-lived user token for a Page token via the Graph API.</p>
-            <p><strong>Google Business:</strong> Refresh tokens do not expire unless revoked or unused for 6 months. If it stops working, return to the <a href="https://developers.google.com/oauthplayground" target="_blank" rel="noopener noreferrer" className="text-primary underline">OAuth Playground</a> and generate a new one. Update the credential in Admin → Social Media → edit the account.</p>
-          </div>
-        ),
+        q: "An account has stopped posting. What should I do?",
+        a: "The connection has probably expired or been removed on the platform. Remove the account in Admin → Social Media → Accounts, then connect it again.",
       },
     ],
   },
@@ -582,11 +762,21 @@ function AccordionItem({ item }: { item: HelpItem }) {
 function SectionCard({ section, defaultOpen }: { section: HelpSection; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const Icon = section.icon;
+  const card = useRef<HTMLDivElement>(null);
+  const linkedTo = useLocationProperty(() => window.location.hash) === `#${section.id}`;
+  useEffect(() => {
+    if (!linkedTo) return;
+    setOpen(true);
+    // Scroll once the section has opened, or the page is too short to reach it.
+    const frame = requestAnimationFrame(() => card.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [linkedTo]);
   return (
-    <Card className="overflow-hidden">
+    <Card ref={card} id={section.id} className="scroll-mt-20 overflow-hidden">
       <button
         type="button"
         className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-slate-50/50 transition-colors"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0", section.color)}>
@@ -663,10 +853,12 @@ export default function HelpPage() {
               { label: "Set up company profile", href: "/admin/company-settings" },
               { label: "Add your first customer", href: "/customers" },
               { label: "Book your first job", href: "/jobs" },
+              { label: "Turn on customer reminders", href: "/admin/company-settings?tab=notifications" },
               { label: "Launch website basics", href: "/website" },
               { label: "Check traffic and lead analytics", href: "/website/analytics" },
-              { label: "Set up payment provider (optional)", href: "/admin/payment-providers" },
-              { label: "Invite your team (optional)", href: "/admin/invite-codes" },
+              { label: "Set up payment provider (optional)", href: "/admin/company-settings?tab=finance&financeTab=payments" },
+              { label: "Invite your team (optional)", href: "/admin/company-settings?tab=team&teamTab=team" },
+              { label: "Connect an AI assistant (optional, early access)", href: "/help#ai-assistant" },
             ].map((item) => (
               <Link key={item.href} href={item.href} className="flex items-center gap-2.5 text-sm text-primary hover:underline">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />

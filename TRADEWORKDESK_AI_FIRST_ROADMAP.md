@@ -66,13 +66,16 @@ An approval must identify the user, tenant, action, affected records, exact payl
 
 Start with draft creation. Require explicit human confirmation before sending a quote, confirming a booking, issuing/sending an invoice, or dispatching a customer message. Payment capture/refund and other high-impact financial operations remain blocked from AI execution until separately approved and tested.
 
-**Status:** built for one action, creating a draft invoice for a completed job.
+**Status:** built for draft invoices, draft quotes, bookings, job moves, and customer emails.
 
-- An assistant asks through `request_invoice_approval`. The request appears at `/approvals`, where a person with an invoicing role approves or rejects it. Approving creates a draft and sends nothing.
-- Assistant tokens can create requests but the API refuses them on the approve and reject routes.
-- Each request (`approval_requests`, migration `0196`) stores what the approver was shown and a fingerprint of everything that will be saved. Approval works the invoice out again and refuses if the fingerprint differs.
-- Requests expire after 7 days. Only one can wait per job, and only one approval can succeed.
+- An assistant asks through a `request_*_approval` tool. The request appears at `/approvals`, where a person with the right role approves or rejects it. Assistant tokens can create requests, but the API refuses them on the approve and reject routes.
+- Each action is defined in `approval-actions.ts`: who may use it, how to work out the preview, and how to carry it out. To add one, define it there, add its request route and contract, extend the database check (see migration `0199`), and add a tool and a card on the Approvals page.
+- Apart from job invoices, approved work goes through the existing API routes as the approver, so their permission, clash, and notification rules apply.
+- Each request stores what was asked for, what the approver was shown, and a fingerprint. Approval works everything out again and refuses if the fingerprint differs. Only emails can be edited before approval, by the approver.
+- Requests expire after 7 days. Identical requests are not queued twice, at most 50 can wait per company, and only one approval can succeed.
+- If the check fails to run, the request goes back to waiting. If the action itself fails part-way, it is marked failed with a warning to check before asking again.
 - Requests and decisions are also written to `tenant_audit_log`.
+- Enquiries are written by strangers, so their text is untrusted. Contact details typed into them are hidden from assistants, and the approver sees warnings about web addresses, unfinished wording, and prices that are not on the price list.
 
 **Exit:** approval cannot be inferred from AI text, cannot authorize a different payload, is enforced by the API (not just the UI), and leaves an auditable trail.
 
@@ -91,7 +94,7 @@ Give each tool a narrow input schema, bounded results, clear side-effect descrip
 
 **Status:** the first server is built at `POST /api/mcp` and is off by default.
 
-- Tools: `find_jobs`, `get_job`, `find_customers`, `check_booking_availability`, `find_invoices`, `get_invoice`, `find_approval_requests`, and `request_invoice_approval` (see Phase 2).
+- Tools: `find_jobs`, `get_job`, `find_customers`, `check_booking_availability`, `find_invoices`, `get_invoice`, `find_enquiries`, `get_customer`, `find_prices`, `find_staff`, `find_approval_requests`, and the request tools described in Phase 2.
 - Each tool calls the existing API route with the caller's own sign-in token, so tenant, role, MFA, and subscription checks match the web app. Super admin accounts are refused.
 - Results contain only named fields. Notes, files, phone numbers, email addresses, and property access details are left out.
 - `MCP_TENANT_IDS` selects the pilot tenants and switches the server off when empty. `MCP_DISABLED_TOOLS` switches off single tools.
@@ -104,7 +107,7 @@ Give each tool a narrow input schema, bounded results, clear side-effect descrip
 To switch it on, in this order:
 
 1. Deploy the API and frontend.
-2. Run migrations `0195` to `0198` in the Supabase SQL Editor, in order.
+2. Run migrations `0195` to `0199` in the Supabase SQL Editor, in order.
 3. In Supabase, under Authentication > OAuth Server, enable the server and set the authorization path to `/oauth/consent`. Keep dynamic client registration off.
 4. Register each approved assistant there as an OAuth client, using the callback URL that assistant provides.
 5. Set `MCP_TENANT_IDS` on Fly to the pilot tenant IDs, then connect the assistant to `https://www.tradeworkdesk.co.uk/api/mcp`.

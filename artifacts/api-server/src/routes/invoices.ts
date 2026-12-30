@@ -144,7 +144,7 @@ function sendQuoteActionPage(
 }
 
 // ─── Auth middleware chain shared by all invoice endpoints ───────────────────
-export const protect = [
+const protect = [
   requireAuth,
   requireTenant,
   requireRole("admin", "office_staff", "bookkeeper", "accountant"),
@@ -551,7 +551,12 @@ router.post("/invoices", ...protect, async (req: AuthenticatedRequest, res): Pro
     const items = line_items.map((l, i) =>
       toLineItemRow(l, i, (invoice as { id: string }).id, req.tenantId!),
     );
-    await supabaseAdmin.from("invoice_line_items").insert(items);
+    const { error: itemsError } = await supabaseAdmin.from("invoice_line_items").insert(items);
+    if (itemsError) {
+      await supabaseAdmin.from("invoices").delete().eq("id", (invoice as { id: string }).id).eq("tenant_id", req.tenantId!);
+      res.status(500).json({ error: `Failed to save invoice line items: ${itemsError.message}` });
+      return;
+    }
   }
 
   res.status(201).json(invoice);

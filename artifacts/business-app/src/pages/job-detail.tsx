@@ -582,7 +582,7 @@ export default function JobDetail() {
     || linkedInvoiceQuery.data?.invoices[0];
   // Creating an invoice directly would make the waiting request fail, so send people to review it instead.
   const waitingInvoice = canInvoice && !linkedInvoice
-    ? pendingApprovals.find((request) => request.preview.job_id === id)
+    ? pendingApprovals.find((request) => request.action === "create_job_invoice" && request.preview.job_id === id)
     : undefined;
   const invoiceActionLabel = waitingInvoice ? "Review Invoice Request" : linkedInvoice
     ? linkedInvoice.status === "draft" ? "Update & Continue Invoice" : "View Invoice"

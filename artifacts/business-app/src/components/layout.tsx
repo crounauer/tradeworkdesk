@@ -126,7 +126,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const hasWebsiteBuilder = hasFeature("website_builder");
   const supportHref = isSuperAdmin ? "/platform/support-tickets" : "/support";
   const pendingApprovals = usePendingApprovals(
-    !!profile && canAccessFinance && !isSuperAdmin && hasJobManagement && !isLockedOut && companySettings?.invoicing_provider !== "external",
+    !!profile && canAccessFinance && !isSuperAdmin && hasJobManagement && !isLockedOut,
   ).length;
   // ── Work: core day-to-day items ──────────────────────────────────────────
   const workNavItems = [
@@ -144,10 +144,10 @@ export function Layout({ children }: { children: ReactNode }) {
         ? [
             { href: "/invoices", label: "Invoices", icon: Receipt },
             { href: "/invoices?type=quote", label: "Quotes", icon: FileText },
-            // Only companies using an AI assistant ever have any, so keep the menu clear for everyone else.
-            ...(pendingApprovals > 0 || location === "/approvals" ? [{ href: "/approvals", label: "Approvals", icon: ClipboardCheck }] : []),
           ]
         : []),
+      // Only companies using an AI assistant ever have any, so keep the menu clear for everyone else.
+      ...(pendingApprovals > 0 || location === "/approvals" ? [{ href: "/approvals", label: "Approvals", icon: ClipboardCheck }] : []),
       ...(canAccessFinance ? [{ href: "/expenses", label: "Expenses", icon: Wallet }] : []),
       { href: "/customers", label: "Customers", icon: Users },
       { href: "/properties", label: "Properties", icon: Home },

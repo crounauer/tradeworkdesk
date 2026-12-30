@@ -22,6 +22,7 @@ import type {
   ApplianceDetail,
   ApprovalRequest,
   ApprovalRequestList,
+  ApproveApprovalRequestBody,
   ApproveAssistantConnectionBody,
   AssistantConnectionList,
   BookingSlot,
@@ -87,7 +88,11 @@ import type {
   Profile,
   Property,
   PropertyDetail,
+  RequestJobApprovalBody,
   RequestJobInvoiceApprovalBody,
+  RequestMessageApprovalBody,
+  RequestMoveJobApprovalBody,
+  RequestQuoteApprovalBody,
   SearchResults,
   ServiceRecord,
   Signature,
@@ -3051,9 +3056,364 @@ export const useRequestJobInvoiceApproval = <
 };
 
 /**
- * Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+ * For an enquiry or an existing customer. An enquiry from someone new also creates the customer on approval. Nothing happens until a person approves it.
 
- * @summary Approve a request and create the draft invoice it describes
+ * @summary Ask for approval to create a draft quote
+ */
+export const getRequestQuoteApprovalUrl = () => {
+  return `/api/approval-requests/quote`;
+};
+
+export const requestQuoteApproval = async (
+  requestQuoteApprovalBody: RequestQuoteApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestQuoteApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestQuoteApprovalBody),
+  });
+};
+
+export const getRequestQuoteApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestQuoteApproval>>,
+    TError,
+    { data: BodyType<RequestQuoteApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestQuoteApproval>>,
+  TError,
+  { data: BodyType<RequestQuoteApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestQuoteApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestQuoteApproval>>,
+    { data: BodyType<RequestQuoteApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestQuoteApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestQuoteApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestQuoteApproval>>
+>;
+export type RequestQuoteApprovalMutationBody =
+  BodyType<RequestQuoteApprovalBody>;
+export type RequestQuoteApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to create a draft quote
+ */
+export const useRequestQuoteApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestQuoteApproval>>,
+    TError,
+    { data: BodyType<RequestQuoteApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestQuoteApproval>>,
+  TError,
+  { data: BodyType<RequestQuoteApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestQuoteApprovalMutationOptions(options));
+};
+
+/**
+ * Refused when the engineer already has a job or leave at that time. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to book a job
+ */
+export const getRequestJobApprovalUrl = () => {
+  return `/api/approval-requests/job`;
+};
+
+export const requestJobApproval = async (
+  requestJobApprovalBody: RequestJobApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestJobApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestJobApprovalBody),
+  });
+};
+
+export const getRequestJobApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestJobApproval>>,
+    TError,
+    { data: BodyType<RequestJobApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestJobApproval>>,
+  TError,
+  { data: BodyType<RequestJobApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestJobApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestJobApproval>>,
+    { data: BodyType<RequestJobApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestJobApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestJobApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestJobApproval>>
+>;
+export type RequestJobApprovalMutationBody = BodyType<RequestJobApprovalBody>;
+export type RequestJobApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to book a job
+ */
+export const useRequestJobApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestJobApproval>>,
+    TError,
+    { data: BodyType<RequestJobApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestJobApproval>>,
+  TError,
+  { data: BodyType<RequestJobApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestJobApprovalMutationOptions(options));
+};
+
+/**
+ * Refused when the engineer already has a job or leave at that time. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to move a job to another time or engineer
+ */
+export const getRequestMoveJobApprovalUrl = () => {
+  return `/api/approval-requests/move-job`;
+};
+
+export const requestMoveJobApproval = async (
+  requestMoveJobApprovalBody: RequestMoveJobApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestMoveJobApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestMoveJobApprovalBody),
+  });
+};
+
+export const getRequestMoveJobApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestMoveJobApproval>>,
+    TError,
+    { data: BodyType<RequestMoveJobApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestMoveJobApproval>>,
+  TError,
+  { data: BodyType<RequestMoveJobApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestMoveJobApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestMoveJobApproval>>,
+    { data: BodyType<RequestMoveJobApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestMoveJobApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestMoveJobApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestMoveJobApproval>>
+>;
+export type RequestMoveJobApprovalMutationBody =
+  BodyType<RequestMoveJobApprovalBody>;
+export type RequestMoveJobApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to move a job to another time or engineer
+ */
+export const useRequestMoveJobApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestMoveJobApproval>>,
+    TError,
+    { data: BodyType<RequestMoveJobApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestMoveJobApproval>>,
+  TError,
+  { data: BodyType<RequestMoveJobApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestMoveJobApprovalMutationOptions(options));
+};
+
+/**
+ * Goes to the address on file, which the request does not reveal. The approver can edit the wording. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to email a customer
+ */
+export const getRequestMessageApprovalUrl = () => {
+  return `/api/approval-requests/message`;
+};
+
+export const requestMessageApproval = async (
+  requestMessageApprovalBody: RequestMessageApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestMessageApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestMessageApprovalBody),
+  });
+};
+
+export const getRequestMessageApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestMessageApproval>>,
+    TError,
+    { data: BodyType<RequestMessageApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestMessageApproval>>,
+  TError,
+  { data: BodyType<RequestMessageApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestMessageApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestMessageApproval>>,
+    { data: BodyType<RequestMessageApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestMessageApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestMessageApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestMessageApproval>>
+>;
+export type RequestMessageApprovalMutationBody =
+  BodyType<RequestMessageApprovalBody>;
+export type RequestMessageApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to email a customer
+ */
+export const useRequestMessageApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestMessageApproval>>,
+    TError,
+    { data: BodyType<RequestMessageApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestMessageApproval>>,
+  TError,
+  { data: BodyType<RequestMessageApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestMessageApprovalMutationOptions(options));
+};
+
+/**
+ * Runs as the person approving, with their permissions. Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+
+ * @summary Approve a request and carry it out
  */
 export const getApproveApprovalRequestUrl = (id: string) => {
   return `/api/approval-requests/${id}/approve`;
@@ -3061,11 +3421,14 @@ export const getApproveApprovalRequestUrl = (id: string) => {
 
 export const approveApprovalRequest = async (
   id: string,
+  approveApprovalRequestBody?: ApproveApprovalRequestBody,
   options?: RequestInit,
 ): Promise<ApprovalRequest> => {
   return customFetch<ApprovalRequest>(getApproveApprovalRequestUrl(id), {
     ...options,
     method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(approveApprovalRequestBody),
   });
 };
 
@@ -3076,14 +3439,14 @@ export const getApproveApprovalRequestMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof approveApprovalRequest>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ApproveApprovalRequestBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof approveApprovalRequest>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ApproveApprovalRequestBody> },
   TContext
 > => {
   const mutationKey = ["approveApprovalRequest"];
@@ -3097,11 +3460,11 @@ export const getApproveApprovalRequestMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof approveApprovalRequest>>,
-    { id: string }
+    { id: string; data: BodyType<ApproveApprovalRequestBody> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return approveApprovalRequest(id, requestOptions);
+    return approveApprovalRequest(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -3110,11 +3473,12 @@ export const getApproveApprovalRequestMutationOptions = <
 export type ApproveApprovalRequestMutationResult = NonNullable<
   Awaited<ReturnType<typeof approveApprovalRequest>>
 >;
-
+export type ApproveApprovalRequestMutationBody =
+  BodyType<ApproveApprovalRequestBody>;
 export type ApproveApprovalRequestMutationError = ErrorType<ApiError>;
 
 /**
- * @summary Approve a request and create the draft invoice it describes
+ * @summary Approve a request and carry it out
  */
 export const useApproveApprovalRequest = <
   TError = ErrorType<ApiError>,
@@ -3123,14 +3487,14 @@ export const useApproveApprovalRequest = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof approveApprovalRequest>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ApproveApprovalRequestBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof approveApprovalRequest>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ApproveApprovalRequestBody> },
   TContext
 > => {
   return useMutation(getApproveApprovalRequestMutationOptions(options));

@@ -193,7 +193,7 @@ const tradePages: Record<string, TradePageConfig> = {
       "Track job status — scheduled, in progress, completed",
       "Attach service records and photos to jobs",
       "Link jobs to specific customers, properties, and appliances",
-      "Schedule recurring annual services",
+      "Track annual service dates, with reminder emails to customers",
       "Job completion reports with full audit trail",
       "Filter and search jobs by date, status, or engineer",
       "Mobile-friendly — manage jobs from your phone",
@@ -589,28 +589,28 @@ const tradePages: Record<string, TradePageConfig> = {
     features: [
       "Schedule jobs and appointments across your team",
       "Assign work to specific engineers and balance workloads",
-      "Two-way Google Calendar sync",
-      "Schedule recurring maintenance and annual service visits",
+      "Warnings when a job clashes with another booking or leave",
+      "Track when each appliance is next due a service",
       "See the day or week at a glance with job status",
       "Automatic reminders so annual services aren't missed",
       "Reassign jobs quickly when plans change",
       "Works on mobile — check and update your schedule on site",
     ],
     credentials: [
-      { label: "Google Calendar Sync", body: "Jobs scheduled in TradeWorkDesk appear in your Google Calendar and stay in sync, so there's one diary for the whole business." },
-      { label: "Recurring Services", body: "Set up annual gas safety checks and maintenance visits once, and let reminders keep customers on schedule — great for recurring revenue." },
+      { label: "One Shared Schedule", body: "See every engineer's jobs by day, week or month, and drag a job to move it. You're warned if someone is already booked or on leave." },
+      { label: "Annual Service Reminders", body: "Record when each appliance is due and customers are emailed before the date, so regular work keeps coming back." },
       { label: "Built for the Field", body: "Designed for engineers who are rarely at a desk, so the schedule works just as well from the van as from the office." },
     ],
     faqs: [
       {
-        question: "Does it sync with Google Calendar?",
+        question: "Will it stop me double-booking an engineer?",
         answer:
-          "Yes. TradeWorkDesk offers two-way Google Calendar sync, so jobs you schedule appear in your calendar and stay up to date across your devices.",
+          "You're warned if an engineer already has a job at that time, and can choose whether to book anyway. Leave marked as unavailable can't be booked over.",
       },
       {
-        question: "Can I schedule recurring maintenance visits?",
+        question: "Does it remind customers about annual services?",
         answer:
-          "Yes. You can schedule recurring maintenance and annual service visits, with reminders so regular customers are booked back in and nothing is missed.",
+          "Yes. Set the next service date on each appliance and turn on annual service reminders. Customers get an email before it's due, and you book the visit when they reply.",
       },
       {
         question: "Can I assign jobs to different engineers?",
@@ -704,7 +704,7 @@ const tradePages: Record<string, TradePageConfig> = {
       "Gas Safe, OFTEC and MCS ready documentation",
       "Works on mobile, even with poor signal in boiler cupboards",
       "Customer, property and appliance history in one place",
-      "Scheduling with Google Calendar sync and recurring services",
+      "Scheduling with clash warnings and annual service reminders",
       "Quoting and invoicing with online card payments",
       "Clear, flat pricing with no per-job fees",
       "UK-built and supported, with a 30-day free trial",

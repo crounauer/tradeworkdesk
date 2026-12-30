@@ -8,6 +8,7 @@ const groups = {
   Product: [
     ["Product overview", "/features"],
     ["Website builder", "/features#website"],
+    ["AI assistant", "/features#ai-assistant"],
     ["Scheduling", "/scheduling-software"],
     ["Quoting", "/quoting-software"],
     ["Invoicing", "/invoicing-software"],
@@ -43,6 +44,11 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
   }
   useEffect(() => {
     close();
+  }, [location]);
+  // Pages render after load, so the browser can't find a linked section by itself.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
   }, [location]);
   useEffect(() => {
     function outside(e: Event) {

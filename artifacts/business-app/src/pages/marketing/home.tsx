@@ -24,6 +24,8 @@ import {
   Wrench,
   ClipboardCheck,
   Globe,
+  Bot,
+  Receipt,
 } from "lucide-react";
 
 const securityPillars = [
@@ -53,6 +55,11 @@ const features = [
     desc: "Centralised database of customers, properties, and appliance histories. Find past work by customer or address.",
   },
   {
+    icon: Receipt,
+    title: "Quotes, Invoices & Expenses",
+    desc: "Send quotes customers can accept online, take payments and import bank statements to track what you spend.",
+  },
+  {
     icon: FileText,
     title: "Digital Forms",
     desc: "Pre-built service records, breakdown reports, and commissioning forms. Keep the records alongside the job.",
@@ -76,6 +83,11 @@ const features = [
     icon: Globe,
     title: "Your Own Website",
     desc: "Create service pages, connect a domain and receive enquiries through your website.",
+  },
+  {
+    icon: Bot,
+    title: "AI Assistant",
+    desc: "Ask Claude about your jobs, or have it draft quotes, bookings and emails for you to approve. In early access, on request.",
   },
 ];
 
@@ -355,6 +367,18 @@ export default function HomePage() {
           <p>
             Yes. Connect your domain to the website you build. Domain
             registration is a separate cost.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use it with an AI assistant?</summary>
+          <p>
+            Yes, with Claude, in early access. It can look things up and prepare
+            quotes, invoices, bookings and emails, but nothing happens until you
+            approve it.{" "}
+            <a href="/features#ai-assistant" className="underline">
+              See how it works
+            </a>
+            .
           </p>
         </details>
         <details>

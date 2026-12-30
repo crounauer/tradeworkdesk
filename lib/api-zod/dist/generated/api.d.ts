@@ -6405,10 +6405,47 @@ export declare const ListApprovalRequestsQueryParams: zod.ZodObject<{
     status?: "pending" | undefined;
 }>;
 export declare const ListApprovalRequestsResponse: zod.ZodObject<{
-    requests: zod.ZodArray<zod.ZodObject<{
+    requests: zod.ZodArray<zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
         id: zod.ZodString;
-        action: zod.ZodEnum<["create_job_invoice"]>;
         status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+        requested_by_name: zod.ZodNullable<zod.ZodString>;
+        requested_by_assistant: zod.ZodBoolean;
+        decided_by_name: zod.ZodNullable<zod.ZodString>;
+        decided_at: zod.ZodNullable<zod.ZodDate>;
+        invoice_id: zod.ZodNullable<zod.ZodString>;
+        invoice_number: zod.ZodNullable<zod.ZodString>;
+        job_id: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+        expires_at: zod.ZodDate;
+        created_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }>, zod.ZodObject<{
+        action: zod.ZodEnum<["create_job_invoice"]>;
         preview: zod.ZodObject<{
             job_id: zod.ZodString;
             job_ref: zod.ZodString;
@@ -6485,21 +6522,7 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
             internal_notes: string | null;
             warnings: string[];
         }>;
-        requested_by_name: zod.ZodNullable<zod.ZodString>;
-        requested_by_assistant: zod.ZodBoolean;
-        decided_by_name: zod.ZodNullable<zod.ZodString>;
-        decided_at: zod.ZodNullable<zod.ZodDate>;
-        invoice_id: zod.ZodNullable<zod.ZodString>;
-        invoice_number: zod.ZodNullable<zod.ZodString>;
-        error: zod.ZodNullable<zod.ZodString>;
-        expires_at: zod.ZodDate;
-        created_at: zod.ZodDate;
     }, "strip", zod.ZodTypeAny, {
-        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
-        id: string;
-        created_at: Date;
-        invoice_number: string | null;
-        invoice_id: string | null;
         action: "create_job_invoice";
         preview: {
             customer_id: string;
@@ -6523,6 +6546,50 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
             internal_notes: string | null;
             warnings: string[];
         };
+    }, {
+        action: "create_job_invoice";
+        preview: {
+            customer_id: string;
+            customer_name: string;
+            job_id: string;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            job_ref: string;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                to_order: boolean;
+                total: number;
+            }[];
+            internal_notes: string | null;
+            warnings: string[];
+        };
+    }>>, zod.ZodIntersection<zod.ZodObject<{
+        id: zod.ZodString;
+        status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+        requested_by_name: zod.ZodNullable<zod.ZodString>;
+        requested_by_assistant: zod.ZodBoolean;
+        decided_by_name: zod.ZodNullable<zod.ZodString>;
+        decided_at: zod.ZodNullable<zod.ZodDate>;
+        invoice_id: zod.ZodNullable<zod.ZodString>;
+        invoice_number: zod.ZodNullable<zod.ZodString>;
+        job_id: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+        expires_at: zod.ZodDate;
+        created_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
         requested_by_name: string | null;
         requested_by_assistant: boolean;
         decided_by_name: string | null;
@@ -6533,13 +6600,66 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
         status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
         id: string;
         created_at: Date;
+        job_id: string | null;
         invoice_number: string | null;
         invoice_id: string | null;
-        action: "create_job_invoice";
-        preview: {
-            customer_id: string;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }>, zod.ZodObject<{
+        action: zod.ZodEnum<["create_quote"]>;
+        preview: zod.ZodObject<{
+            enquiry_id: zod.ZodNullable<zod.ZodString>;
+            customer_id: zod.ZodNullable<zod.ZodString>;
+            customer_name: zod.ZodString;
+            new_customer: zod.ZodNullable<zod.ZodObject<{
+                email: zod.ZodNullable<zod.ZodString>;
+                phone: zod.ZodNullable<zod.ZodString>;
+                address: zod.ZodNullable<zod.ZodString>;
+            }, "strip", zod.ZodTypeAny, {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            }, {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            }>>;
+            property_address: zod.ZodNullable<zod.ZodString>;
+            currency: zod.ZodString;
+            lines: zod.ZodArray<zod.ZodObject<{
+                description: zod.ZodString;
+                quantity: zod.ZodNumber;
+                unit_price: zod.ZodNumber;
+                total: zod.ZodNumber;
+                from_price_list: zod.ZodBoolean;
+            }, "strip", zod.ZodTypeAny, {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }, {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }>, "many">;
+            subtotal: zod.ZodNumber;
+            vat_rate: zod.ZodNumber;
+            vat_amount: zod.ZodNumber;
+            total: zod.ZodNumber;
+            works_order: zod.ZodNullable<zod.ZodString>;
+            customer_notes: zod.ZodNullable<zod.ZodString>;
+            warnings: zod.ZodArray<zod.ZodString, "many">;
+        }, "strip", zod.ZodTypeAny, {
+            customer_id: string | null;
             customer_name: string;
-            job_id: string;
+            property_address: string | null;
             total: number;
             customer_notes: string | null;
             works_order: string | null;
@@ -6547,31 +6667,523 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
             currency: string;
             subtotal: number;
             vat_amount: number;
-            job_ref: string;
             lines: {
                 description: string;
                 quantity: number;
                 unit_price: number;
-                to_order: boolean;
                 total: number;
+                from_price_list: boolean;
             }[];
-            internal_notes: string | null;
             warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
+        }, {
+            customer_id: string | null;
+            customer_name: string;
+            property_address: string | null;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }[];
+            warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
+        }>;
+    }, "strip", zod.ZodTypeAny, {
+        action: "create_quote";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            property_address: string | null;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }[];
+            warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
         };
+    }, {
+        action: "create_quote";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            property_address: string | null;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }[];
+            warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
+        };
+    }>>, zod.ZodIntersection<zod.ZodObject<{
+        id: zod.ZodString;
+        status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+        requested_by_name: zod.ZodNullable<zod.ZodString>;
+        requested_by_assistant: zod.ZodBoolean;
+        decided_by_name: zod.ZodNullable<zod.ZodString>;
+        decided_at: zod.ZodNullable<zod.ZodDate>;
+        invoice_id: zod.ZodNullable<zod.ZodString>;
+        invoice_number: zod.ZodNullable<zod.ZodString>;
+        job_id: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+        expires_at: zod.ZodDate;
+        created_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
         requested_by_name: string | null;
         requested_by_assistant: boolean;
         decided_by_name: string | null;
         decided_at: Date | null;
         error: string | null;
         expires_at: Date;
-    }>, "many">;
+    }, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }>, zod.ZodObject<{
+        action: zod.ZodEnum<["create_job"]>;
+        preview: zod.ZodObject<{
+            customer_id: zod.ZodString;
+            customer_name: zod.ZodString;
+            property_address: zod.ZodString;
+            job_type: zod.ZodString;
+            service_name: zod.ZodNullable<zod.ZodString>;
+            priority: zod.ZodString;
+            description: zod.ZodNullable<zod.ZodString>;
+            schedule: zod.ZodObject<{
+                date: zod.ZodString;
+                time: zod.ZodNullable<zod.ZodString>;
+                end_date: zod.ZodNullable<zod.ZodString>;
+                duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+                engineer_name: zod.ZodNullable<zod.ZodString>;
+            }, "strip", zod.ZodTypeAny, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }>;
+            warnings: zod.ZodArray<zod.ZodString, "many">;
+        }, "strip", zod.ZodTypeAny, {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        }, {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        }>;
+    }, "strip", zod.ZodTypeAny, {
+        action: "create_job";
+        preview: {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }, {
+        action: "create_job";
+        preview: {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }>>, zod.ZodIntersection<zod.ZodObject<{
+        id: zod.ZodString;
+        status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+        requested_by_name: zod.ZodNullable<zod.ZodString>;
+        requested_by_assistant: zod.ZodBoolean;
+        decided_by_name: zod.ZodNullable<zod.ZodString>;
+        decided_at: zod.ZodNullable<zod.ZodDate>;
+        invoice_id: zod.ZodNullable<zod.ZodString>;
+        invoice_number: zod.ZodNullable<zod.ZodString>;
+        job_id: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+        expires_at: zod.ZodDate;
+        created_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }>, zod.ZodObject<{
+        action: zod.ZodEnum<["move_job"]>;
+        preview: zod.ZodObject<{
+            job_id: zod.ZodString;
+            job_ref: zod.ZodString;
+            customer_name: zod.ZodString;
+            property_address: zod.ZodString;
+            from: zod.ZodObject<{
+                date: zod.ZodString;
+                time: zod.ZodNullable<zod.ZodString>;
+                end_date: zod.ZodNullable<zod.ZodString>;
+                duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+                engineer_name: zod.ZodNullable<zod.ZodString>;
+            }, "strip", zod.ZodTypeAny, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }>;
+            to: zod.ZodObject<{
+                date: zod.ZodString;
+                time: zod.ZodNullable<zod.ZodString>;
+                end_date: zod.ZodNullable<zod.ZodString>;
+                duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+                engineer_name: zod.ZodNullable<zod.ZodString>;
+            }, "strip", zod.ZodTypeAny, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }, {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            }>;
+            warnings: zod.ZodArray<zod.ZodString, "many">;
+        }, "strip", zod.ZodTypeAny, {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        }, {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        }>;
+    }, "strip", zod.ZodTypeAny, {
+        action: "move_job";
+        preview: {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }, {
+        action: "move_job";
+        preview: {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }>>, zod.ZodIntersection<zod.ZodObject<{
+        id: zod.ZodString;
+        status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+        requested_by_name: zod.ZodNullable<zod.ZodString>;
+        requested_by_assistant: zod.ZodBoolean;
+        decided_by_name: zod.ZodNullable<zod.ZodString>;
+        decided_at: zod.ZodNullable<zod.ZodDate>;
+        invoice_id: zod.ZodNullable<zod.ZodString>;
+        invoice_number: zod.ZodNullable<zod.ZodString>;
+        job_id: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+        expires_at: zod.ZodDate;
+        created_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }, {
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    }>, zod.ZodObject<{
+        action: zod.ZodEnum<["send_message"]>;
+        preview: zod.ZodObject<{
+            customer_id: zod.ZodNullable<zod.ZodString>;
+            enquiry_id: zod.ZodNullable<zod.ZodString>;
+            customer_name: zod.ZodString;
+            to_email: zod.ZodString;
+            subject: zod.ZodString;
+            body: zod.ZodString;
+            edited: zod.ZodBoolean;
+            warnings: zod.ZodArray<zod.ZodString, "many">;
+        }, "strip", zod.ZodTypeAny, {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        }, {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        }>;
+    }, "strip", zod.ZodTypeAny, {
+        action: "send_message";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        };
+    }, {
+        action: "send_message";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        };
+    }>>]>, "many">;
 }, "strip", zod.ZodTypeAny, {
-    requests: {
+    requests: (({
         status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
         id: string;
         created_at: Date;
+        job_id: string | null;
         invoice_number: string | null;
         invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
         action: "create_job_invoice";
         preview: {
             customer_id: string;
@@ -6595,20 +7207,156 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
             internal_notes: string | null;
             warnings: string[];
         };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
         requested_by_name: string | null;
         requested_by_assistant: boolean;
         decided_by_name: string | null;
         decided_at: Date | null;
         error: string | null;
         expires_at: Date;
-    }[];
+    } & {
+        action: "create_quote";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            property_address: string | null;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }[];
+            warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "create_job";
+        preview: {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "move_job";
+        preview: {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "send_message";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        };
+    }))[];
 }, {
-    requests: {
+    requests: (({
         status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
         id: string;
         created_at: Date;
+        job_id: string | null;
         invoice_number: string | null;
         invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
         action: "create_job_invoice";
         preview: {
             customer_id: string;
@@ -6632,13 +7380,141 @@ export declare const ListApprovalRequestsResponse: zod.ZodObject<{
             internal_notes: string | null;
             warnings: string[];
         };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
         requested_by_name: string | null;
         requested_by_assistant: boolean;
         decided_by_name: string | null;
         decided_at: Date | null;
         error: string | null;
         expires_at: Date;
-    }[];
+    } & {
+        action: "create_quote";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            property_address: string | null;
+            total: number;
+            customer_notes: string | null;
+            works_order: string | null;
+            vat_rate: number;
+            currency: string;
+            subtotal: number;
+            vat_amount: number;
+            lines: {
+                description: string;
+                quantity: number;
+                unit_price: number;
+                total: number;
+                from_price_list: boolean;
+            }[];
+            warnings: string[];
+            enquiry_id: string | null;
+            new_customer: {
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+            } | null;
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "create_job";
+        preview: {
+            customer_id: string;
+            job_type: string;
+            priority: string;
+            description: string | null;
+            customer_name: string;
+            property_address: string;
+            warnings: string[];
+            service_name: string | null;
+            schedule: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "move_job";
+        preview: {
+            customer_name: string;
+            property_address: string;
+            job_id: string;
+            job_ref: string;
+            warnings: string[];
+            from: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+            to: {
+                date: string;
+                time: string | null;
+                end_date: string | null;
+                duration_minutes: number | null;
+                engineer_name: string | null;
+            };
+        };
+    }) | ({
+        status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+        id: string;
+        created_at: Date;
+        job_id: string | null;
+        invoice_number: string | null;
+        invoice_id: string | null;
+        requested_by_name: string | null;
+        requested_by_assistant: boolean;
+        decided_by_name: string | null;
+        decided_at: Date | null;
+        error: string | null;
+        expires_at: Date;
+    } & {
+        action: "send_message";
+        preview: {
+            customer_id: string | null;
+            customer_name: string;
+            warnings: string[];
+            enquiry_id: string | null;
+            to_email: string;
+            subject: string;
+            body: string;
+            edited: boolean;
+        };
+    }))[];
 }>;
 /**
  * Works out the invoice and records it for a person to review. It does not create the invoice. Asking again for the same unchanged job returns the existing request. If the job's charges changed, the old request is replaced.
@@ -6652,10 +7528,47 @@ export declare const RequestJobInvoiceApprovalBody: zod.ZodObject<{
 }, {
     job_id: string;
 }>;
-export declare const RequestJobInvoiceApprovalResponse: zod.ZodObject<{
+export declare const RequestJobInvoiceApprovalResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
     id: zod.ZodString;
-    action: zod.ZodEnum<["create_job_invoice"]>;
     status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
     preview: zod.ZodObject<{
         job_id: zod.ZodString;
         job_ref: zod.ZodString;
@@ -6732,21 +7645,7 @@ export declare const RequestJobInvoiceApprovalResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     }>;
-    requested_by_name: zod.ZodNullable<zod.ZodString>;
-    requested_by_assistant: zod.ZodBoolean;
-    decided_by_name: zod.ZodNullable<zod.ZodString>;
-    decided_at: zod.ZodNullable<zod.ZodDate>;
-    invoice_id: zod.ZodNullable<zod.ZodString>;
-    invoice_number: zod.ZodNullable<zod.ZodString>;
-    error: zod.ZodNullable<zod.ZodString>;
-    expires_at: zod.ZodDate;
-    created_at: zod.ZodDate;
 }, "strip", zod.ZodTypeAny, {
-    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
-    id: string;
-    created_at: Date;
-    invoice_number: string | null;
-    invoice_id: string | null;
     action: "create_job_invoice";
     preview: {
         customer_id: string;
@@ -6770,6 +7669,50 @@ export declare const RequestJobInvoiceApprovalResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
@@ -6780,8 +7723,761 @@ export declare const RequestJobInvoiceApprovalResponse: zod.ZodObject<{
     status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
     id: string;
     created_at: Date;
+    job_id: string | null;
     invoice_number: string | null;
     invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
+/**
+ * For an enquiry or an existing customer. An enquiry from someone new also creates the customer on approval. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to create a draft quote
+ */
+export declare const requestQuoteApprovalBodyLinesItemDescriptionMax = 500;
+export declare const requestQuoteApprovalBodyLinesItemQuantityMin = 0.01;
+export declare const requestQuoteApprovalBodyLinesItemQuantityMax = 10000;
+export declare const requestQuoteApprovalBodyLinesItemUnitPriceMin = 0;
+export declare const requestQuoteApprovalBodyLinesItemUnitPriceMax = 1000000;
+export declare const requestQuoteApprovalBodyLinesMax = 50;
+export declare const requestQuoteApprovalBodyWorksOrderMax = 4000;
+export declare const requestQuoteApprovalBodyCustomerNotesMax = 4000;
+export declare const RequestQuoteApprovalBody: zod.ZodObject<{
+    enquiry_id: zod.ZodOptional<zod.ZodString>;
+    customer_id: zod.ZodOptional<zod.ZodString>;
+    property_id: zod.ZodOptional<zod.ZodString>;
+    lines: zod.ZodArray<zod.ZodObject<{
+        description: zod.ZodString;
+        quantity: zod.ZodNumber;
+        unit_price: zod.ZodNumber;
+        item_type: zod.ZodEnum<["product", "service", "labour", "other"]>;
+        price_list_id: zod.ZodOptional<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        description: string;
+        quantity: number;
+        unit_price: number;
+        item_type: "service" | "product" | "labour" | "other";
+        price_list_id?: string | undefined;
+    }, {
+        description: string;
+        quantity: number;
+        unit_price: number;
+        item_type: "service" | "product" | "labour" | "other";
+        price_list_id?: string | undefined;
+    }>, "many">;
+    works_order: zod.ZodOptional<zod.ZodString>;
+    customer_notes: zod.ZodOptional<zod.ZodString>;
+    replaces: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    lines: {
+        description: string;
+        quantity: number;
+        unit_price: number;
+        item_type: "service" | "product" | "labour" | "other";
+        price_list_id?: string | undefined;
+    }[];
+    customer_id?: string | undefined;
+    property_id?: string | undefined;
+    customer_notes?: string | undefined;
+    works_order?: string | undefined;
+    enquiry_id?: string | undefined;
+    replaces?: string | undefined;
+}, {
+    lines: {
+        description: string;
+        quantity: number;
+        unit_price: number;
+        item_type: "service" | "product" | "labour" | "other";
+        price_list_id?: string | undefined;
+    }[];
+    customer_id?: string | undefined;
+    property_id?: string | undefined;
+    customer_notes?: string | undefined;
+    works_order?: string | undefined;
+    enquiry_id?: string | undefined;
+    replaces?: string | undefined;
+}>;
+export declare const RequestQuoteApprovalResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            to_order: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        internal_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }>;
+}, "strip", zod.ZodTypeAny, {
     action: "create_job_invoice";
     preview: {
         customer_id: string;
@@ -6805,17 +8501,3029 @@ export declare const RequestJobInvoiceApprovalResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
     decided_at: Date | null;
     error: string | null;
     expires_at: Date;
-}>;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
 /**
- * Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+ * Refused when the engineer already has a job or leave at that time. Nothing happens until a person approves it.
 
- * @summary Approve a request and create the draft invoice it describes
+ * @summary Ask for approval to book a job
+ */
+export declare const requestJobApprovalBodyDateRegExp: RegExp;
+export declare const requestJobApprovalBodyTimeRegExp: RegExp;
+export declare const requestJobApprovalBodyDurationMinutesMin = 15;
+export declare const requestJobApprovalBodyDurationMinutesMax = 720;
+export declare const requestJobApprovalBodyDescriptionMax = 2000;
+export declare const RequestJobApprovalBody: zod.ZodObject<{
+    customer_id: zod.ZodString;
+    property_id: zod.ZodString;
+    job_type: zod.ZodEnum<["service", "breakdown", "installation", "inspection"]>;
+    service_id: zod.ZodOptional<zod.ZodString>;
+    engineer_id: zod.ZodOptional<zod.ZodString>;
+    date: zod.ZodString;
+    time: zod.ZodOptional<zod.ZodString>;
+    duration_minutes: zod.ZodOptional<zod.ZodNumber>;
+    priority: zod.ZodOptional<zod.ZodEnum<["low", "medium", "high", "urgent"]>>;
+    description: zod.ZodOptional<zod.ZodString>;
+    replaces: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    date: string;
+    customer_id: string;
+    property_id: string;
+    job_type: "service" | "breakdown" | "installation" | "inspection";
+    priority?: "low" | "medium" | "high" | "urgent" | undefined;
+    description?: string | undefined;
+    time?: string | undefined;
+    duration_minutes?: number | undefined;
+    replaces?: string | undefined;
+    service_id?: string | undefined;
+    engineer_id?: string | undefined;
+}, {
+    date: string;
+    customer_id: string;
+    property_id: string;
+    job_type: "service" | "breakdown" | "installation" | "inspection";
+    priority?: "low" | "medium" | "high" | "urgent" | undefined;
+    description?: string | undefined;
+    time?: string | undefined;
+    duration_minutes?: number | undefined;
+    replaces?: string | undefined;
+    service_id?: string | undefined;
+    engineer_id?: string | undefined;
+}>;
+export declare const RequestJobApprovalResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            to_order: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        internal_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
+/**
+ * Refused when the engineer already has a job or leave at that time. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to move a job to another time or engineer
+ */
+export declare const requestMoveJobApprovalBodyDateRegExp: RegExp;
+export declare const requestMoveJobApprovalBodyTimeRegExp: RegExp;
+export declare const requestMoveJobApprovalBodyDurationMinutesMin = 15;
+export declare const requestMoveJobApprovalBodyDurationMinutesMax = 720;
+export declare const RequestMoveJobApprovalBody: zod.ZodObject<{
+    job_id: zod.ZodString;
+    date: zod.ZodString;
+    time: zod.ZodOptional<zod.ZodString>;
+    duration_minutes: zod.ZodOptional<zod.ZodNumber>;
+    engineer_id: zod.ZodOptional<zod.ZodString>;
+    replaces: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    date: string;
+    job_id: string;
+    time?: string | undefined;
+    duration_minutes?: number | undefined;
+    replaces?: string | undefined;
+    engineer_id?: string | undefined;
+}, {
+    date: string;
+    job_id: string;
+    time?: string | undefined;
+    duration_minutes?: number | undefined;
+    replaces?: string | undefined;
+    engineer_id?: string | undefined;
+}>;
+export declare const RequestMoveJobApprovalResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            to_order: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        internal_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
+/**
+ * Goes to the address on file, which the request does not reveal. The approver can edit the wording. Nothing happens until a person approves it.
+
+ * @summary Ask for approval to email a customer
+ */
+export declare const requestMessageApprovalBodySubjectMax = 200;
+export declare const requestMessageApprovalBodyBodyMax = 5000;
+export declare const RequestMessageApprovalBody: zod.ZodObject<{
+    customer_id: zod.ZodOptional<zod.ZodString>;
+    enquiry_id: zod.ZodOptional<zod.ZodString>;
+    subject: zod.ZodString;
+    body: zod.ZodString;
+    replaces: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    subject: string;
+    body: string;
+    customer_id?: string | undefined;
+    enquiry_id?: string | undefined;
+    replaces?: string | undefined;
+}, {
+    subject: string;
+    body: string;
+    customer_id?: string | undefined;
+    enquiry_id?: string | undefined;
+    replaces?: string | undefined;
+}>;
+export declare const RequestMessageApprovalResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            to_order: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        internal_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }, {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
+/**
+ * Runs as the person approving, with their permissions. Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+
+ * @summary Approve a request and carry it out
  */
 export declare const ApproveApprovalRequestParams: zod.ZodObject<{
     id: zod.ZodString;
@@ -6824,10 +11532,59 @@ export declare const ApproveApprovalRequestParams: zod.ZodObject<{
 }, {
     id: string;
 }>;
-export declare const ApproveApprovalRequestResponse: zod.ZodObject<{
+export declare const approveApprovalRequestBodySubjectMax = 200;
+export declare const approveApprovalRequestBodyBodyMax = 5000;
+export declare const ApproveApprovalRequestBody: zod.ZodObject<{
+    subject: zod.ZodOptional<zod.ZodString>;
+    body: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    subject?: string | undefined;
+    body?: string | undefined;
+}, {
+    subject?: string | undefined;
+    body?: string | undefined;
+}>;
+export declare const ApproveApprovalRequestResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
     id: zod.ZodString;
-    action: zod.ZodEnum<["create_job_invoice"]>;
     status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
     preview: zod.ZodObject<{
         job_id: zod.ZodString;
         job_ref: zod.ZodString;
@@ -6904,21 +11661,7 @@ export declare const ApproveApprovalRequestResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     }>;
-    requested_by_name: zod.ZodNullable<zod.ZodString>;
-    requested_by_assistant: zod.ZodBoolean;
-    decided_by_name: zod.ZodNullable<zod.ZodString>;
-    decided_at: zod.ZodNullable<zod.ZodDate>;
-    invoice_id: zod.ZodNullable<zod.ZodString>;
-    invoice_number: zod.ZodNullable<zod.ZodString>;
-    error: zod.ZodNullable<zod.ZodString>;
-    expires_at: zod.ZodDate;
-    created_at: zod.ZodDate;
 }, "strip", zod.ZodTypeAny, {
-    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
-    id: string;
-    created_at: Date;
-    invoice_number: string | null;
-    invoice_id: string | null;
     action: "create_job_invoice";
     preview: {
         customer_id: string;
@@ -6942,6 +11685,50 @@ export declare const ApproveApprovalRequestResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
@@ -6952,13 +11739,66 @@ export declare const ApproveApprovalRequestResponse: zod.ZodObject<{
     status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
     id: string;
     created_at: Date;
+    job_id: string | null;
     invoice_number: string | null;
     invoice_id: string | null;
-    action: "create_job_invoice";
-    preview: {
-        customer_id: string;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
         customer_name: string;
-        job_id: string;
+        property_address: string | null;
         total: number;
         customer_notes: string | null;
         works_order: string | null;
@@ -6966,24 +11806,508 @@ export declare const ApproveApprovalRequestResponse: zod.ZodObject<{
         currency: string;
         subtotal: number;
         vat_amount: number;
-        job_ref: string;
         lines: {
             description: string;
             quantity: number;
             unit_price: number;
-            to_order: boolean;
             total: number;
+            from_price_list: boolean;
         }[];
-        internal_notes: string | null;
         warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
     };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
     decided_at: Date | null;
     error: string | null;
     expires_at: Date;
-}>;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
 /**
  * @summary Reject a request
  */
@@ -6994,10 +12318,47 @@ export declare const RejectApprovalRequestParams: zod.ZodObject<{
 }, {
     id: string;
 }>;
-export declare const RejectApprovalRequestResponse: zod.ZodObject<{
+export declare const RejectApprovalRequestResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
     id: zod.ZodString;
-    action: zod.ZodEnum<["create_job_invoice"]>;
     status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job_invoice"]>;
     preview: zod.ZodObject<{
         job_id: zod.ZodString;
         job_ref: zod.ZodString;
@@ -7074,21 +12435,7 @@ export declare const RejectApprovalRequestResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     }>;
-    requested_by_name: zod.ZodNullable<zod.ZodString>;
-    requested_by_assistant: zod.ZodBoolean;
-    decided_by_name: zod.ZodNullable<zod.ZodString>;
-    decided_at: zod.ZodNullable<zod.ZodDate>;
-    invoice_id: zod.ZodNullable<zod.ZodString>;
-    invoice_number: zod.ZodNullable<zod.ZodString>;
-    error: zod.ZodNullable<zod.ZodString>;
-    expires_at: zod.ZodDate;
-    created_at: zod.ZodDate;
 }, "strip", zod.ZodTypeAny, {
-    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
-    id: string;
-    created_at: Date;
-    invoice_number: string | null;
-    invoice_id: string | null;
     action: "create_job_invoice";
     preview: {
         customer_id: string;
@@ -7112,6 +12459,50 @@ export declare const RejectApprovalRequestResponse: zod.ZodObject<{
         internal_notes: string | null;
         warnings: string[];
     };
+}, {
+    action: "create_job_invoice";
+    preview: {
+        customer_id: string;
+        customer_name: string;
+        job_id: string;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        job_ref: string;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            to_order: boolean;
+            total: number;
+        }[];
+        internal_notes: string | null;
+        warnings: string[];
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
@@ -7122,13 +12513,66 @@ export declare const RejectApprovalRequestResponse: zod.ZodObject<{
     status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
     id: string;
     created_at: Date;
+    job_id: string | null;
     invoice_number: string | null;
     invoice_id: string | null;
-    action: "create_job_invoice";
-    preview: {
-        customer_id: string;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_quote"]>;
+    preview: zod.ZodObject<{
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        new_customer: zod.ZodNullable<zod.ZodObject<{
+            email: zod.ZodNullable<zod.ZodString>;
+            phone: zod.ZodNullable<zod.ZodString>;
+            address: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }, {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        }>>;
+        property_address: zod.ZodNullable<zod.ZodString>;
+        currency: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            description: zod.ZodString;
+            quantity: zod.ZodNumber;
+            unit_price: zod.ZodNumber;
+            total: zod.ZodNumber;
+            from_price_list: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }, {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }>, "many">;
+        subtotal: zod.ZodNumber;
+        vat_rate: zod.ZodNumber;
+        vat_amount: zod.ZodNumber;
+        total: zod.ZodNumber;
+        works_order: zod.ZodNullable<zod.ZodString>;
+        customer_notes: zod.ZodNullable<zod.ZodString>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
         customer_name: string;
-        job_id: string;
+        property_address: string | null;
         total: number;
         customer_notes: string | null;
         works_order: string | null;
@@ -7136,24 +12580,508 @@ export declare const RejectApprovalRequestResponse: zod.ZodObject<{
         currency: string;
         subtotal: number;
         vat_amount: number;
-        job_ref: string;
         lines: {
             description: string;
             quantity: number;
             unit_price: number;
-            to_order: boolean;
             total: number;
+            from_price_list: boolean;
         }[];
-        internal_notes: string | null;
         warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
     };
+}, {
+    action: "create_quote";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        property_address: string | null;
+        total: number;
+        customer_notes: string | null;
+        works_order: string | null;
+        vat_rate: number;
+        currency: string;
+        subtotal: number;
+        vat_amount: number;
+        lines: {
+            description: string;
+            quantity: number;
+            unit_price: number;
+            total: number;
+            from_price_list: boolean;
+        }[];
+        warnings: string[];
+        enquiry_id: string | null;
+        new_customer: {
+            email: string | null;
+            phone: string | null;
+            address: string | null;
+        } | null;
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
     requested_by_name: string | null;
     requested_by_assistant: boolean;
     decided_by_name: string | null;
     decided_at: Date | null;
     error: string | null;
     expires_at: Date;
-}>;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["create_job"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        job_type: zod.ZodString;
+        service_name: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodString;
+        description: zod.ZodNullable<zod.ZodString>;
+        schedule: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "create_job";
+    preview: {
+        customer_id: string;
+        job_type: string;
+        priority: string;
+        description: string | null;
+        customer_name: string;
+        property_address: string;
+        warnings: string[];
+        service_name: string | null;
+        schedule: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["move_job"]>;
+    preview: zod.ZodObject<{
+        job_id: zod.ZodString;
+        job_ref: zod.ZodString;
+        customer_name: zod.ZodString;
+        property_address: zod.ZodString;
+        from: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        to: zod.ZodObject<{
+            date: zod.ZodString;
+            time: zod.ZodNullable<zod.ZodString>;
+            end_date: zod.ZodNullable<zod.ZodString>;
+            duration_minutes: zod.ZodNullable<zod.ZodNumber>;
+            engineer_name: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }, {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        }>;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }, {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}, {
+    action: "move_job";
+    preview: {
+        customer_name: string;
+        property_address: string;
+        job_id: string;
+        job_ref: string;
+        warnings: string[];
+        from: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+        to: {
+            date: string;
+            time: string | null;
+            end_date: string | null;
+            duration_minutes: number | null;
+            engineer_name: string | null;
+        };
+    };
+}>>, zod.ZodIntersection<zod.ZodObject<{
+    id: zod.ZodString;
+    status: zod.ZodEnum<["pending", "approved", "completed", "rejected", "outdated", "expired", "failed"]>;
+    requested_by_name: zod.ZodNullable<zod.ZodString>;
+    requested_by_assistant: zod.ZodBoolean;
+    decided_by_name: zod.ZodNullable<zod.ZodString>;
+    decided_at: zod.ZodNullable<zod.ZodDate>;
+    invoice_id: zod.ZodNullable<zod.ZodString>;
+    invoice_number: zod.ZodNullable<zod.ZodString>;
+    job_id: zod.ZodNullable<zod.ZodString>;
+    error: zod.ZodNullable<zod.ZodString>;
+    expires_at: zod.ZodDate;
+    created_at: zod.ZodDate;
+}, "strip", zod.ZodTypeAny, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}, {
+    status: "completed" | "pending" | "approved" | "rejected" | "outdated" | "expired" | "failed";
+    id: string;
+    created_at: Date;
+    job_id: string | null;
+    invoice_number: string | null;
+    invoice_id: string | null;
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    decided_by_name: string | null;
+    decided_at: Date | null;
+    error: string | null;
+    expires_at: Date;
+}>, zod.ZodObject<{
+    action: zod.ZodEnum<["send_message"]>;
+    preview: zod.ZodObject<{
+        customer_id: zod.ZodNullable<zod.ZodString>;
+        enquiry_id: zod.ZodNullable<zod.ZodString>;
+        customer_name: zod.ZodString;
+        to_email: zod.ZodString;
+        subject: zod.ZodString;
+        body: zod.ZodString;
+        edited: zod.ZodBoolean;
+        warnings: zod.ZodArray<zod.ZodString, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }, {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}, {
+    action: "send_message";
+    preview: {
+        customer_id: string | null;
+        customer_name: string;
+        warnings: string[];
+        enquiry_id: string | null;
+        to_email: string;
+        subject: string;
+        body: string;
+        edited: boolean;
+    };
+}>>]>;
 /**
  * Returns available UTC slot start and end times for the authenticated tenant.
  * @summary Get available booking slots
@@ -7168,14 +13096,14 @@ export declare const GetBookingAvailabilityQueryParams: zod.ZodObject<{
     from: Date;
     to: Date;
     service_catalogue_id?: string | undefined;
-    service_id?: string | undefined;
     duration_minutes?: number | undefined;
+    service_id?: string | undefined;
 }, {
     from: Date;
     to: Date;
     service_catalogue_id?: string | undefined;
-    service_id?: string | undefined;
     duration_minutes?: number | undefined;
+    service_id?: string | undefined;
 }>;
 export declare const GetBookingAvailabilityResponseItem: zod.ZodObject<{
     start: zod.ZodDate;

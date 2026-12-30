@@ -3798,7 +3798,7 @@ router.post(
             entityType: "product",
             entityId: "page-scheduling",
             title: "Scheduling and appointment software",
-            description: "Book visits, set up recurring service visits, and sync with Google Calendar",
+            description: "Book visits, spot clashes with other jobs and leave, and email customers when their annual service is due",
             url: `${site}/scheduling-software`,
           },
           {

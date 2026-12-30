@@ -1,7 +1,7 @@
 import "@/components/connected-desk.css"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Rocket, Building2, Users, Briefcase, Receipt, Globe2, CalendarDays, Megaphone, Wrench, Camera, WifiOff, FileText } from "lucide-react";
+import { CheckCircle2, Rocket, Building2, Users, Briefcase, Receipt, Globe2, CalendarDays, Megaphone, Wrench, Camera, WifiOff, FileText, Bot, Bell } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -35,15 +35,21 @@ const phases: Phase[] = [
       },
       {
         title: "Set team access and assignment",
-        detail: "Invite your first team member and set assignable users from Team tab.",
+        detail: "Invite your team, choose a role for each person and set who can be given jobs. Bookkeeper and Accountant roles are available too.",
         href: "/admin/company-settings?tab=team&teamTab=team",
         label: "Open Team Settings",
       },
       {
-        title: "Confirm finance defaults",
-        detail: "Review plan, add-ons, payments, and invoice preferences in Finance tabs.",
-        href: "/admin/company-settings?tab=finance&financeTab=plans",
-        label: "Open Finance",
+        title: "Add your services and prices",
+        detail: "List the work you do, with prices and how long each job takes. Jobs, quotes, invoices and online booking all use this list.",
+        href: "/admin/company-settings?tab=catalogue",
+        label: "Open Catalogue",
+      },
+      {
+        title: "Check your invoice details",
+        detail: "Set your invoice numbers, VAT, payment terms and bank details before you send anything.",
+        href: "/admin/company-settings?tab=finance&financeTab=invoicing",
+        label: "Open Invoicing Settings",
       },
     ],
   },
@@ -54,8 +60,8 @@ const phases: Phase[] = [
     eta: "20-30 min",
     steps: [
       {
-        title: "Add your first customer",
-        detail: "Create a customer and then add at least one property and appliance for service tracking.",
+        title: "Add your customers",
+        detail: "Import your existing customers from a CSV file, or add one by hand. Then add a property and its appliances so you can track services.",
         href: "/customers",
         label: "Open Customers",
       },
@@ -82,8 +88,14 @@ const phases: Phase[] = [
       {
         title: "Set up payment providers",
         detail: "Connect Stripe and/or GoCardless so payment links can be embedded in invoices.",
-        href: "/admin/payment-providers",
-        label: "Open Payment Providers",
+        href: "/admin/company-settings?tab=finance&financeTab=payments",
+        label: "Open Payments",
+      },
+      {
+        title: "Send a quote",
+        detail: "Email a quote with a link the customer can use to accept it. Then turn it into a job without retyping anything.",
+        href: "/invoices?type=quote",
+        label: "Open Quotes",
       },
       {
         title: "Create and send invoice",
@@ -92,10 +104,48 @@ const phases: Phase[] = [
         label: "Open Invoices",
       },
       {
+        title: "Start tracking expenses",
+        detail: "Import a bank statement, attach receipts and see the VAT you can reclaim. Export it all for your accountant.",
+        href: "/expenses",
+        label: "Open Expenses",
+      },
+      {
         title: "Review reports",
-        detail: "Check business performance from Reports and unpaid pipeline.",
-        href: "/reports",
+        detail: "See what you're owed, your revenue and which services are overdue.",
+        href: "/reporting?tab=reports",
         label: "Open Reports",
+      },
+    ],
+  },
+  {
+    id: "week-1-customers",
+    title: "Week 1: Keep Customers Informed",
+    icon: Bell,
+    eta: "20 min",
+    steps: [
+      {
+        title: "Turn on reminder emails",
+        detail: "Remind customers about booked appointments and when their annual service is due. You can also email engineers their jobs for tomorrow.",
+        href: "/admin/company-settings?tab=notifications",
+        label: "Open Notifications",
+      },
+      {
+        title: "Check your email wording",
+        detail: "Read through the emails customers receive and change them to sound like you.",
+        href: "/admin/email-templates",
+        label: "Open Email Templates",
+      },
+      {
+        title: "Invite a customer to the portal",
+        detail: "Open a customer and expand Customer Portal. They can see their service history, pay invoices and accept quotes online.",
+        href: "/customers",
+        label: "Open Customers",
+      },
+      {
+        title: "Ask for reviews",
+        detail: "Add your review links, then send requests yourself or automatically after each job.",
+        href: "/review-requests",
+        label: "Open Review Requests",
       },
     ],
   },
@@ -112,15 +162,27 @@ const phases: Phase[] = [
         label: "Open Website Setup",
       },
       {
-        title: "Enable lead channels",
-        detail: "Configure booking, review requests, email campaigns, social posting, and missed call capture.",
-        href: "/website/settings",
-        label: "Open Website Settings",
+        title: "Take bookings online",
+        detail: "Set your hours and services, then add the Online Booking block to a page on your website.",
+        href: "/booking/setup",
+        label: "Open Booking Setup",
+      },
+      {
+        title: "Join Find a Tradesperson",
+        detail: "List your business in our free public directory, with your services and the area you cover.",
+        href: "/admin/company-settings?tab=directory",
+        label: "Open Directory",
+      },
+      {
+        title: "Connect social media",
+        detail: "Sign in to Facebook, Instagram, X or Google Business, then write and schedule posts from one place.",
+        href: "/admin/social",
+        label: "Open Social Media",
       },
       {
         title: "Monitor analytics",
-        detail: "Track leads plus real traffic metrics (hits, users, sessions, top pages, channels).",
-        href: "/website/analytics",
+        detail: "See visits, enquiries and your most popular pages, plus a report each month on how your site is doing.",
+        href: "/reporting?tab=analytics",
         label: "Open Analytics",
       },
     ],
@@ -132,22 +194,60 @@ const phases: Phase[] = [
     eta: "Weekly",
     steps: [
       {
-        title: "Maintain service operations",
-        detail: "Use To-Do, Follow-Ups, Maintenance Plans and Leave & Holidays to keep delivery on track.",
-        href: "/todos",
-        label: "Open To-Do List",
+        title: "Keep on top of follow-ups",
+        detail: "Check who is waiting for parts or a return visit, and book them in when you're ready.",
+        href: "/follow-ups",
+        label: "Open Follow-Ups",
       },
       {
-        title: "Refine team and job types",
-        detail: "Adjust roles, assignability, and job type catalog to match real work patterns.",
-        href: "/admin/company-settings?tab=catalogue",
-        label: "Open Job Types",
+        title: "Record time off",
+        detail: "Add holidays and sick leave so nobody is booked when they're away.",
+        href: "/leave-holidays",
+        label: "Open Leave & Holidays",
+      },
+      {
+        title: "Share shopping lists",
+        detail: "List the parts you need, assign the list to an engineer and tick items off as they're bought.",
+        href: "/shopping-lists",
+        label: "Open Shopping Lists",
       },
       {
         title: "Use engineering calculators",
         detail: "Use built-in tools for sizing, siting and compliance checks.",
         href: "/tools",
         label: "Open Tools",
+      },
+    ],
+  },
+  {
+    id: "ai-assistant",
+    title: "Optional: Connect an AI Assistant",
+    icon: Bot,
+    eta: "10 min",
+    steps: [
+      {
+        title: "Ask us to switch it on",
+        detail: "AI assistant access is in early access and is off until we turn it on for your company. Send us a support ticket to ask for it.",
+        href: "/support",
+        label: "Open Support",
+      },
+      {
+        title: "Connect Claude",
+        detail: "You need your own Claude account. The User Guide lists the address and settings to enter. It works with two-factor authentication too.",
+        href: "/help#ai-assistant",
+        label: "See how to connect",
+      },
+      {
+        title: "Try a question, then a request",
+        detail: "Ask “What jobs are booked this week?”, then ask it to draft a quote for one of your enquiries. It can look things up straight away, but every change waits for approval.",
+        href: "/help#ai-assistant",
+        label: "See what you can ask",
+      },
+      {
+        title: "Approve or reject the request",
+        detail: "Quotes, invoices, bookings, job moves and customer emails all wait in Approvals. Read each one before you approve it. Nothing happens until you do.",
+        href: "/approvals",
+        label: "Open Approvals",
       },
     ],
   },
@@ -174,7 +274,7 @@ const technicianPhases: Phase[] = [
       },
       {
         title: "Log your time",
-        detail: "Record arrival and departure time on each job so office staff can track visit duration.",
+        detail: "Choose Start Time Attended when you arrive and Stop Time Attended when you leave, so the office can bill the right hours.",
         href: "/jobs",
         label: "Open Jobs",
       },

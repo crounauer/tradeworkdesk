@@ -3,7 +3,9 @@ import type { Request } from "express";
 
 const MCP_PATH = "/api/mcp";
 // The only thing an assistant may write: a request that a person must then approve.
-const REQUEST_PATHS: ReadonlySet<string> = new Set(["/api/approval-requests/job-invoice"]);
+const REQUEST_PATHS: ReadonlySet<string> = new Set(
+  ["job-invoice", "quote", "job", "move-job", "message"].map((path) => `/api/approval-requests/${path}`),
+);
 const ADAPTER_HEADER = "x-twd-assistant-adapter";
 
 // Random per process and never sent anywhere but this process's own port,
