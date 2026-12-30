@@ -39,7 +39,7 @@ function getResetErrorMessage(message: string) {
 }
 
 export default function Login() {
-  const { mfaPending } = useAuth();
+  const { mfaPending, completeMfaVerification } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -192,6 +192,7 @@ export default function Login() {
       });
       if (verifyError) throw verifyError;
 
+      await completeMfaVerification();
       setShowMfa(false);
     } catch (err) {
       toast({

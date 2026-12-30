@@ -22,6 +22,7 @@ type AuthContextType = {
   isLoading: boolean;
   profileReady: boolean;
   mfaPending: boolean;
+  completeMfaVerification: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -72,6 +73,21 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const hasPrefetched = useRef(false);
   const hasAppliedInvite = useRef(false);
   const lastUserId = useRef<string | null>(null);
+
+  const completeMfaVerification = async () => {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (error) throw error;
+
+    setSession(data.session);
+    setUser(data.session?.user ?? null);
+    setMfaPending(false);
+    hasPrefetched.current = false;
+    queryClient.removeQueries({ queryKey: ["me-init"] });
+    queryClient.removeQueries({ queryKey: ["homepage"] });
+    await queryClient.prefetchQuery({ ...initDataQueryOptions, staleTime: 0 });
+    prefetchCriticalData(queryClient);
+    hasPrefetched.current = true;
+  };
 
   // The invite code travels with the confirmation link (emailRedirectTo) so it
   // survives even if the user clicks "Confirm your email" on a different
@@ -226,7 +242,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, isLoading, profileReady, mfaPending, signOut }}>
+    <AuthContext.Provider value={{
+      session,
+      user,
+      profile,
+      isLoading,
+      profileReady,
+      mfaPending,
+      completeMfaVerification,
+      signOut,
+    }}>
       {children}
     </AuthContext.Provider>
   );

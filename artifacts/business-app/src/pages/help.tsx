@@ -584,6 +584,8 @@ const sections: HelpSection[] = [
             <ul className="list-disc list-outside space-y-1 pl-4">
               <li>"Draft a quote for Bob's boiler enquiry."</li>
               <li>"Create an invoice for JOB-0012."</li>
+              <li>"Add Sarah Jones as a customer."</li>
+              <li>"Create an enquiry from this email lead."</li>
               <li>"Book Mrs Smith's boiler service for Tuesday at 10."</li>
               <li>"Move JOB-0015 to Thursday afternoon."</li>
               <li>"Email Mrs Smith that her part has arrived."</li>
@@ -598,6 +600,7 @@ const sections: HelpSection[] = [
             <p>When Claude prepares something, <strong>Approvals</strong> appears in the menu with a number. Open it to see exactly what will happen, then approve or reject it.</p>
             <ul className="list-disc list-outside space-y-1 pl-4">
               <li><strong>Invoices and quotes</strong> are created as drafts. Nothing is sent to the customer.</li>
+              <li><strong>Customers and enquiries</strong> are added to TradeWorkDesk. New enquiries do not send an acknowledgement email automatically.</li>
               <li><strong>Bookings and moves</strong> go into the schedule, and the engineer is told about a new booking. The customer isn't messaged, but any automatic reminders you use still go out.</li>
               <li><strong>Emails</strong> are sent straight away and can't be undone. You can change the wording first.</li>
             </ul>
