@@ -274,6 +274,7 @@ type SocialContextResponse = {
 };
 
 type SocialSuggestion = {
+  id: string;
   entityType: string;
   entityId: string;
   platform: string;
@@ -444,6 +445,7 @@ function getErrorMessage(error: unknown): string {
 
 interface CreatePostDialogProps {
   onCreated: () => void;
+  initialSuggestionId?: string;
   initialContent?: string;
   initialPlatform?: string;
   initialScheduled?: boolean;
@@ -456,6 +458,7 @@ interface CreatePostDialogProps {
 
 function CreatePostDialog({
   onCreated,
+  initialSuggestionId,
   initialContent,
   initialPlatform,
   initialScheduled,
@@ -687,6 +690,7 @@ function CreatePostDialog({
             body: JSON.stringify({
               platform,
               content: platformContent,
+              suggestionId: initialSuggestionId,
               imageUrl: imageUrl || undefined,
               linkUrl: postType === "business" ? (linkUrl || undefined) : undefined,
               scheduledFor,
@@ -2419,17 +2423,13 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   const bulkStartTimestamp = new Date(bulkStartsAt).getTime();
   const isBulkStartValid = !Number.isNaN(bulkStartTimestamp) && bulkStartTimestamp > Date.now();
 
-  const { data: suggestionsResult, isLoading, refetch } = useQuery<SocialSuggestionsResponse>({
+  const { data: suggestionsResult, isLoading, error: suggestionsError, refetch } = useQuery<SocialSuggestionsResponse>({
     queryKey: ["social-suggestions"],
-    queryFn: () => apiFetch("/admin/social/suggestions", {
-      method: "POST",
-      body: JSON.stringify({}),
-    }),
-    enabled: false,
+    queryFn: () => apiFetch("/admin/social/suggestions"),
   });
   const suggestions = suggestionsResult?.suggestions;
-  const credits = aiHelper;
-  const generationCost = aiHelper?.generationCost ?? 10;
+  const credits = { ...aiHelper, ...suggestionsResult?.credits };
+  const generationCost = credits.generationCost ?? 10;
   const creditsRemaining = credits?.creditsRemaining ?? null;
   const canGenerate = aiHelper?.enabled === true
     && (creditsRemaining === null || creditsRemaining >= generationCost);
@@ -2447,25 +2447,30 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   const markUsed = (indices: number[]) =>
     setUsedSuggestions((prev) => new Set([...prev, ...indices]));
 
-  const generateSuggestions = async () => {
-    const result = await refetch();
-    if (result.error) {
-      await queryClient.invalidateQueries({ queryKey: ["social-context"] });
-      toast({
-        title: "Could not generate suggestions",
-        description: result.error.message,
-        variant: "destructive",
-      });
-      return;
-    }
-    if (result.data) {
+  const generateMutation = useMutation({
+    mutationFn: () =>
+      apiFetch("/admin/social/suggestions", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }) as Promise<SocialSuggestionsResponse>,
+    onSuccess: (result) => {
+      queryClient.setQueryData(["social-suggestions"], result);
       queryClient.setQueryData<SocialContextResponse>(["social-context"], (current) =>
         current?.aiHelper
-          ? { ...current, aiHelper: { ...current.aiHelper, ...result.data.credits } }
+          ? { ...current, aiHelper: { ...current.aiHelper, ...result.credits } }
           : current,
       );
-    }
-  };
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Could not generate suggestions",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generateSuggestions = () => generateMutation.mutate();
 
   const bulkMutation = useMutation({
     mutationFn: async () => {
@@ -2474,6 +2479,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
         method: "POST",
         body: JSON.stringify({
           posts: selected.map((s: SocialSuggestion) => ({
+            suggestionId: s.id,
             platform: s.platform,
             content: s.content,
             imageUrl: s.imageUrl,
@@ -2491,6 +2497,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
       setSelectedSuggestions(new Set());
       setShowBulkDialog(false);
       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["social-suggestions"] });
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -2498,16 +2505,16 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={isLoading || generateMutation.isPending}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <Button onClick={() => void generateSuggestions()} disabled={isLoading || !canGenerate} className="w-full sm:w-auto">
-            {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+          <Button onClick={generateSuggestions} disabled={isLoading || generateMutation.isPending || !canGenerate} className="w-full sm:w-auto">
+            {generateMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
             Generate Suggestions{generationCostLabel}
           </Button>
           {suggestions && suggestions.length > 0 && (
-            <Button variant="outline" onClick={() => void generateSuggestions()} disabled={isLoading || !canGenerate} className="w-full sm:w-auto">
-              <RefreshCw className="w-4 h-4 mr-2" />
+            <Button variant="outline" onClick={generateSuggestions} disabled={isLoading || generateMutation.isPending || !canGenerate} className="w-full sm:w-auto">
+              {generateMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
               Refresh{generationCostLabel}
             </Button>
           )}
@@ -2594,6 +2601,16 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
         <div className="flex justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
         </div>
+      ) : suggestionsError ? (
+        <Card>
+          <CardContent className="py-8 text-center">
+            <p className="font-medium">Could not load saved suggestions</p>
+            <p className="text-sm text-muted-foreground mt-1">{getErrorMessage(suggestionsError)}</p>
+            <Button variant="outline" className="mt-4" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       ) : !suggestions ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -2611,7 +2628,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {suggestions.map((suggestion: SocialSuggestion, index: number) => usedSuggestions.has(index) ? null : (
-            <Card key={index} className={selectedSuggestions.has(index) ? "ring-2 ring-primary" : ""}>
+            <Card key={suggestion.id || index} className={selectedSuggestions.has(index) ? "ring-2 ring-primary" : ""}>
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
@@ -2654,7 +2671,9 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     onCreated={() => {
                       markUsed([index]);
                       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+                      queryClient.invalidateQueries({ queryKey: ["social-suggestions"] });
                     }}
+                    initialSuggestionId={suggestion.id}
                     initialContent={suggestion.content}
                     initialPlatform={suggestion.platform}
                     initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
@@ -2670,7 +2689,9 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     onCreated={() => {
                       markUsed([index]);
                       queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+                      queryClient.invalidateQueries({ queryKey: ["social-suggestions"] });
                     }}
+                    initialSuggestionId={suggestion.id}
                     initialContent={suggestion.content}
                     initialPlatform={suggestion.platform}
                     initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}

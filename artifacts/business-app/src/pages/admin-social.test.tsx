@@ -20,8 +20,8 @@ vi.mock("@tanstack/react-query", () => ({
     data: queryKey[0] === "social-suggestions"
       ? {
         suggestions: [
-          { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5, creditValueGbp: 0.05 },
-          { platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5, creditValueGbp: 0.05 },
+          { id: "suggestion-1", platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5, creditValueGbp: 0.05 },
+          { id: "suggestion-2", platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5, creditValueGbp: 0.05 },
         ],
         credits: { ...state.aiHelper, creditsUsed: 10 },
       }

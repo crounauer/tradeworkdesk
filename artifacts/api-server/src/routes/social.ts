@@ -695,6 +695,34 @@ async function resolveDefaultBusinessLinkUrl(tenantId: string): Promise<string |
   return homeLike?.pageUrl || publishedWithUrl[0]?.pageUrl || null;
 }
 
+async function markSocialSuggestionsHandled(
+  suggestionIds: unknown[],
+  isPlatformScope: boolean,
+  tenantId: string | undefined,
+  status: "used" | "scheduled",
+): Promise<void> {
+  const ids = Array.from(new Set(suggestionIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (ids.length === 0) return;
+
+  let query = supabaseAdmin
+    .from("social_suggestions")
+    .update({ status, updated_at: new Date().toISOString() })
+    .in("id", ids)
+    .eq("is_platform_scope", isPlatformScope)
+    .eq("status", "pending");
+
+  if (isPlatformScope) {
+    query = query.is("tenant_id", null);
+  } else if (tenantId) {
+    query = query.eq("tenant_id", tenantId);
+  } else {
+    throw new Error("Cannot update tenant social suggestions without a tenant");
+  }
+
+  const { error } = await query;
+  if (error) throw new Error(`Failed to update social suggestions: ${error.message}`);
+}
+
 const router: IRouter = Router();
 
 router.post(
@@ -2849,6 +2877,7 @@ router.post(
       utmMedium,
       utmCampaign,
       utmContent,
+      suggestionId,
     } = req.body;
     const isPlatformScope = isPlatformSocialScope(req);
     const tenantId = resolveTenantId(req);
@@ -3064,6 +3093,13 @@ router.post(
           .eq("id", post.id)
           .select()
           .single();
+        if (suggestionId) {
+          try {
+            await markSocialSuggestionsHandled([suggestionId], isPlatformScope, tenantId, "used");
+          } catch (suggestionError) {
+            console.error("[social] Failed to mark suggestion as used:", suggestionError);
+          }
+        }
         res.json(updated);
         return;
       } catch (err) {
@@ -3075,6 +3111,14 @@ router.post(
           .eq("id", post.id);
         res.status(500).json({ error: message });
         return;
+      }
+    }
+
+    if (suggestionId) {
+      try {
+        await markSocialSuggestionsHandled([suggestionId], isPlatformScope, tenantId, "scheduled");
+      } catch (suggestionError) {
+        console.error("[social] Failed to mark suggestion as scheduled:", suggestionError);
       }
     }
 
@@ -3298,6 +3342,17 @@ router.post(
       return;
     }
 
+    const suggestionIds = posts
+      .map((post: unknown) => (post && typeof post === "object" ? (post as Record<string, unknown>).suggestionId : undefined))
+      .filter(Boolean);
+    if (suggestionIds.length > 0) {
+      try {
+        await markSocialSuggestionsHandled(suggestionIds, isPlatformScope, tenantId, "scheduled");
+      } catch (suggestionError) {
+        console.error("[social] Failed to mark bulk-scheduled suggestions:", suggestionError);
+      }
+    }
+
     res.json({ scheduled: data?.length ?? 0, posts: data });
   },
 );
@@ -3328,6 +3383,64 @@ async function pickIndexableTownItems(site: string, count: number): Promise<Sugg
     };
   });
 }
+
+router.get(
+  "/admin/social/suggestions",
+  requireAuth,
+  requireTenant,
+  requireRole("admin", "super_admin"),
+  requirePlanFeature("social_media"),
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const isPlatformScope = isPlatformSocialScope(req);
+    const tenantId = resolveTenantId(req);
+    if (!isPlatformScope && !tenantId) {
+      res.status(400).json({ error: getSocialScopeErrorMessage(req) });
+      return;
+    }
+
+    let query = supabaseAdmin
+      .from("social_suggestions")
+      .select("id, generation_credits_used, entity_type, entity_id, platform, content, image_url, credits_used, credit_value_gbp")
+      .eq("is_platform_scope", isPlatformScope)
+      .eq("status", "pending")
+      .order("suggestion_index", { ascending: true });
+
+    if (isPlatformScope) {
+      query = query.is("tenant_id", null);
+    } else {
+      query = query.eq("tenant_id", tenantId!);
+    }
+
+    const [{ data: rows, error }, credits] = await Promise.all([
+      query,
+      resolveAiHelperCredits(isPlatformScope, tenantId),
+    ]);
+
+    if (error) {
+      console.error("[social] Failed to load saved suggestions:", error.message);
+      res.status(500).json({ error: "Failed to load saved suggestions" });
+      return;
+    }
+
+    res.json({
+      suggestions: (rows ?? []).map((row) => ({
+        id: row.id,
+        entityType: row.entity_type,
+        entityId: row.entity_id,
+        platform: row.platform,
+        content: row.content,
+        ...(row.image_url ? { imageUrl: row.image_url } : {}),
+        creditsUsed: Number(row.credits_used || 0),
+        ...(row.credit_value_gbp == null ? {} : { creditValueGbp: Number(row.credit_value_gbp) }),
+      })),
+      credits: {
+        ...credits,
+        generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
+        creditsUsed: Number(rows?.[0]?.generation_credits_used || 0),
+      },
+    });
+  },
+);
 
 router.post(
   "/admin/social/suggestions",
@@ -3512,15 +3625,100 @@ router.post(
         credits.bundleSize ?? 0,
         credits.bundlePrice ?? Number.NaN,
       );
+      const generationId = crypto.randomUUID();
+      const suggestionsWithAssets = suggestions.map((suggestion, index) => ({
+        ...suggestion,
+        ...(photoUrls.length > 0
+          ? { imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
+          : {}),
+        creditsUsed: creditShares[index] ?? 0,
+        ...(creditValuesGbp[index] == null ? {} : { creditValueGbp: creditValuesGbp[index] }),
+      }));
+      const rowsToInsert = suggestionsWithAssets.map((suggestion, index) => ({
+        tenant_id: isPlatformScope ? null : tenantId,
+        is_platform_scope: isPlatformScope,
+        generation_id: generationId,
+        generation_credits_used: creditsUsed,
+        suggestion_index: index,
+        entity_type: suggestion.entityType,
+        entity_id: suggestion.entityId,
+        platform: suggestion.platform,
+        content: suggestion.content,
+        image_url: suggestion.imageUrl ?? null,
+        credits_used: suggestion.creditsUsed,
+        credit_value_gbp: suggestion.creditValueGbp ?? null,
+        created_by_user_id: req.userId || null,
+        status: "pending",
+      }));
+
+      let savedSuggestions: Array<{
+        id: string;
+        entity_type: string;
+        entity_id: string;
+        platform: string;
+        content: string;
+        image_url: string | null;
+        credits_used: number;
+        credit_value_gbp: number | null;
+      }> = [];
+      if (rowsToInsert.length > 0) {
+        const { data, error } = await supabaseAdmin
+          .from("social_suggestions")
+          .insert(rowsToInsert)
+          .select("id, entity_type, entity_id, platform, content, image_url, credits_used, credit_value_gbp");
+
+        if (error || !data) {
+          throw new Error(`Failed to save generated suggestions: ${error?.message || "No rows returned"}`);
+        }
+        savedSuggestions = data;
+      }
+
+      let replaceQuery = supabaseAdmin
+        .from("social_suggestions")
+        .update({ status: "replaced", updated_at: new Date().toISOString() })
+        .eq("is_platform_scope", isPlatformScope)
+        .eq("status", "pending")
+        .neq("generation_id", generationId);
+      if (isPlatformScope) {
+        replaceQuery = replaceQuery.is("tenant_id", null);
+      } else {
+        replaceQuery = replaceQuery.eq("tenant_id", tenantId!);
+      }
+
+      const { error: replaceError } = await replaceQuery;
+      if (replaceError) {
+        if (savedSuggestions.length > 0) {
+          let cleanupQuery = supabaseAdmin
+            .from("social_suggestions")
+            .delete()
+            .eq("generation_id", generationId)
+            .eq("is_platform_scope", isPlatformScope);
+          if (isPlatformScope) {
+            cleanupQuery = cleanupQuery.is("tenant_id", null);
+          } else {
+            cleanupQuery = cleanupQuery.eq("tenant_id", tenantId!);
+          }
+          const { error: cleanupError } = await cleanupQuery;
+          if (cleanupError) {
+            console.error("[social] Failed to remove uncommitted suggestion batch:", cleanupError.message);
+          }
+        }
+        throw new Error(`Failed to replace previous suggestions: ${replaceError.message}`);
+      }
+
       reservedCredits = 0;
       res.json({
-        suggestions: suggestions.map((suggestion, index) => ({
-          ...suggestion,
-          ...(photoUrls.length > 0
-            ? { imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
-            : {}),
-          creditsUsed: creditShares[index] ?? 0,
-          ...(creditValuesGbp[index] == null ? {} : { creditValueGbp: creditValuesGbp[index] }),
+        suggestions: savedSuggestions.map((suggestion) => ({
+          id: suggestion.id,
+          entityType: suggestion.entity_type,
+          entityId: suggestion.entity_id,
+          platform: suggestion.platform,
+          content: suggestion.content,
+          ...(suggestion.image_url ? { imageUrl: suggestion.image_url } : {}),
+          creditsUsed: Number(suggestion.credits_used || 0),
+          ...(suggestion.credit_value_gbp == null
+            ? {}
+            : { creditValueGbp: Number(suggestion.credit_value_gbp) }),
         })),
         credits: {
           ...credits,

@@ -19,7 +19,7 @@ test("suggestion generation is blocked before calling AI when the tenant has too
     next();
   });
 
-  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/suggestions")?.route;
+  const route = router.stack.filter((layer) => layer.route?.path === "/admin/social/suggestions")[1]?.route;
   assert.ok(route);
   app.post("/admin/social/suggestions", route.stack.at(-1)!.handle);
 
@@ -75,6 +75,8 @@ test("suggestion generation is blocked before calling AI when the tenant has too
 test("tenant suggestions are privacy-safe, tenant-focused, and return the reserved credit shares", async (t) => {
   let creditsRemaining = 100;
   let openAiCalls = 0;
+  let insertedSuggestions: Array<Record<string, unknown>> = [];
+  let replacedPendingSuggestions = false;
   const originalFetch = globalThis.fetch;
   const app = express();
   app.use(express.json());
@@ -83,7 +85,7 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
     next();
   });
 
-  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/suggestions")?.route;
+  const route = router.stack.filter((layer) => layer.route?.path === "/admin/social/suggestions")[1]?.route;
   assert.ok(route);
   app.post("/admin/social/suggestions", route.stack.at(-1)!.handle);
 
@@ -140,6 +142,22 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
       }
       return Response.json([{ id: "credit-row", credits_remaining: creditsRemaining, total_purchased: 30 }]);
     }
+    if (table === "social_suggestions") {
+      if (init?.method === "POST") {
+        insertedSuggestions = JSON.parse(String(init.body)) as Array<Record<string, unknown>>;
+        return Response.json(insertedSuggestions.map((row, index) => ({
+          ...row,
+          id: `suggestion-${index + 1}`,
+        })), { status: 201 });
+      }
+      if (init?.method === "PATCH") {
+        replacedPendingSuggestions = true;
+        const update = JSON.parse(String(init.body)) as Record<string, unknown>;
+        assert.equal(update.status, "replaced");
+        assert.equal(typeof update.updated_at, "string");
+        return new Response(null, { status: 204 });
+      }
+    }
     if (table === "jobs") {
       return Response.json([{
         id: "job-1",
@@ -178,7 +196,7 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
       creditsUsed: number;
       bundlePrice: number;
     };
-    suggestions: Array<{ creditsUsed: number; creditValueGbp: number }>;
+    suggestions: Array<{ id: string; creditsUsed: number; creditValueGbp: number }>;
   };
   assert.equal(creditsRemaining, 90);
   assert.equal(body.credits.creditsRemaining, 90);
@@ -189,5 +207,83 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
   assert.deepEqual(body.suggestions.map((suggestion) => suggestion.creditsUsed), [5, 5]);
   assert.deepEqual(body.suggestions.map((suggestion) => suggestion.creditValueGbp), [0.05, 0.05]);
   assert.equal(body.suggestions.length, 2);
+  assert.deepEqual(body.suggestions.map((suggestion) => suggestion.id), ["suggestion-1", "suggestion-2"]);
+  assert.equal(insertedSuggestions.length, 2);
+  assert.ok(insertedSuggestions.every((row) => row.status === "pending" && row.generation_credits_used === 10));
+  assert.equal(replacedPendingSuggestions, true);
   assert.doesNotMatch(JSON.stringify(body.suggestions), /TradeWorkDesk|tradeworkdesk/);
+});
+
+test("saved suggestions can be loaded after a page reload", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: "tenant-1", userId: "user-1", userRole: "admin" });
+    next();
+  });
+
+  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/suggestions")?.route;
+  assert.ok(route);
+  app.get("/admin/social/suggestions", route.stack.at(-1)!.handle);
+
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.equal(url.hostname, "social-suggestions-test.invalid");
+
+    const table = url.pathname.split("/").pop();
+    if (table === "social_suggestions") {
+      assert.equal(init?.method || "GET", "GET");
+      return Response.json([{
+        id: "saved-suggestion-1",
+        generation_credits_used: 10,
+        entity_type: "article",
+        entity_id: "job-job-1",
+        platform: "facebook",
+        content: "Persisted post",
+        image_url: "https://images.example/photo.jpg",
+        credits_used: 10,
+        credit_value_gbp: 0.1,
+      }]);
+    }
+    if (table === "tenant_addons") {
+      return Response.json([{ id: "addon-1", addons: { feature_keys: ["ai_blog_writing"] } }]);
+    }
+    if (table === "tenants") {
+      return Response.json([{ status: "trial", trial_ends_at: "2099-01-01T00:00:00.000Z" }]);
+    }
+    if (table === "addons") {
+      return Response.json([{ id: "addon-1", usage_bundle_size: 1000, usage_bundle_price: 10 }]);
+    }
+    if (table === "tenant_addon_credits") {
+      return Response.json([{ credits_remaining: 90, total_purchased: 0 }]);
+    }
+    assert.fail(`Unexpected API request: ${url.pathname}`);
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/suggestions`);
+  assert.equal(response.status, 200);
+  const body = await response.json() as {
+    suggestions: Array<Record<string, unknown>>;
+    credits: { creditsUsed: number; creditsRemaining: number };
+  };
+  assert.deepEqual(body.suggestions, [{
+    id: "saved-suggestion-1",
+    entityType: "article",
+    entityId: "job-job-1",
+    platform: "facebook",
+    content: "Persisted post",
+    imageUrl: "https://images.example/photo.jpg",
+    creditsUsed: 10,
+    creditValueGbp: 0.1,
+  }]);
+  assert.equal(body.credits.creditsUsed, 10);
+  assert.equal(body.credits.creditsRemaining, 90);
 });
