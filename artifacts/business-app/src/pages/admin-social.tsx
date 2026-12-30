@@ -56,6 +56,8 @@ const PLATFORMS = [
   { value: "google_business", label: "Google Business", color: "bg-red-500 text-white" },
 ];
 
+const GBP_FORMATTER = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+
 const STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle }> = {
   draft: { label: "Draft", variant: "secondary", icon: Clock },
   scheduled: { label: "Scheduled", variant: "default", icon: Calendar },
@@ -254,6 +256,7 @@ type AiHelperCreditSummary = {
   trialCreditsRemaining?: number | null;
   purchasedCreditsRemaining?: number | null;
   bundleSize?: number | null;
+  bundlePrice?: number | null;
   generationCost?: number;
   creditsUsed?: number;
 };
@@ -277,11 +280,12 @@ type SocialSuggestion = {
   content: string;
   imageUrl?: string;
   creditsUsed?: number;
+  creditValueGbp?: number;
 };
 
 type SocialSuggestionCredits = Pick<
   AiHelperCreditSummary,
-  "creditsRemaining" | "trialCreditsRemaining" | "purchasedCreditsRemaining" | "bundleSize" | "generationCost"
+  "creditsRemaining" | "trialCreditsRemaining" | "purchasedCreditsRemaining" | "bundleSize" | "bundlePrice" | "generationCost"
 > & {
   creditsUsed: number;
 };
@@ -2428,6 +2432,9 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   const canGenerate = aiHelper?.enabled === true
     && (creditsRemaining === null || creditsRemaining >= generationCost);
   const generationCostLabel = generationCost > 0 ? ` (${generationCost} credits)` : "";
+  const generationValueGbp = credits?.bundleSize && credits.bundlePrice != null
+    ? generationCost * credits.bundlePrice / credits.bundleSize
+    : null;
 
   // Indices are only valid for the current list, so reset when a new list arrives
   useEffect(() => {
@@ -2585,7 +2592,9 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
           AI credits left: <strong>{creditsRemaining.toLocaleString()}</strong>
           {" · "}Free trial: {credits?.trialCreditsRemaining ?? 0}
           {" · "}Purchased: {credits?.purchasedCreditsRemaining ?? 0}
-          {" · "}Each generation costs {generationCost} credits, shared across its suggestions.
+          {" · "}Each generation costs {generationCost} credits
+          {generationValueGbp !== null && ` (about ${GBP_FORMATTER.format(generationValueGbp)} at standard bundle pricing)`}
+          , shared across its suggestions. Free trial credits aren't charged.
           {suggestionsResult?.credits.creditsUsed ? ` Last generation used ${suggestionsResult.credits.creditsUsed} credits.` : ""}
         </p>
       )}
@@ -2644,6 +2653,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                 {suggestion.creditsUsed != null && suggestion.creditsUsed > 0 && (
                   <p className="text-xs text-muted-foreground mb-2">
                     AI credit share: {suggestion.creditsUsed.toFixed(2)} credits
+                    {suggestion.creditValueGbp != null && ` · approx. ${GBP_FORMATTER.format(suggestion.creditValueGbp)} value`}
                   </p>
                 )}
                 {suggestion.platform === "instagram" && (

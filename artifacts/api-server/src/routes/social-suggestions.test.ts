@@ -36,7 +36,7 @@ test("suggestion generation is blocked before calling AI when the tenant has too
       return Response.json([{ status: "trial", trial_ends_at: "2099-01-01T00:00:00.000Z" }]);
     }
     if (table === "addons") {
-      return Response.json([{ id: "addon-1", usage_bundle_size: 1000 }]);
+      return Response.json([{ id: "addon-1", usage_bundle_size: 1000, usage_bundle_price: 10 }]);
     }
     if (table === "tenant_addon_credits") {
       assert.equal(init?.method || "GET", "GET");
@@ -67,11 +67,12 @@ test("suggestion generation is blocked before calling AI when the tenant has too
       trialCreditsRemaining: 9,
       purchasedCreditsRemaining: 0,
       bundleSize: 1000,
+      bundlePrice: 10,
     },
   });
 });
 
-test("suggestions reserve one batch charge and return the remaining balance and per-suggestion shares", async (t) => {
+test("tenant suggestions are privacy-safe, tenant-focused, and return the reserved credit shares", async (t) => {
   let creditsRemaining = 100;
   let openAiCalls = 0;
   const originalFetch = globalThis.fetch;
@@ -92,6 +93,14 @@ test("suggestions reserve one batch charge and return the remaining balance and 
 
     if (url.hostname === "api.openai.com") {
       openAiCalls++;
+      const requestBody = JSON.parse(String(init?.body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      const systemPrompt = requestBody.messages.find((message) => message.role === "system")?.content || "";
+      const userPrompt = requestBody.messages.find((message) => message.role === "user")?.content || "";
+      assert.match(systemPrompt, /on behalf of that business, not TradeWorkDesk/);
+      assert.match(systemPrompt, /Treat job and customer details as private/);
+      assert.doesNotMatch(userPrompt, /Geoff Catto|Ellon|JOB-0303/);
       return Response.json({
         id: "chatcmpl-test",
         object: "chat.completion",
@@ -105,6 +114,7 @@ test("suggestions reserve one batch charge and return the remaining balance and 
             content: JSON.stringify([
               { entityId: "job-job-1", platform: "x", content: "X post" },
               { entityId: "job-job-1", platform: "facebook", content: "Facebook post" },
+              { entityId: "job-job-1", platform: "instagram", content: "TradeWorkDesk makes it easier to manage jobs." },
             ]),
           },
         }],
@@ -121,7 +131,7 @@ test("suggestions reserve one batch charge and return the remaining balance and 
       return Response.json([{ status: "trial", trial_ends_at: "2099-01-01T00:00:00.000Z" }]);
     }
     if (table === "addons") {
-      return Response.json([{ id: "addon-1", usage_bundle_size: 1000 }]);
+      return Response.json([{ id: "addon-1", usage_bundle_size: 2500, usage_bundle_price: 25 }]);
     }
     if (table === "tenant_addon_credits") {
       if (init?.method === "PATCH") {
@@ -138,7 +148,10 @@ test("suggestions reserve one batch charge and return the remaining balance and 
         status: "completed",
       }]);
     }
-    if (table === "customers" || table === "file_attachments") return Response.json([]);
+    if (table === "customers") {
+      return Response.json([{ id: "customer-1", first_name: "Geoff", last_name: "Catto", city: "Ellon" }]);
+    }
+    if (table === "file_attachments") return Response.json([]);
     if (table === "ai_usage_log") return new Response(null, { status: 201 });
     assert.fail(`Unexpected API request: ${url.pathname}`);
   });
@@ -163,13 +176,18 @@ test("suggestions reserve one batch charge and return the remaining balance and 
       trialCreditsRemaining: number;
       purchasedCreditsRemaining: number;
       creditsUsed: number;
+      bundlePrice: number;
     };
-    suggestions: Array<{ creditsUsed: number }>;
+    suggestions: Array<{ creditsUsed: number; creditValueGbp: number }>;
   };
   assert.equal(creditsRemaining, 90);
   assert.equal(body.credits.creditsRemaining, 90);
   assert.equal(body.credits.trialCreditsRemaining, 60);
   assert.equal(body.credits.purchasedCreditsRemaining, 30);
   assert.equal(body.credits.creditsUsed, 10);
+  assert.equal(body.credits.bundlePrice, 25);
   assert.deepEqual(body.suggestions.map((suggestion) => suggestion.creditsUsed), [5, 5]);
+  assert.deepEqual(body.suggestions.map((suggestion) => suggestion.creditValueGbp), [0.05, 0.05]);
+  assert.equal(body.suggestions.length, 2);
+  assert.doesNotMatch(JSON.stringify(body.suggestions), /TradeWorkDesk|tradeworkdesk/);
 });

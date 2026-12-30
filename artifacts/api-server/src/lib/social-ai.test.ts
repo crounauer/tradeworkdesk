@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  allocateSuggestionCreditValues,
   allocateSuggestionCreditShares,
   normalizePlatformAnalyticsFacebookDraft,
   normalizePostSuggestions,
@@ -32,6 +33,13 @@ test("allocates a generation charge across its suggestions without losing credit
   assert.deepEqual(shares, [3.34, 3.33, 3.33]);
   assert.equal(shares.reduce((sum, share) => sum + share, 0), 10);
   assert.deepEqual(allocateSuggestionCreditShares(10, 0), []);
+});
+
+test("allocates the monetary equivalent across suggestions without losing pennies", () => {
+  const values = allocateSuggestionCreditValues(10, 3, 2500, 25);
+  assert.deepEqual(values, [0.04, 0.03, 0.03]);
+  assert.equal(values.reduce((sum, value) => sum + value, 0), 0.1);
+  assert.deepEqual(allocateSuggestionCreditValues(10, 3, 0, 25), []);
 });
 
 test("normalizes suggestion metadata from the known source item", () => {

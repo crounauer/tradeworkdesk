@@ -11,6 +11,7 @@ import {
   markSocialDeliveryAttemptSucceeded,
 } from "../lib/social-delivery-attempts";
 import {
+  allocateSuggestionCreditValues,
   allocateSuggestionCreditShares,
   generatePostSuggestions,
   generateSocialImage,
@@ -585,6 +586,7 @@ async function resolveAiHelperCredits(
   trialCreditsRemaining: number | null;
   purchasedCreditsRemaining: number | null;
   bundleSize: number | null;
+  bundlePrice: number | null;
 }> {
   if (isPlatformScope || !tenantId) {
     return {
@@ -592,12 +594,13 @@ async function resolveAiHelperCredits(
       trialCreditsRemaining: null,
       purchasedCreditsRemaining: null,
       bundleSize: null,
+      bundlePrice: null,
     };
   }
 
   const { data: addon, error: addonError } = await supabaseAdmin
     .from("addons")
-    .select("id, usage_bundle_size")
+    .select("id, usage_bundle_size, usage_bundle_price")
     .eq("billing_model", "usage")
     .eq("is_active", true)
     .contains("feature_keys", [AI_HELPER_FEATURE])
@@ -612,6 +615,7 @@ async function resolveAiHelperCredits(
       trialCreditsRemaining: 0,
       purchasedCreditsRemaining: 0,
       bundleSize: null,
+      bundlePrice: null,
     };
   }
 
@@ -627,6 +631,7 @@ async function resolveAiHelperCredits(
   const creditsRemainingRaw = (credit as { credits_remaining?: number | null } | null)?.credits_remaining;
   const totalPurchasedRaw = (credit as { total_purchased?: number | null } | null)?.total_purchased;
   const bundleSizeRaw = (addon as { usage_bundle_size?: number | null } | null)?.usage_bundle_size;
+  const bundlePriceRaw = (addon as { usage_bundle_price?: number | null } | null)?.usage_bundle_price;
   const creditsRemaining = Math.max(0, Number(creditsRemainingRaw || 0));
   const creditBreakdown = splitCreditBalance(creditsRemaining, Number(totalPurchasedRaw || 0));
 
@@ -634,6 +639,7 @@ async function resolveAiHelperCredits(
     creditsRemaining,
     ...creditBreakdown,
     bundleSize: typeof bundleSizeRaw === "number" ? bundleSizeRaw : null,
+    bundlePrice: typeof bundlePriceRaw === "number" ? bundlePriceRaw : null,
   };
 }
 
@@ -2305,6 +2311,7 @@ router.get(
           trialCreditsRemaining: aiHelperCredits.trialCreditsRemaining,
           purchasedCreditsRemaining: aiHelperCredits.purchasedCreditsRemaining,
           bundleSize: aiHelperCredits.bundleSize,
+          bundlePrice: aiHelperCredits.bundlePrice,
           generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
         },
         websitePromotion: {
@@ -2335,6 +2342,7 @@ router.get(
         trialCreditsRemaining: aiHelperCredits.trialCreditsRemaining,
         purchasedCreditsRemaining: aiHelperCredits.purchasedCreditsRemaining,
         bundleSize: aiHelperCredits.bundleSize,
+        bundlePrice: aiHelperCredits.bundlePrice,
         generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
       },
       websitePromotion: {
@@ -3380,7 +3388,7 @@ router.post(
         ? []
         : (await supabaseAdmin
           .from("jobs")
-          .select("id, job_type, description, status")
+          .select("id, job_type, status")
           .eq("tenant_id", tenantId)
           .eq("is_active", true)
           .order("created_at", { ascending: false })
@@ -3391,7 +3399,7 @@ router.post(
           entityType: "article",
           entityId: `job-${job.id}`,
           title: `${job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)} Job ${job.status === "completed" ? "Completed" : "Update"}`,
-          description: job.description || `A ${job.job_type} job is ${job.status}`,
+          description: `Create a general update about a ${job.job_type} job that is ${job.status}. Do not include customer or job identifying details.`,
         });
       }
 
@@ -3399,23 +3407,22 @@ router.post(
         ? []
         : (await supabaseAdmin
           .from("customers")
-          .select("id, first_name, last_name, city")
+          .select("id")
           .eq("tenant_id", tenantId)
           .eq("is_active", true)
           .order("created_at", { ascending: false })
           .limit(3)).data;
 
       for (const customer of recentCustomers ?? []) {
-        const fullName = `${customer.first_name} ${customer.last_name}`;
         items.push({
           entityType: "article",
           entityId: `customer-${customer.id}`,
-          title: `Customer Spotlight: ${fullName}`,
-          description: `Highlight the work done for ${fullName}${customer.city ? ` in ${customer.city}` : ""}`,
+          title: "Recent customer work",
+          description: "Create a general post about completed work for a customer without identifying them or inventing service details.",
         });
       }
 
-      if (items.length === 0) {
+      if (items.length === 0 && isPlatformScope) {
         const site = "https://www.tradeworkdesk.co.uk";
         items.push(
           {
@@ -3498,6 +3505,12 @@ router.post(
 
       const credits = await resolveAiHelperCredits(isPlatformScope, tenantId);
       const creditShares = allocateSuggestionCreditShares(creditsUsed, suggestions.length);
+      const creditValuesGbp = allocateSuggestionCreditValues(
+        creditsUsed,
+        suggestions.length,
+        credits.bundleSize ?? 0,
+        credits.bundlePrice ?? Number.NaN,
+      );
       reservedCredits = 0;
       res.json({
         suggestions: suggestions.map((suggestion, index) => ({
@@ -3506,6 +3519,7 @@ router.post(
             ? { imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
             : {}),
           creditsUsed: creditShares[index] ?? 0,
+          ...(creditValuesGbp[index] == null ? {} : { creditValueGbp: creditValuesGbp[index] }),
         })),
         credits: {
           ...credits,

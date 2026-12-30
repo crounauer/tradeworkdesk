@@ -35,6 +35,36 @@ export function allocateSuggestionCreditShares(totalCredits: number, suggestionC
   );
 }
 
+export function allocateSuggestionCreditValues(
+  totalCredits: number,
+  suggestionCount: number,
+  bundleSize: number,
+  bundlePrice: number,
+): number[] {
+  if (
+    !Number.isSafeInteger(totalCredits)
+    || totalCredits < 0
+    || !Number.isSafeInteger(suggestionCount)
+    || suggestionCount < 1
+    || !Number.isSafeInteger(bundleSize)
+    || bundleSize < 1
+    || !Number.isFinite(bundlePrice)
+    || bundlePrice < 0
+  ) {
+    return [];
+  }
+
+  const totalPence = Math.round((totalCredits / bundleSize) * bundlePrice * 100);
+  if (!Number.isSafeInteger(totalPence)) return [];
+  const basePence = Math.floor(totalPence / suggestionCount);
+  const remainderPence = totalPence % suggestionCount;
+
+  return Array.from(
+    { length: suggestionCount },
+    (_, index) => (basePence + (index < remainderPence ? 1 : 0)) / 100,
+  );
+}
+
 export function splitCreditBalance(creditsRemaining: number, totalPurchased: number): {
   trialCreditsRemaining: number;
   purchasedCreditsRemaining: number;
@@ -128,14 +158,19 @@ export async function generatePostSuggestions(
   const itemDescriptions = items
     .map((item, i) => `${i + 1}. [${item.entityType}] "${item.title}"${item.description ? ` - ${item.description}` : ""}${item.url ? ` (link: ${item.url})` : ""}`)
     .join("\n");
-
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    max_completion_tokens: 8192,
-    messages: [
-      {
-        role: "system",
-        content: `You are a social media marketing expert for TradeWorkDesk, a boiler service management software company.
+  const systemPrompt = context?.tenantId
+    ? `You are a social media copywriter for the local heating and plumbing business represented by these records.
+Write posts on behalf of that business, not TradeWorkDesk. Never promote TradeWorkDesk, its software, features, pricing, or website.
+Use ONLY facts given in the items. Never invent statistics, testimonials, customer names, prices, awards, or services.
+Treat job and customer details as private: do not include customer names, contact details, job references, addresses, or other identifying information.
+No filler or hype. Be specific and practical, and write in plain UK English.
+Open with a concrete situation or question a customer would recognise, not a slogan.
+Use at most 2 relevant hashtags and at most 1 emoji. Do not use #TradeWorkDesk.
+Vary the wording and opening between posts; do not reuse the same structure.
+Keep Twitter/X posts under 280 characters. Facebook and Instagram posts can be longer (up to 500 chars).
+Return a JSON array of objects with: entityType, entityId, platform, content.
+Only return valid JSON, no markdown.`
+    : `You are a social media marketing expert for TradeWorkDesk, a boiler service management software company.
 Write social media posts for each item provided, for working tradespeople (plumbers, heating engineers, gas and oil boiler engineers).
 For each item, create one post per requested platform.
 Rules:
@@ -148,7 +183,15 @@ Rules:
 Keep Twitter/X posts under 280 characters including the link.
 Facebook and Instagram posts can be longer (up to 500 chars).
 Return a JSON array of objects with: entityType, entityId, platform, content.
-Only return valid JSON, no markdown.`,
+Only return valid JSON, no markdown.`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    max_completion_tokens: 8192,
+    messages: [
+      {
+        role: "system",
+        content: systemPrompt,
       },
       {
         role: "user",
@@ -179,7 +222,10 @@ Item types in order: ${items.map((i) => i.entityType).join(", ")}`,
   const text = response.choices[0]?.message?.content || "[]";
   try {
     const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    return normalizePostSuggestions(JSON.parse(cleaned), items, platforms);
+    const suggestions = normalizePostSuggestions(JSON.parse(cleaned), items, platforms);
+    return context?.tenantId
+      ? suggestions.filter((suggestion) => !/trade\s*work\s*desk|tradeworkdesk\.(?:co\.uk|com)/i.test(suggestion.content))
+      : suggestions;
   } catch {
     console.error("[social-ai] Failed to parse suggestions:", text);
     return [];

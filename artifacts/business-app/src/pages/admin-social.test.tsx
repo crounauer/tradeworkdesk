@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
     creditsRemaining: 90,
     trialCreditsRemaining: 70,
     purchasedCreditsRemaining: 20,
+    bundleSize: 2500,
+    bundlePrice: 25,
     generationCost: 10,
   },
 }));
@@ -18,8 +20,8 @@ vi.mock("@tanstack/react-query", () => ({
     data: queryKey[0] === "social-suggestions"
       ? {
         suggestions: [
-          { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5 },
-          { platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5 },
+          { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5, creditValueGbp: 0.05 },
+          { platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5, creditValueGbp: 0.05 },
         ],
         credits: { ...state.aiHelper, creditsUsed: 10 },
       }
@@ -49,6 +51,8 @@ describe("Instagram suggestions", () => {
       creditsRemaining: 90,
       trialCreditsRemaining: 70,
       purchasedCreditsRemaining: 20,
+      bundleSize: 2500,
+      bundlePrice: 25,
       generationCost: 10,
     };
     vi.unstubAllGlobals();
@@ -73,6 +77,8 @@ describe("Instagram suggestions", () => {
     expect(html).toContain("Free trial: 70");
     expect(html).toContain("Purchased: 20");
     expect(html).toContain("AI credit share: 5.00 credits");
+    expect(html).toContain("approx. £0.05 value");
+    expect(html).toContain("about £0.10 at standard bundle pricing");
     expect(html).toContain("Last generation used 10 credits.");
   });
 
@@ -94,6 +100,8 @@ describe("Instagram suggestions", () => {
       creditsRemaining: 5,
       trialCreditsRemaining: 0,
       purchasedCreditsRemaining: 5,
+      bundleSize: 2500,
+      bundlePrice: 25,
       generationCost: 10,
     };
     vi.stubGlobal("window", { location: { search: "?tab=suggestions" } });
