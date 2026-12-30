@@ -670,7 +670,7 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
     "show_rates_url_on_website_footer",
     "show_trading_terms_url_on_invoices", "show_trading_terms_url_on_quotes",
     "show_trading_terms_url_on_website_footer",
-    "google_calendar_enabled",
+    "google_calendar_enabled", "google_calendar_auto_sync",
     "sms_sender_name",
     // Invoicing settings
     "invoices_enabled", "invoice_number_prefix", "quote_number_prefix",

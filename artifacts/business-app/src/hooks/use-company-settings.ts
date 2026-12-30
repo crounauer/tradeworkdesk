@@ -38,6 +38,7 @@ export interface CompanySettings {
   show_trading_terms_url_on_website_footer?: boolean | null;
   job_number_prefix?: string | null;
   google_calendar_enabled?: boolean | null;
+  google_calendar_auto_sync?: boolean | null;
   sms_sender_name?: string | null;
   // Invoicing settings
   invoices_enabled?: boolean | null;

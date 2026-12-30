@@ -39,6 +39,7 @@ interface GcStatus { available: boolean; connected: boolean; organisation_id?: s
 
 type GoogleCalendarStatus = {
   enabled: boolean;
+  auto_sync_enabled: boolean;
   credentials_configured: boolean;
   connected: boolean;
   connected_email: string | null;
@@ -75,6 +76,251 @@ async function googleCalendarRequest(url: string, init?: RequestInit): Promise<R
   }
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
   return body;
+}
+
+type GoogleCalendarImportEvent = {
+  id: string;
+  recurring_event_id: string | null;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  html_link: string | null;
+  imported_job_id: string | null;
+  origin: string | null;
+};
+
+type CalendarImportCustomer = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  business_name: string | null;
+  email: string | null;
+};
+
+type CalendarImportProperty = {
+  id: string;
+  customer_id: string;
+  address_line1: string | null;
+  address_line2: string | null;
+  city: string | null;
+  postcode: string | null;
+};
+
+function isoDateOffset(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function customerLabel(customer: CalendarImportCustomer): string {
+  return [customer.first_name, customer.last_name].filter(Boolean).join(" ")
+    || customer.business_name
+    || customer.email
+    || customer.id;
+}
+
+function propertyLabel(property: CalendarImportProperty): string {
+  return [property.address_line1, property.address_line2, property.city, property.postcode]
+    .filter(Boolean).join(", ");
+}
+
+function GoogleCalendarImportPanel() {
+  const [from, setFrom] = useState(isoDateOffset(0));
+  const [to, setTo] = useState(isoDateOffset(90));
+  const [events, setEvents] = useState<GoogleCalendarImportEvent[]>([]);
+  const [customers, setCustomers] = useState<CalendarImportCustomer[]>([]);
+  const [properties, setProperties] = useState<CalendarImportProperty[]>([]);
+  const [choices, setChoices] = useState<Record<string, { customerId: string; propertyId: string; jobType: string }>>({});
+  const [busyEvent, setBusyEvent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const preview = async () => {
+    setLoading(true);
+    setMessage("");
+    try {
+      const result = await googleCalendarRequest(
+        `/api/admin/google-calendar/import-preview?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      ) as unknown as {
+        events: GoogleCalendarImportEvent[];
+        customers: CalendarImportCustomer[];
+        properties: CalendarImportProperty[];
+      };
+      setEvents(result.events);
+      setCustomers(result.customers);
+      setProperties(result.properties);
+      setChoices({});
+      setLoaded(true);
+      setMessage(result.events.length ? `${result.events.length} event${result.events.length === 1 ? "" : "s"} found.` : "No Google Calendar events found in this date range.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not preview Google Calendar events.");
+      setLoaded(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateChoice = (eventId: string, patch: Partial<{ customerId: string; propertyId: string; jobType: string }>) => {
+    setChoices((current) => ({
+      ...current,
+      [eventId]: {
+        customerId: current[eventId]?.customerId || "",
+        propertyId: current[eventId]?.propertyId || "",
+        jobType: current[eventId]?.jobType || "service",
+        ...patch,
+      },
+    }));
+  };
+
+  const importEvent = async (event: GoogleCalendarImportEvent) => {
+    const choice = choices[event.id];
+    if (!choice?.customerId || !choice?.propertyId) {
+      setMessage(`Select a customer and property for "${event.title}".`);
+      return;
+    }
+    setBusyEvent(event.id);
+    setMessage("");
+    try {
+      const result = await googleCalendarRequest("/api/admin/google-calendar/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_id: event.id,
+          customer_id: choice.customerId,
+          property_id: choice.propertyId,
+          job_type: choice.jobType || "service",
+        }),
+      }) as unknown as { job_id: string; job_ref: string };
+      setEvents((current) => current.map((item) => item.id === event.id
+        ? { ...item, imported_job_id: result.job_id, origin: "import" }
+        : item));
+      setMessage(`Imported "${event.title}" as ${result.job_ref}.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not import this event.");
+    } finally {
+      setBusyEvent(null);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border p-4 space-y-4">
+      <div>
+        <p className="text-sm font-medium">One-time import from Google Calendar</p>
+        <p className="text-xs text-muted-foreground">
+          Preview existing calendar events and review them before creating scheduled TradeWorkDesk jobs.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="space-y-1.5">
+          <Label htmlFor="calendar-import-from">From</Label>
+          <Input id="calendar-import-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="calendar-import-to">To</Label>
+          <Input id="calendar-import-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+        </div>
+        <Button type="button" variant="outline" disabled={loading || !from || !to} onClick={() => void preview()}>
+          {loading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CalendarSync className="mr-1.5 h-4 w-4" />}
+          Preview events
+        </Button>
+      </div>
+      {message && <p className="text-xs text-muted-foreground">{message}</p>}
+      {loaded && events.length > 0 && (
+        <div className="space-y-3">
+          {events.map((event) => {
+            const choice = choices[event.id];
+            const customerProperties = properties.filter((property) => property.customer_id === choice?.customerId);
+            const imported = Boolean(event.imported_job_id);
+            return (
+              <div key={event.id} className="rounded-md border p-3 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{event.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {event.all_day
+                        ? event.start
+                        : new Date(event.start).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                      {event.location ? ` · ${event.location}` : ""}
+                    </p>
+                    {event.description && <p className="text-xs text-muted-foreground line-clamp-2">{event.description}</p>}
+                  </div>
+                  {imported && <Badge variant="outline">Already linked</Badge>}
+                </div>
+                {!imported && (
+                  <>
+                    <div className="grid gap-3 md:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label>Customer</Label>
+                        <select
+                          className="w-full border border-border rounded-md px-3 py-2 text-sm bg-background"
+                          value={choice?.customerId || ""}
+                          onChange={(selectEvent) => updateChoice(event.id, {
+                            customerId: selectEvent.target.value,
+                            propertyId: "",
+                          })}
+                        >
+                          <option value="">Select customer</option>
+                          {customers.map((customer) => (
+                            <option key={customer.id} value={customer.id}>{customerLabel(customer)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Property</Label>
+                        <select
+                          className="w-full border border-border rounded-md px-3 py-2 text-sm bg-background"
+                          disabled={!choice?.customerId}
+                          value={choice?.propertyId || ""}
+                          onChange={(selectEvent) => updateChoice(event.id, { propertyId: selectEvent.target.value })}
+                        >
+                          <option value="">Select property</option>
+                          {customerProperties.map((property) => (
+                            <option key={property.id} value={property.id}>{propertyLabel(property)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label>Job type</Label>
+                        <select
+                          className="w-full border border-border rounded-md px-3 py-2 text-sm bg-background"
+                          value={choice?.jobType || "service"}
+                          onChange={(selectEvent) => updateChoice(event.id, { jobType: selectEvent.target.value })}
+                        >
+                          <option value="service">Service</option>
+                          <option value="breakdown">Breakdown</option>
+                          <option value="installation">Installation</option>
+                          <option value="inspection">Inspection</option>
+                          <option value="follow_up">Follow-up</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="text-xs text-muted-foreground">
+                        {event.html_link && <a href={event.html_link} target="_blank" rel="noreferrer" className="underline">Open in Google Calendar</a>}
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busyEvent === event.id || !choice?.customerId || !choice?.propertyId}
+                        onClick={() => void importEvent(event)}
+                      >
+                        {busyEvent === event.id && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                        Create job
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function GoogleCalendarConnectionPanel() {
@@ -220,7 +466,7 @@ function GoogleCalendarConnectionPanel() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("Disconnect Google Calendar and remove synchronized TradeWorkDesk events?")) return;
+    if (!window.confirm("Disconnect Google Calendar and remove events created by TradeWorkDesk? Imported Google-owned events will remain.")) return;
     setBusy(true);
     setMessage("");
     try {
@@ -262,6 +508,19 @@ function GoogleCalendarConnectionPanel() {
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load status."}</p>}
+      <div className="flex items-center justify-between gap-4 rounded-md border bg-slate-50 p-3">
+        <div>
+          <p className="text-sm font-medium">Automatic TWD → Google sync</p>
+          <p className="text-xs text-muted-foreground">
+            {status?.auto_sync_enabled
+              ? "Job and visit changes are pushed to Google Calendar automatically."
+              : "Automatic export is off. Manual Sync now and one-time imports are still available."}
+          </p>
+        </div>
+        <Badge variant={status?.auto_sync_enabled ? "default" : "outline"}>
+          {status?.auto_sync_enabled ? "Enabled" : "Disabled"}
+        </Badge>
+      </div>
       {status?.last_error && <p className="text-sm text-destructive">Last sync error: {status.last_error}</p>}
       {message && <p className="text-sm">{message}</p>}
     </div>
@@ -1083,6 +1342,7 @@ export default function AdminCompanySettings() {
       show_trading_terms_url_on_website_footer: settings.show_trading_terms_url_on_website_footer ?? false,
       job_number_prefix: settings.job_number_prefix ?? "",
       google_calendar_enabled: settings.google_calendar_enabled ?? false,
+      google_calendar_auto_sync: settings.google_calendar_auto_sync ?? false,
       // Invoicing
       invoices_enabled: settings.invoices_enabled ?? false,
       invoice_number_prefix: settings.invoice_number_prefix ?? "INV",
@@ -1134,6 +1394,7 @@ export default function AdminCompanySettings() {
   const numericFields = new Set(["default_vat_rate", "default_payment_terms_days", "invoice_next_number", "quote_next_number", "quote_validity_days", "coverage_radius_miles"]);
   const booleanFields = new Set([
     "google_calendar_enabled",
+    "google_calendar_auto_sync",
     "invoices_enabled",
     "white_label_enabled",
     "website_enquiry_email_notify",
@@ -2473,15 +2734,16 @@ export default function AdminCompanySettings() {
                   Google Calendar Sync
                 </CardTitle>
                 <CardDescription>
-                  Sync scheduled jobs and additional visits to Google Calendar automatically.
+                  Connect Google Calendar, migrate existing events, and optionally keep future TradeWorkDesk changes synchronized.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 space-y-2">
                   <p className="font-medium">Connect your Google account</p>
                   <ol className="list-decimal list-inside space-y-1 text-xs text-blue-700">
-                    <li>Enable Google Calendar sync</li>
-                    <li>Save the calendar setting</li>
+                    <li>Enable the Google Calendar integration</li>
+                    <li>Optionally enable automatic TradeWorkDesk → Google sync</li>
+                    <li>Save the calendar settings</li>
                     <li>Select <strong>Connect Google</strong> and authorise access to your calendar</li>
                   </ol>
                   <p className="text-xs text-blue-700">
@@ -2496,13 +2758,28 @@ export default function AdminCompanySettings() {
                     {...register("google_calendar_enabled")}
                   />
                   <Label htmlFor="google_calendar_enabled" className="cursor-pointer">
-                    Enable Google Calendar sync
+                    Enable Google Calendar integration
                   </Label>
                 </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="google_calendar_auto_sync"
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    {...register("google_calendar_auto_sync")}
+                  />
+                  <Label htmlFor="google_calendar_auto_sync" className="cursor-pointer">
+                    Automatically sync TradeWorkDesk job and visit changes to Google Calendar
+                  </Label>
+                </div>
+                <p className="-mt-2 text-xs text-muted-foreground">
+                  Leave automatic sync off while migrating from Google Calendar. You can preview and import first, then enable ongoing export.
+                </p>
                 <div className="flex justify-end pt-4">
                   {renderSectionSaveButton("Save calendar settings")}
                 </div>
                 <GoogleCalendarConnectionPanel />
+                <GoogleCalendarImportPanel />
               </CardContent>
             </Card>
             <AccountingIntegrations />

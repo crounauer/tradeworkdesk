@@ -11,7 +11,12 @@ process.env.GOOGLE_CALENDAR_CLIENT_ID = "client-id.apps.googleusercontent.com";
 process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "client-secret";
 
 const { encryptToken, decryptToken } = await import("../lib/accounting/crypto");
-const { buildGoogleCalendarEvent, googleCalendarScope, syncGoogleCalendarJob } = await import("../lib/google-calendar");
+const {
+  buildGoogleCalendarEvent,
+  googleCalendarScope,
+  previewGoogleCalendarImport,
+  syncGoogleCalendarJob,
+} = await import("../lib/google-calendar");
 const { default: router } = await import("./google-calendar");
 
 const job = {
@@ -110,6 +115,7 @@ test("OAuth start is tenant-bound, uses PKCE, and requests event access", async 
     if (url.pathname.endsWith("/company_settings")) {
       return Response.json([{
         google_calendar_enabled: true,
+        google_calendar_auto_sync: true,
         google_client_id: "client-id",
         google_client_secret: encryptToken("client-secret"),
       }]);
@@ -161,7 +167,7 @@ test("OAuth callback completes and saves the tenant connection without popup han
       }]);
     }
     if (url.pathname.endsWith("/company_settings")) {
-      return Response.json([{ google_calendar_enabled: true }]);
+      return Response.json([{ google_calendar_enabled: true, google_calendar_auto_sync: true }]);
     }
     if (url.pathname.endsWith("/rpc/complete_google_calendar_connection")) {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -191,6 +197,74 @@ test("OAuth callback completes and saves the tenant connection without popup han
   assert.match(html, /connected successfully/);
 });
 
+test("Google Calendar preview expands recurring instances and paginates", async (t) => {
+  let listed = 0;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "calendar-access" });
+    if (url.hostname === "www.googleapis.com") {
+      listed++;
+      const firstPage = !url.searchParams.get("pageToken");
+      assert.equal(url.searchParams.get("singleEvents"), "true");
+      return Response.json(firstPage ? {
+        items: [{
+          id: "instance-1",
+          recurringEventId: "series-1",
+          summary: "Boiler service",
+          location: "12 High Street",
+          start: { dateTime: "2026-12-31T09:00:00Z" },
+          end: { dateTime: "2026-12-31T10:00:00Z" },
+        }],
+        nextPageToken: "next",
+      } : {
+        items: [{
+          id: "all-day-1",
+          summary: "Installation",
+          start: { date: "2027-01-01" },
+          end: { date: "2027-01-03" },
+        }],
+      });
+    }
+    assert.equal(url.hostname, "calendar-route-test.invalid");
+    if (url.pathname.endsWith("/google_calendar_connections")) {
+      return Response.json([{
+        tenant_id: "tenant-1",
+        refresh_token: encryptToken("refresh-token"),
+        calendar_id: "primary",
+        connected_email: "admin@example.com",
+        connected_at: "2026-12-01T00:00:00Z",
+        updated_at: "2026-12-01T00:00:00Z",
+        last_sync_at: null,
+        last_error: null,
+      }]);
+    }
+    if (url.pathname.endsWith("/company_settings")) {
+      return Response.json([{ google_calendar_enabled: true, google_calendar_auto_sync: true }]);
+    }
+    throw new Error(`Unexpected request: ${url.toString()}`);
+  });
+
+  const events = await previewGoogleCalendarImport("tenant-1", "2026-12-01", "2027-01-31");
+  assert.equal(listed, 2);
+  assert.equal(events.length, 2);
+  assert.equal(events[0].recurring_event_id, "series-1");
+  assert.equal(events[1].all_day, true);
+});
+
+test("automatic sync remains disabled until the tenant opts in", async (t) => {
+  let googleRequests = 0;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0]) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith("/company_settings")) {
+      return Response.json([{ google_calendar_enabled: true, google_calendar_auto_sync: false }]);
+    }
+    googleRequests++;
+    throw new Error(`Unexpected request: ${url.toString()}`);
+  });
+  await syncGoogleCalendarJob("tenant-1", job.id);
+  assert.equal(googleRequests, 0);
+});
+
 test("synchronizes an enabled job and stores the Google event mapping", async (t) => {
   let eventPayload: Record<string, unknown> | undefined;
   let savedMapping: Record<string, unknown> | undefined;
@@ -211,6 +285,7 @@ test("synchronizes an enabled job and stores the Google event mapping", async (t
     if (url.pathname.endsWith("/company_settings")) {
       return Response.json([{
         google_calendar_enabled: true,
+        google_calendar_auto_sync: true,
         google_client_id: "client-id",
         google_client_secret: encryptToken("client-secret"),
       }]);

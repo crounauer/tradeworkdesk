@@ -18,6 +18,18 @@ export type GoogleCalendarConnection = {
 
 type CalendarCredentials = { clientId: string; clientSecret: string; redirectUri: string; origin: string };
 
+export type GoogleCalendarImportEvent = {
+  id: string;
+  recurring_event_id: string | null;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  html_link: string | null;
+};
+
 type JobRow = {
   id: string;
   job_ref: string | null;
@@ -314,11 +326,15 @@ async function deleteGoogleEvent(token: string, calendarId: string, eventId: str
   }
 }
 
-export async function syncGoogleCalendarJob(tenantId: string, jobId: string): Promise<void> {
+export async function syncGoogleCalendarJob(
+  tenantId: string,
+  jobId: string,
+  force = false,
+): Promise<void> {
   const { data: settings, error: settingsError } = await supabaseAdmin.from("company_settings")
-    .select("google_calendar_enabled").eq("tenant_id", tenantId).eq("singleton_id", "default").maybeSingle();
+    .select("google_calendar_enabled, google_calendar_auto_sync").eq("tenant_id", tenantId).eq("singleton_id", "default").maybeSingle();
   if (settingsError) throw new Error(`Could not check Google Calendar settings: ${settingsError.message}`);
-  if (!settings?.google_calendar_enabled) return;
+  if (!settings?.google_calendar_enabled || (!force && !settings.google_calendar_auto_sync)) return;
   const connection = await loadGoogleCalendarConnection(tenantId);
   if (!connection) return;
 
@@ -436,7 +452,7 @@ export function queueGoogleCalendarJobSync(tenantId: string, jobId: string): voi
 
 const activeSyncs = new Map<string, Promise<void>>();
 
-export async function syncAllGoogleCalendarJobs(tenantId: string): Promise<number> {
+export async function syncAllGoogleCalendarJobs(tenantId: string, force = false): Promise<number> {
   let from = 0;
   let synced = 0;
   while (true) {
@@ -445,12 +461,94 @@ export async function syncAllGoogleCalendarJobs(tenantId: string): Promise<numbe
       .order("id").range(from, from + 99);
     if (error) throw new Error(`Could not list jobs for Google Calendar sync: ${error.message}`);
     for (const row of data || []) {
-      await syncGoogleCalendarJob(tenantId, String(row.id));
+      await syncGoogleCalendarJob(tenantId, String(row.id), force);
       synced++;
     }
+
     if (!data || data.length < 100) return synced;
     from += data.length;
   }
+}
+
+export async function previewGoogleCalendarImport(
+  tenantId: string,
+  from: string,
+  to: string,
+): Promise<GoogleCalendarImportEvent[]> {
+  const connection = await loadGoogleCalendarConnection(tenantId);
+  if (!connection) throw new Error("Connect Google Calendar before importing events.");
+  const { token } = await googleCalendarAccessToken(tenantId, connection);
+  const encodedCalendar = encodeURIComponent(connection.calendar_id);
+  const timeMin = new Date(`${from}T00:00:00Z`).toISOString();
+  const timeMax = new Date(`${addDays(to, 1)}T00:00:00Z`).toISOString();
+  const events: GoogleCalendarImportEvent[] = [];
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({
+      timeMin, timeMax, singleEvents: "true", showDeleted: "false",
+      orderBy: "startTime", maxResults: "250",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const response = await googleCalendarRequest(
+      token,
+      `calendars/${encodedCalendar}/events?${params.toString()}`,
+    );
+    const body = await response.json().catch(() => ({})) as {
+      items?: Array<Record<string, unknown>>;
+      nextPageToken?: string;
+      error?: { message?: string };
+    };
+    if (!response.ok) throw new Error(body.error?.message || `Could not list Google Calendar events (${response.status}).`);
+    for (const item of body.items || []) {
+      const start = item.start as { date?: string; dateTime?: string } | undefined;
+      const end = item.end as { date?: string; dateTime?: string } | undefined;
+      if (!item.id || (!start?.date && !start?.dateTime) || (!end?.date && !end?.dateTime)) continue;
+      events.push({
+        id: String(item.id),
+        recurring_event_id: item.recurringEventId ? String(item.recurringEventId) : null,
+        title: String(item.summary || "(Untitled event)"),
+        description: String(item.description || ""),
+        location: String(item.location || ""),
+        start: String(start.date || start.dateTime),
+        end: String(end.date || end.dateTime),
+        all_day: Boolean(start.date),
+        html_link: item.htmlLink ? String(item.htmlLink) : null,
+      });
+    }
+    pageToken = String(body.nextPageToken || "");
+  } while (pageToken);
+  return events;
+}
+
+export async function getGoogleCalendarImportEvent(
+  tenantId: string,
+  eventId: string,
+): Promise<GoogleCalendarImportEvent> {
+  const connection = await loadGoogleCalendarConnection(tenantId);
+  if (!connection) throw new Error("Connect Google Calendar before importing events.");
+  const { token } = await googleCalendarAccessToken(tenantId, connection);
+  const response = await googleCalendarRequest(
+    token,
+    `calendars/${encodeURIComponent(connection.calendar_id)}/events/${encodeURIComponent(eventId)}`,
+  );
+  const item = await response.json().catch(() => ({})) as Record<string, unknown> & { error?: { message?: string } };
+  if (!response.ok) throw new Error(item.error?.message || `Could not load Google Calendar event (${response.status}).`);
+  const start = item.start as { date?: string; dateTime?: string } | undefined;
+  const end = item.end as { date?: string; dateTime?: string } | undefined;
+  if (!item.id || (!start?.date && !start?.dateTime) || (!end?.date && !end?.dateTime)) {
+    throw new Error("The selected Google event does not have a valid start and end.");
+  }
+  return {
+    id: String(item.id),
+    recurring_event_id: item.recurringEventId ? String(item.recurringEventId) : null,
+    title: String(item.summary || "(Untitled event)"),
+    description: String(item.description || ""),
+    location: String(item.location || ""),
+    start: String(start.date || start.dateTime),
+    end: String(end.date || end.dateTime),
+    all_day: Boolean(start.date),
+    html_link: item.htmlLink ? String(item.htmlLink) : null,
+  };
 }
 
 export async function disconnectGoogleCalendar(tenantId: string): Promise<void> {
@@ -458,9 +556,10 @@ export async function disconnectGoogleCalendar(tenantId: string): Promise<void> 
   if (!connection) return;
   const { token } = await googleCalendarAccessToken(tenantId, connection);
   const { data: mappings, error } = await supabaseAdmin.from("google_calendar_events")
-    .select("google_event_id").eq("tenant_id", tenantId);
+    .select("google_event_id, origin").eq("tenant_id", tenantId);
   if (error) throw new Error(`Could not load Google Calendar events for disconnect: ${error.message}`);
   for (const mapping of mappings || []) {
+    if (mapping.origin === "import") continue;
     await deleteGoogleEvent(token, connection.calendar_id, String(mapping.google_event_id));
   }
   const { error: mappingDeleteError } = await supabaseAdmin.from("google_calendar_events")
