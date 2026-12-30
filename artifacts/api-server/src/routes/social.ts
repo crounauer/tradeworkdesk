@@ -22,6 +22,7 @@ import {
 } from "../lib/social-website-promotion";
 import { generatePlatformFacebookDrafts } from "../lib/platform-social-ai-drafts";
 import { INSTAGRAM_GRAPH_VERSION } from "../lib/instagram-graph";
+import { fetchGoogleBusinessLocations } from "../lib/google-business";
 
 const SUPPORTED_PLATFORMS = ["x", "facebook", "instagram", "google_business"] as const;
 type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
@@ -468,66 +469,6 @@ async function exchangeGoogleBusinessCodeForTokens(args: {
     refreshToken,
     expiresIn: typeof tokenJson.expires_in === "number" ? tokenJson.expires_in : null,
   };
-}
-
-type GoogleBusinessLocation = {
-  accountName: string;
-  locationId: string;
-  locationName: string;
-};
-
-async function fetchGoogleBusinessLocations(accessToken: string): Promise<GoogleBusinessLocation[]> {
-  const accountsRes = await fetch("https://mybusiness.googleapis.com/v4/accounts", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  if (!accountsRes.ok) {
-    const errBody = await accountsRes.text();
-    throw new Error(`Failed to list Google Business accounts (${accountsRes.status}): ${errBody}`);
-  }
-
-  const accountsJson = await accountsRes.json() as {
-    accounts?: Array<{ name?: string; accountName?: string }>;
-  };
-
-  const results: GoogleBusinessLocation[] = [];
-
-  for (const account of accountsJson.accounts || []) {
-    const accountName = String(account.name || "").trim();
-    if (!accountName) continue;
-
-    const locationsRes = await fetch(`https://mybusiness.googleapis.com/v4/${accountName}/locations`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (!locationsRes.ok) {
-      continue;
-    }
-
-    const locationsJson = await locationsRes.json() as {
-      locations?: Array<{ name?: string; locationName?: string; title?: string }>;
-    };
-
-    for (const location of locationsJson.locations || []) {
-      const fullName = String(location.name || "").trim();
-      const locationName = String(location.locationName || location.title || fullName || "").trim();
-      const match = fullName.match(/\/locations\/(.+)$/);
-      const locationId = String(match?.[1] || "").trim();
-      if (!locationId) continue;
-
-      results.push({
-        accountName,
-        locationId,
-        locationName: locationName || locationId,
-      });
-    }
-  }
-
-  return results;
 }
 
 function hasFacebookPermission(req: AuthenticatedRequest, permission: FacebookPostPermission): boolean {
