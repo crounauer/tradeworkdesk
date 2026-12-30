@@ -1244,42 +1244,42 @@ export default function JobDetail() {
         </Card>
         <div className="grid lg:grid-cols-3 gap-6 max-w-full min-w-0">
           <div className="lg:col-span-2 space-y-6 min-w-0">
-            <Card className="p-4 sm:p-6 border border-border/50 shadow-sm max-w-full min-w-0">
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <Card className="p-4 border border-border/50 shadow-sm max-w-full min-w-0">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <h3 className="min-w-0 font-bold text-lg">Job Information</h3>
                 <Button variant="outline" size="sm" onClick={() => setEditing(!editing)}>
                   {editing ? <><X className="w-4 h-4 mr-2"/> Cancel</> : <><Edit className="w-4 h-4 mr-2"/> Edit Job</>}
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-6">
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-4 h-4"/> Scheduled</p>
+              <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><Calendar className="w-4 h-4 shrink-0"/> Scheduled</p>
                   <p className="font-medium text-foreground">{displayScheduledSummary}</p>
                 </div>
                 {currentUsers > 1 && (
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><User className="w-4 h-4"/> Technician</p>
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><User className="w-4 h-4 shrink-0"/> Technician</p>
                   <p className="font-medium text-foreground">{job.technician?.full_name || 'Unassigned'}</p>
                 </div>
                 )}
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><ClipboardList className="w-4 h-4"/> Job Type</p>
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><ClipboardList className="w-4 h-4 shrink-0"/> Job Type</p>
                   <p className="font-medium text-foreground">{resolvedJobTypeLabel}</p>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> Job Intent</p>
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><CheckCircle2 className="w-4 h-4 shrink-0"/> Job Intent</p>
                   <p className="font-medium text-foreground">{displayVisitIntent}</p>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><Bookmark className="w-4 h-4"/> Priority</p>
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><Bookmark className="w-4 h-4 shrink-0"/> Priority</p>
                   <p className="font-medium text-foreground">{displayPriority}</p>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1"><Clock className="w-4 h-4"/> Job Duration</p>
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground mb-0.5 flex items-center gap-1"><Clock className="w-4 h-4 shrink-0"/> Job Duration</p>
                   <p className="font-medium text-foreground">{displayDuration}</p>
                 </div>
-                <div className="col-span-2 order-first sm:order-none sm:pt-4 sm:border-t border-border/50">
-                  <p className="text-sm text-muted-foreground mb-1">Description</p>
+                <div className="col-span-2 border-t border-border/50 pt-3 sm:col-span-3">
+                  <p className="text-sm text-muted-foreground mb-0.5">Description</p>
                   <p className="text-foreground whitespace-pre-wrap break-words">{job.description || 'No description provided.'}</p>
                   {originalJobId && (
                     <Link href={`/jobs/${originalJobId}`} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
