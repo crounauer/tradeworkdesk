@@ -78,24 +78,47 @@ const INVOICE_FIELDS = [
   "currency", "subtotal", "vat_amount", "total", "paid_amount", "payment_date",
 ] as const;
 
+/** Leaves out the notes shown to the approver, which can include staff and attendance details. */
+function approvalSummary(request: Row): Row {
+  const preview = asRow(request.preview);
+  return {
+    ...pick(request, ["id", "status", "created_at", "expires_at", "decided_at", "invoice_id", "invoice_number", "error"]),
+    ...pick(preview, ["job_id", "job_ref", "customer_name", "currency", "subtotal", "vat_amount", "total", "warnings"]),
+    lines: asRows(preview.lines).slice(0, 50).map((line) => pick(line, ["description", "quantity", "unit_price", "total", "to_order"])),
+    review_at: "https://www.tradeworkdesk.co.uk/approvals",
+  };
+}
+
 export function createMcpServer(context: McpContext): McpServer {
   const server = new McpServer(
     { name: "tradeworkdesk", version: "0.1.0" },
     {
       instructions:
-        "Read-only access to the signed-in user's TradeWorkDesk company data. Nothing can be created, changed or sent. " +
+        "Look up the signed-in user's TradeWorkDesk company data. The only thing you can submit is a request for a draft invoice, " +
+        "which a person must approve in TradeWorkDesk. You cannot approve requests, and nothing else can be created, changed or sent. " +
         "Use find_customers to get a customer_id before filtering jobs or invoices by customer. " +
         UNTRUSTED_NOTICE,
     },
   );
 
-  async function apiGet(path: string, query: Query = {}): Promise<unknown> {
+  function apiGet(path: string, query: Query = {}): Promise<unknown> {
+    return callApi("GET", path, query);
+  }
+
+  async function callApi(method: "GET" | "POST", path: string, query: Query = {}, payload?: Row): Promise<unknown> {
     const url = new URL(`/api${path}`, context.apiOrigin);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
     const response = await fetch(url, {
-      headers: { ...adapterHeaders, authorization: context.authorization, accept: "application/json" },
+      method,
+      headers: {
+        ...adapterHeaders,
+        authorization: context.authorization,
+        accept: "application/json",
+        ...(payload ? { "content-type": "application/json" } : {}),
+      },
+      body: payload ? JSON.stringify(payload) : undefined,
       redirect: "error",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -114,6 +137,7 @@ export function createMcpServer(context: McpContext): McpServer {
     description: string,
     shape: Shape,
     run: (input: z.objectOutputType<Shape, z.ZodTypeAny>) => Promise<unknown>,
+    { readOnly = true }: { readOnly?: boolean } = {},
   ): void {
     if (context.disabledTools?.has(name)) return;
     const handler = async (input: unknown) => {
@@ -135,7 +159,7 @@ export function createMcpServer(context: McpContext): McpServer {
       title,
       description,
       inputSchema: shape,
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, handler);
   }
 
@@ -261,6 +285,28 @@ export function createMcpServer(context: McpContext): McpServer {
         line_items: lineItems.slice(0, 100).map((item) => pick(item, ["description", "quantity", "unit_price", "total", "item_type", "status"])),
         total_line_items: lineItems.length,
       };
+    },
+  );
+
+  addTool(
+    "request_invoice_approval",
+    "Request a draft invoice",
+    "Prepare a draft invoice for a completed job and submit it for a person to approve in TradeWorkDesk. " +
+      "This does not create or send an invoice. Tell the user the total, any warnings, and where to review it. " +
+      "Asking again for an unchanged job returns the same request. Needs an office or finance role.",
+    { job_id: id },
+    async ({ job_id }) => approvalSummary(asRow(await callApi("POST", "/approval-requests/job-invoice", {}, { job_id }))),
+    { readOnly: false },
+  );
+
+  addTool(
+    "find_approval_requests",
+    "Find approval requests",
+    "List draft invoice requests and whether a person has approved or rejected them. Needs an office or finance role. Read-only.",
+    { waiting_only: z.boolean().default(false).describe("Only requests still waiting for a decision") },
+    async ({ waiting_only }) => {
+      const body = asRow(await apiGet("/approval-requests", { status: waiting_only ? "pending" : undefined }));
+      return { requests: asRows(body.requests).slice(0, 20).map(approvalSummary) };
     },
   );
 

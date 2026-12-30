@@ -8,6 +8,81 @@
 export interface ApiError {
     error: string;
 }
+export interface RequestJobInvoiceApprovalBody {
+    job_id: string;
+}
+export interface ApprovalInvoiceLine {
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total: number;
+    /** Part is still to be ordered, so it is not charged yet. */
+    to_order: boolean;
+}
+export interface ApprovalInvoicePreview {
+    job_id: string;
+    job_ref: string;
+    customer_id: string;
+    customer_name: string;
+    currency: string;
+    lines: ApprovalInvoiceLine[];
+    subtotal: number;
+    vat_rate: number;
+    vat_amount: number;
+    total: number;
+    /** @nullable */
+    works_order: string | null;
+    /** @nullable */
+    customer_notes: string | null;
+    /** @nullable */
+    internal_notes: string | null;
+    /** Things the approver should check, such as lines with no price. */
+    warnings: string[];
+}
+export type ApprovalRequestAction = (typeof ApprovalRequestAction)[keyof typeof ApprovalRequestAction];
+export declare const ApprovalRequestAction: {
+    readonly create_job_invoice: "create_job_invoice";
+};
+/**
+ * approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.
+
+ */
+export type ApprovalRequestStatus = (typeof ApprovalRequestStatus)[keyof typeof ApprovalRequestStatus];
+export declare const ApprovalRequestStatus: {
+    readonly pending: "pending";
+    readonly approved: "approved";
+    readonly completed: "completed";
+    readonly rejected: "rejected";
+    readonly outdated: "outdated";
+    readonly expired: "expired";
+    readonly failed: "failed";
+};
+export interface ApprovalRequest {
+    id: string;
+    action: ApprovalRequestAction;
+    /** approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.
+     */
+    status: ApprovalRequestStatus;
+    preview: ApprovalInvoicePreview;
+    /** @nullable */
+    requested_by_name: string | null;
+    requested_by_assistant: boolean;
+    /** @nullable */
+    decided_by_name: string | null;
+    /** @nullable */
+    decided_at: string | null;
+    /** @nullable */
+    invoice_id: string | null;
+    /** @nullable */
+    invoice_number: string | null;
+    /** @nullable */
+    error: string | null;
+    expires_at: string;
+    created_at: string;
+}
+export interface ApprovalRequestList {
+    requests: ApprovalRequest[];
+}
 export interface CreateJobInternalInvoiceBody {
     /** Reuse an already-issued invoice rather than only refreshing an existing draft. */
     reuse_existing?: boolean;
@@ -2641,6 +2716,16 @@ export type ListJobsParams = {
      */
     page?: number;
     search?: string;
+};
+export type ListApprovalRequestsParams = {
+    /**
+     * Use pending for only the requests still waiting for a decision.
+     */
+    status?: ListApprovalRequestsStatus;
+};
+export type ListApprovalRequestsStatus = (typeof ListApprovalRequestsStatus)[keyof typeof ListApprovalRequestsStatus];
+export declare const ListApprovalRequestsStatus: {
+    readonly pending: "pending";
 };
 export type GetBookingAvailabilityParams = {
     /**

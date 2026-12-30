@@ -170,6 +170,7 @@ const SchedulePage = lazyRetry(() => import("@/pages/schedule"));
 const LeaveHolidaysPage = lazyRetry(() => import("@/pages/leave-holidays"));
 const AccountSettings = lazyRetry(() => import("@/pages/account-settings"));
 const OAuthConsent = lazyRetry(() => import("@/pages/oauth-consent"));
+const Approvals = lazyRetry(() => import("@/pages/approvals"));
 const NotFound = lazyRetry(() => import("@/pages/not-found"));
 const Todos = lazyRetry(() => import("@/pages/todos"));
 const ShoppingLists = lazyRetry(() => import("@/pages/shopping-lists"));
@@ -591,6 +592,7 @@ const CommunityRoute = protect(Community);
 const InvoicesRoute = protectFeature(Invoices, "job_management");
 const ExpensesRoute = protectFeature(Expenses, "job_management");
 const InvoiceDetailRoute = protectFeature(InvoiceDetail, "job_management");
+const ApprovalsRoute = protectFeature(Approvals, "job_management", ["admin", "office_staff", "bookkeeper", "accountant", "super_admin"]);
 const HelpRoute = protect(HelpPage);
 const GettingStartedRoute = protect(GettingStartedPage);
 const SupportTicketsRoute = protect(SupportTicketsPage);
@@ -860,6 +862,7 @@ function AppRouter() {
         <Route path="/invoices" component={InvoicesRoute} />
         <Route path="/expenses" component={ExpensesRoute} />
         <Route path="/invoices/:id" component={InvoiceDetailRoute} />
+        <Route path="/approvals" component={ApprovalsRoute} />
           <Route path="/getting-started" component={GettingStartedRoute} />
         <Route path="/help" component={HelpRoute} />
   <Route path="/support" component={SupportTicketsRoute} />

@@ -20,6 +20,8 @@ import type {
   ApiError,
   Appliance,
   ApplianceDetail,
+  ApprovalRequest,
+  ApprovalRequestList,
   BookingSlot,
   BreakdownReport,
   BurnerSetupRecord,
@@ -70,6 +72,7 @@ import type {
   JobTimeEntry,
   JobType,
   ListAppliancesParams,
+  ListApprovalRequestsParams,
   ListCustomersParams,
   ListFilesParams,
   ListJobTypesParams,
@@ -82,6 +85,7 @@ import type {
   Profile,
   Property,
   PropertyDetail,
+  RequestJobInvoiceApprovalBody,
   SearchResults,
   ServiceRecord,
   Signature,
@@ -2601,6 +2605,365 @@ export const useCreateJobFromAcceptedQuote = <
   TContext
 > => {
   return useMutation(getCreateJobFromAcceptedQuoteMutationOptions(options));
+};
+
+/**
+ * @summary List work waiting for approval, and recent decisions
+ */
+export const getListApprovalRequestsUrl = (
+  params?: ListApprovalRequestsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/approval-requests?${stringifiedParams}`
+    : `/api/approval-requests`;
+};
+
+export const listApprovalRequests = async (
+  params?: ListApprovalRequestsParams,
+  options?: RequestInit,
+): Promise<ApprovalRequestList> => {
+  return customFetch<ApprovalRequestList>(getListApprovalRequestsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListApprovalRequestsQueryKey = (
+  params?: ListApprovalRequestsParams,
+) => {
+  return [`/api/approval-requests`, ...(params ? [params] : [])] as const;
+};
+
+export const getListApprovalRequestsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApprovalRequests>>,
+  TError = ErrorType<ApiError>,
+>(
+  params?: ListApprovalRequestsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listApprovalRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListApprovalRequestsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listApprovalRequests>>
+  > = ({ signal }) =>
+    listApprovalRequests(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listApprovalRequests>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListApprovalRequestsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listApprovalRequests>>
+>;
+export type ListApprovalRequestsQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary List work waiting for approval, and recent decisions
+ */
+
+export function useListApprovalRequests<
+  TData = Awaited<ReturnType<typeof listApprovalRequests>>,
+  TError = ErrorType<ApiError>,
+>(
+  params?: ListApprovalRequestsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listApprovalRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListApprovalRequestsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Works out the invoice and records it for a person to review. It does not create the invoice. Asking again for the same unchanged job returns the existing request. If the job's charges changed, the old request is replaced.
+
+ * @summary Ask for approval to create a draft invoice for a completed job
+ */
+export const getRequestJobInvoiceApprovalUrl = () => {
+  return `/api/approval-requests/job-invoice`;
+};
+
+export const requestJobInvoiceApproval = async (
+  requestJobInvoiceApprovalBody: RequestJobInvoiceApprovalBody,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRequestJobInvoiceApprovalUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(requestJobInvoiceApprovalBody),
+  });
+};
+
+export const getRequestJobInvoiceApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestJobInvoiceApproval>>,
+    TError,
+    { data: BodyType<RequestJobInvoiceApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestJobInvoiceApproval>>,
+  TError,
+  { data: BodyType<RequestJobInvoiceApprovalBody> },
+  TContext
+> => {
+  const mutationKey = ["requestJobInvoiceApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestJobInvoiceApproval>>,
+    { data: BodyType<RequestJobInvoiceApprovalBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestJobInvoiceApproval(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestJobInvoiceApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestJobInvoiceApproval>>
+>;
+export type RequestJobInvoiceApprovalMutationBody =
+  BodyType<RequestJobInvoiceApprovalBody>;
+export type RequestJobInvoiceApprovalMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Ask for approval to create a draft invoice for a completed job
+ */
+export const useRequestJobInvoiceApproval = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestJobInvoiceApproval>>,
+    TError,
+    { data: BodyType<RequestJobInvoiceApprovalBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestJobInvoiceApproval>>,
+  TError,
+  { data: BodyType<RequestJobInvoiceApprovalBody> },
+  TContext
+> => {
+  return useMutation(getRequestJobInvoiceApprovalMutationOptions(options));
+};
+
+/**
+ * Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+
+ * @summary Approve a request and create the draft invoice it describes
+ */
+export const getApproveApprovalRequestUrl = (id: string) => {
+  return `/api/approval-requests/${id}/approve`;
+};
+
+export const approveApprovalRequest = async (
+  id: string,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getApproveApprovalRequestUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getApproveApprovalRequestMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveApprovalRequest>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveApprovalRequest>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["approveApprovalRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveApprovalRequest>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return approveApprovalRequest(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveApprovalRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveApprovalRequest>>
+>;
+
+export type ApproveApprovalRequestMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Approve a request and create the draft invoice it describes
+ */
+export const useApproveApprovalRequest = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveApprovalRequest>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof approveApprovalRequest>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getApproveApprovalRequestMutationOptions(options));
+};
+
+/**
+ * @summary Reject a request
+ */
+export const getRejectApprovalRequestUrl = (id: string) => {
+  return `/api/approval-requests/${id}/reject`;
+};
+
+export const rejectApprovalRequest = async (
+  id: string,
+  options?: RequestInit,
+): Promise<ApprovalRequest> => {
+  return customFetch<ApprovalRequest>(getRejectApprovalRequestUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRejectApprovalRequestMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectApprovalRequest>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rejectApprovalRequest>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["rejectApprovalRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rejectApprovalRequest>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return rejectApprovalRequest(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RejectApprovalRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rejectApprovalRequest>>
+>;
+
+export type RejectApprovalRequestMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Reject a request
+ */
+export const useRejectApprovalRequest = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectApprovalRequest>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rejectApprovalRequest>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRejectApprovalRequestMutationOptions(options));
 };
 
 /**

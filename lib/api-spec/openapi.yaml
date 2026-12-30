@@ -23,6 +23,8 @@ tags:
     description: Invoice and quote management
   - name: booking
     description: Booking availability
+  - name: approvals
+    description: Work waiting for a person to approve it
   - name: serviceRecords
     description: Service record management
   - name: commissioningRecords
@@ -812,6 +814,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+
+  /approval-requests:
+    get:
+      operationId: listApprovalRequests
+      tags: [approvals]
+      summary: List work waiting for approval, and recent decisions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Use pending for only the requests still waiting for a decision.
+          schema:
+            type: string
+            enum: [pending]
+      responses:
+        "200":
+          description: Newest 50 matching requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequestList"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /approval-requests/job-invoice:
+    post:
+      operationId: requestJobInvoiceApproval
+      tags: [approvals]
+      summary: Ask for approval to create a draft invoice for a completed job
+      description: >
+        Works out the invoice and records it for a person to review. It does not
+        create the invoice. Asking again for the same unchanged job returns the
+        existing request. If the job's charges changed, the old request is
+        replaced.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestJobInvoiceApprovalBody"
+      responses:
+        "200":
+          description: The same request is already waiting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "201":
+          description: Request recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "400":
+          description: Job is not completed or has nothing to charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Job not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Job already has an invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /approval-requests/{id}/approve:
+    post:
+      operationId: approveApprovalRequest
+      tags: [approvals]
+      summary: Approve a request and create the draft invoice it describes
+      description: >
+        Refused when anything shown in the request has changed since it was
+        made. Assistant tokens cannot call this.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Approved and the draft invoice was created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role, or the caller is an assistant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Request not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Already decided, expired or out of date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Approved but the draft invoice could not be created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /approval-requests/{id}/reject:
+    post:
+      operationId: rejectApprovalRequest
+      tags: [approvals]
+      summary: Reject a request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovalRequest"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role, or the caller is an assistant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Request not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Already decided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 
   /booking/slots:
     get:
@@ -2275,6 +2475,86 @@ components:
       properties:
         error:
           type: string
+
+    RequestJobInvoiceApprovalBody:
+      type: object
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+
+    ApprovalInvoiceLine:
+      type: object
+      required: [description, quantity, unit_price, total, to_order]
+      properties:
+        description: { type: string }
+        quantity: { type: number }
+        unit_price: { type: number }
+        total: { type: number }
+        to_order:
+          type: boolean
+          description: Part is still to be ordered, so it is not charged yet.
+
+    ApprovalInvoicePreview:
+      type: object
+      required: [job_id, job_ref, customer_id, customer_name, currency, lines, subtotal, vat_rate, vat_amount, total, works_order, customer_notes, internal_notes, warnings]
+      properties:
+        job_id: { type: string, format: uuid }
+        job_ref: { type: string }
+        customer_id: { type: string, format: uuid }
+        customer_name: { type: string }
+        currency: { type: string }
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalInvoiceLine"
+        subtotal: { type: number }
+        vat_rate: { type: number }
+        vat_amount: { type: number }
+        total: { type: number }
+        works_order: { type: ["string", "null"] }
+        customer_notes: { type: ["string", "null"] }
+        internal_notes: { type: ["string", "null"] }
+        warnings:
+          type: array
+          description: Things the approver should check, such as lines with no price.
+          items: { type: string }
+
+    ApprovalRequest:
+      type: object
+      required: [id, action, status, preview, requested_by_name, requested_by_assistant, decided_by_name, decided_at, invoice_id, invoice_number, error, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        action:
+          type: string
+          enum: [create_job_invoice]
+        status:
+          type: string
+          enum: [pending, approved, completed, rejected, outdated, expired, failed]
+          description: >
+            approved means the decision was recorded but the result was not, for
+            example after a server restart. Check the job before asking again.
+        preview:
+          $ref: "#/components/schemas/ApprovalInvoicePreview"
+        requested_by_name: { type: ["string", "null"] }
+        requested_by_assistant: { type: boolean }
+        decided_by_name: { type: ["string", "null"] }
+        decided_at: { type: ["string", "null"], format: date-time }
+        invoice_id: { type: ["string", "null"], format: uuid }
+        invoice_number: { type: ["string", "null"] }
+        error: { type: ["string", "null"] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    ApprovalRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalRequest"
 
     CreateJobInternalInvoiceBody:
       type: object

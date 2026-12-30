@@ -2307,6 +2307,277 @@ export const CreateJobFromAcceptedQuoteBody = zod.object({
 });
 
 /**
+ * @summary List work waiting for approval, and recent decisions
+ */
+export const ListApprovalRequestsQueryParams = zod.object({
+  status: zod
+    .enum(["pending"])
+    .optional()
+    .describe(
+      "Use pending for only the requests still waiting for a decision.",
+    ),
+});
+
+export const ListApprovalRequestsResponse = zod.object({
+  requests: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      action: zod.enum(["create_job_invoice"]),
+      status: zod
+        .enum([
+          "pending",
+          "approved",
+          "completed",
+          "rejected",
+          "outdated",
+          "expired",
+          "failed",
+        ])
+        .describe(
+          "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+        ),
+      preview: zod.object({
+        job_id: zod.string().uuid(),
+        job_ref: zod.string(),
+        customer_id: zod.string().uuid(),
+        customer_name: zod.string(),
+        currency: zod.string(),
+        lines: zod.array(
+          zod.object({
+            description: zod.string(),
+            quantity: zod.number(),
+            unit_price: zod.number(),
+            total: zod.number(),
+            to_order: zod
+              .boolean()
+              .describe(
+                "Part is still to be ordered, so it is not charged yet.",
+              ),
+          }),
+        ),
+        subtotal: zod.number(),
+        vat_rate: zod.number(),
+        vat_amount: zod.number(),
+        total: zod.number(),
+        works_order: zod.string().nullable(),
+        customer_notes: zod.string().nullable(),
+        internal_notes: zod.string().nullable(),
+        warnings: zod
+          .array(zod.string())
+          .describe(
+            "Things the approver should check, such as lines with no price.",
+          ),
+      }),
+      requested_by_name: zod.string().nullable(),
+      requested_by_assistant: zod.boolean(),
+      decided_by_name: zod.string().nullable(),
+      decided_at: zod.coerce.date().nullable(),
+      invoice_id: zod.string().uuid().nullable(),
+      invoice_number: zod.string().nullable(),
+      error: zod.string().nullable(),
+      expires_at: zod.coerce.date(),
+      created_at: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * Works out the invoice and records it for a person to review. It does not create the invoice. Asking again for the same unchanged job returns the existing request. If the job's charges changed, the old request is replaced.
+
+ * @summary Ask for approval to create a draft invoice for a completed job
+ */
+export const RequestJobInvoiceApprovalBody = zod.object({
+  job_id: zod.string().uuid(),
+});
+
+export const RequestJobInvoiceApprovalResponse = zod.object({
+  id: zod.string().uuid(),
+  action: zod.enum(["create_job_invoice"]),
+  status: zod
+    .enum([
+      "pending",
+      "approved",
+      "completed",
+      "rejected",
+      "outdated",
+      "expired",
+      "failed",
+    ])
+    .describe(
+      "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+    ),
+  preview: zod.object({
+    job_id: zod.string().uuid(),
+    job_ref: zod.string(),
+    customer_id: zod.string().uuid(),
+    customer_name: zod.string(),
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        description: zod.string(),
+        quantity: zod.number(),
+        unit_price: zod.number(),
+        total: zod.number(),
+        to_order: zod
+          .boolean()
+          .describe("Part is still to be ordered, so it is not charged yet."),
+      }),
+    ),
+    subtotal: zod.number(),
+    vat_rate: zod.number(),
+    vat_amount: zod.number(),
+    total: zod.number(),
+    works_order: zod.string().nullable(),
+    customer_notes: zod.string().nullable(),
+    internal_notes: zod.string().nullable(),
+    warnings: zod
+      .array(zod.string())
+      .describe(
+        "Things the approver should check, such as lines with no price.",
+      ),
+  }),
+  requested_by_name: zod.string().nullable(),
+  requested_by_assistant: zod.boolean(),
+  decided_by_name: zod.string().nullable(),
+  decided_at: zod.coerce.date().nullable(),
+  invoice_id: zod.string().uuid().nullable(),
+  invoice_number: zod.string().nullable(),
+  error: zod.string().nullable(),
+  expires_at: zod.coerce.date(),
+  created_at: zod.coerce.date(),
+});
+
+/**
+ * Refused when anything shown in the request has changed since it was made. Assistant tokens cannot call this.
+
+ * @summary Approve a request and create the draft invoice it describes
+ */
+export const ApproveApprovalRequestParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ApproveApprovalRequestResponse = zod.object({
+  id: zod.string().uuid(),
+  action: zod.enum(["create_job_invoice"]),
+  status: zod
+    .enum([
+      "pending",
+      "approved",
+      "completed",
+      "rejected",
+      "outdated",
+      "expired",
+      "failed",
+    ])
+    .describe(
+      "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+    ),
+  preview: zod.object({
+    job_id: zod.string().uuid(),
+    job_ref: zod.string(),
+    customer_id: zod.string().uuid(),
+    customer_name: zod.string(),
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        description: zod.string(),
+        quantity: zod.number(),
+        unit_price: zod.number(),
+        total: zod.number(),
+        to_order: zod
+          .boolean()
+          .describe("Part is still to be ordered, so it is not charged yet."),
+      }),
+    ),
+    subtotal: zod.number(),
+    vat_rate: zod.number(),
+    vat_amount: zod.number(),
+    total: zod.number(),
+    works_order: zod.string().nullable(),
+    customer_notes: zod.string().nullable(),
+    internal_notes: zod.string().nullable(),
+    warnings: zod
+      .array(zod.string())
+      .describe(
+        "Things the approver should check, such as lines with no price.",
+      ),
+  }),
+  requested_by_name: zod.string().nullable(),
+  requested_by_assistant: zod.boolean(),
+  decided_by_name: zod.string().nullable(),
+  decided_at: zod.coerce.date().nullable(),
+  invoice_id: zod.string().uuid().nullable(),
+  invoice_number: zod.string().nullable(),
+  error: zod.string().nullable(),
+  expires_at: zod.coerce.date(),
+  created_at: zod.coerce.date(),
+});
+
+/**
+ * @summary Reject a request
+ */
+export const RejectApprovalRequestParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const RejectApprovalRequestResponse = zod.object({
+  id: zod.string().uuid(),
+  action: zod.enum(["create_job_invoice"]),
+  status: zod
+    .enum([
+      "pending",
+      "approved",
+      "completed",
+      "rejected",
+      "outdated",
+      "expired",
+      "failed",
+    ])
+    .describe(
+      "approved means the decision was recorded but the result was not, for example after a server restart. Check the job before asking again.\n",
+    ),
+  preview: zod.object({
+    job_id: zod.string().uuid(),
+    job_ref: zod.string(),
+    customer_id: zod.string().uuid(),
+    customer_name: zod.string(),
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        description: zod.string(),
+        quantity: zod.number(),
+        unit_price: zod.number(),
+        total: zod.number(),
+        to_order: zod
+          .boolean()
+          .describe("Part is still to be ordered, so it is not charged yet."),
+      }),
+    ),
+    subtotal: zod.number(),
+    vat_rate: zod.number(),
+    vat_amount: zod.number(),
+    total: zod.number(),
+    works_order: zod.string().nullable(),
+    customer_notes: zod.string().nullable(),
+    internal_notes: zod.string().nullable(),
+    warnings: zod
+      .array(zod.string())
+      .describe(
+        "Things the approver should check, such as lines with no price.",
+      ),
+  }),
+  requested_by_name: zod.string().nullable(),
+  requested_by_assistant: zod.boolean(),
+  decided_by_name: zod.string().nullable(),
+  decided_at: zod.coerce.date().nullable(),
+  invoice_id: zod.string().uuid().nullable(),
+  invoice_number: zod.string().nullable(),
+  error: zod.string().nullable(),
+  expires_at: zod.coerce.date(),
+  created_at: zod.coerce.date(),
+});
+
+/**
  * Returns available UTC slot start and end times for the authenticated tenant.
  * @summary Get available booking slots
  */

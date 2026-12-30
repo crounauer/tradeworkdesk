@@ -138,14 +138,15 @@ async function start(t: TestContext, env: { tenants?: string; disabled?: string 
 
 const listTools = { jsonrpc: "2.0", id: 1, method: "tools/list" };
 
-test("MCP exposes only read-only tools and honours the per-tool switch", async (t) => {
+test("MCP exposes only the expected tools and honours the per-tool switch", async (t) => {
   const { connect } = await start(t, { disabled: "get_invoice" });
   const { client } = await connect("office");
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    "check_booking_availability", "find_customers", "find_invoices", "find_jobs", "get_job",
+    "check_booking_availability", "find_approval_requests", "find_customers", "find_invoices", "find_jobs", "get_job",
+    "request_invoice_approval",
   ]);
-  assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint === true));
+  assert.deepEqual(tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name), ["request_invoice_approval"]);
 });
 
 test("MCP is off without a pilot list and refuses anyone outside it", async (t) => {

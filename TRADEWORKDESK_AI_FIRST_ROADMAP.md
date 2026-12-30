@@ -66,6 +66,14 @@ An approval must identify the user, tenant, action, affected records, exact payl
 
 Start with draft creation. Require explicit human confirmation before sending a quote, confirming a booking, issuing/sending an invoice, or dispatching a customer message. Payment capture/refund and other high-impact financial operations remain blocked from AI execution until separately approved and tested.
 
+**Status:** built for one action, creating a draft invoice for a completed job.
+
+- An assistant asks through `request_invoice_approval`. The request appears at `/approvals`, where a person with an invoicing role approves or rejects it. Approving creates a draft and sends nothing.
+- Assistant tokens can create requests but the API refuses them on the approve and reject routes.
+- Each request (`approval_requests`, migration `0196`) stores what the approver was shown and a fingerprint of everything that will be saved. Approval works the invoice out again and refuses if the fingerprint differs.
+- Requests expire after 7 days. Only one can wait per job, and only one approval can succeed.
+- Requests and decisions are also written to `tenant_audit_log`.
+
 **Exit:** approval cannot be inferred from AI text, cannot authorize a different payload, is enforced by the API (not just the UI), and leaves an auditable trail.
 
 ### Phase 3 — Pilot a read-only MCP server
@@ -81,9 +89,9 @@ Begin with a small internal read-only tool set, such as:
 
 Give each tool a narrow input schema, bounded results, clear side-effect description, useful errors, rate limits, and telemetry. Treat notes, uploaded text, and other returned customer content as untrusted data, not instructions. Test malicious input and cross-tenant/tool-scope failures.
 
-**Status:** the first read-only server is built at `POST /api/mcp` and is off by default.
+**Status:** the first server is built at `POST /api/mcp` and is off by default.
 
-- Tools: `find_jobs`, `get_job`, `find_customers`, `check_booking_availability`, `find_invoices`, `get_invoice`.
+- Tools: `find_jobs`, `get_job`, `find_customers`, `check_booking_availability`, `find_invoices`, `get_invoice`, `find_approval_requests`, and `request_invoice_approval` (see Phase 2).
 - Each tool calls the existing API route with the caller's own sign-in token, so tenant, role, MFA, and subscription checks match the web app. Super admin accounts are refused.
 - Results contain only named fields. Notes, files, phone numbers, email addresses, and property access details are left out.
 - `MCP_TENANT_IDS` selects the pilot tenants and switches the server off when empty. `MCP_DISABLED_TOOLS` switches off single tools.

@@ -104,9 +104,14 @@ export default function OAuthConsent() {
               ))}
             </ul>
 
+            <h2 className="mt-5 text-sm font-semibold">It can prepare, for you to approve</h2>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />Draft invoices for completed jobs, if your role allows it</li>
+            </ul>
+
             <h2 className="mt-5 text-sm font-semibold">It can't</h2>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {["Create, change, send or delete anything", "See job notes, files, phone numbers or email addresses"].map((item) => (
+              {["Approve its own requests, or change, send or delete anything", "See job notes, files, phone numbers or email addresses"].map((item) => (
                 <li key={item} className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />{item}</li>
               ))}
             </ul>

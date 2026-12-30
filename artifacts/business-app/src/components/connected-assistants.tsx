@@ -38,7 +38,7 @@ export function ConnectedAssistants() {
   return (
     <Card className="p-6 border border-border/50 shadow-sm">
       <h2 className="font-bold text-lg mb-1">Connected assistants</h2>
-      <p className="text-sm text-muted-foreground mb-4">These AI assistants can look up your TradeWorkDesk data. They can't change anything.</p>
+      <p className="text-sm text-muted-foreground mb-4">These AI assistants can look up your TradeWorkDesk data and prepare draft invoices for approval. They can't approve or change anything themselves.</p>
       <ul className="divide-y">
         {grants.map((grant) => (
           <li key={grant.client.id} className="flex items-center justify-between gap-3 py-3">

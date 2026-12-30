@@ -144,7 +144,7 @@ function sendQuoteActionPage(
 }
 
 // ─── Auth middleware chain shared by all invoice endpoints ───────────────────
-const protect = [
+export const protect = [
   requireAuth,
   requireTenant,
   requireRole("admin", "office_staff", "bookkeeper", "accountant"),
@@ -2321,52 +2321,42 @@ router.post("/invoices/:id/create-job", ...protect, async (req: AuthenticatedReq
   res.status(201).json({ job_id: newJobId, job_ref: jobRef });
 });
 
-// ─── CREATE FINAL INVOICE FROM JOB ─────────────────────────────────────────
-// POST /jobs/:id/create-internal-invoice
-// Creates a draft invoice from the job, including linked quote/converted-invoice lines when present.
-// Continuing a draft refreshes its job charges; issued invoices are only reused.
-router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const parsedBody = createInternalInvoiceRequestSchema.safeParse(req.body ?? {});
-  if (!parsedBody.success) {
-    res.status(400).json({ error: "Invalid request body" });
-    return;
-  }
+// ─── JOB → DRAFT INVOICE ───────────────────────────────────────────────────
 
-  const jobId = toSingleParam(req.params.id);
+type InvoiceFailure = { ok: false; status: number; error: string };
 
-  const { data: jobRow } = await supabaseAdmin
+export interface InvoiceableJob {
+  id: string;
+  status: string;
+  customer_id: string;
+  from_quote_id: string | null;
+}
+
+export async function loadInvoiceableJob(
+  jobId: string,
+  tenantId: string,
+): Promise<{ ok: true; job: InvoiceableJob } | InvoiceFailure> {
+  const { data: job } = await supabaseAdmin
     .from("jobs")
     .select("id, status, customer_id, from_quote_id")
     .eq("id", jobId)
-    .eq("tenant_id", req.tenantId!)
+    .eq("tenant_id", tenantId)
     .maybeSingle();
 
-  if (!jobRow) { res.status(404).json({ error: "Job not found" }); return; }
-  if (jobRow.status !== "completed" && jobRow.status !== "invoiced") {
-    res.status(400).json({ error: "Only completed or invoiced jobs can be invoiced" }); return;
+  if (!job) return { ok: false, status: 404, error: "Job not found" };
+  if (job.status !== "completed" && job.status !== "invoiced") {
+    return { ok: false, status: 400, error: "Only completed or invoiced jobs can be invoiced" };
   }
+  return { ok: true, job: job as InvoiceableJob };
+}
 
-  if (parsedBody.data.reuse_existing === true) {
-    const { data: existingInvoices, error: existingError } = await supabaseAdmin
-      .from("invoices")
-      .select("id, invoice_number, status")
-      .eq("tenant_id", req.tenantId!)
-      .eq("job_id", jobId)
-      .eq("type", "invoice")
-      .in("status", ["draft", "sent", "overdue", "paid"])
-      .order("created_at", { ascending: false });
-    if (existingError) { res.status(500).json({ error: existingError.message }); return; }
-    const existing = existingInvoices?.find((doc) => doc.status === "draft") || existingInvoices?.[0];
-    if (existing && existing.status !== "draft") {
-      res.json({ id: existing.id, invoice_number: existing.invoice_number, reused: true });
-      return;
-    }
-  }
+/** Works out a job's draft invoice without saving anything. */
+export async function prepareJobInvoice(jobRow: InvoiceableJob, tenantId: string) {
+  const jobId = jobRow.id;
+  const invoiceData = await buildInvoiceData(jobId, tenantId);
+  if (!invoiceData) return { ok: false, status: 500, error: "Failed to load job data" } as const;
 
-  const invoiceData = await buildInvoiceData(jobId, req.tenantId);
-  if (!invoiceData) { res.status(500).json({ error: "Failed to load job data" }); return; }
-
-  const settings = await getCompanySettings(req.tenantId!);
+  const settings = await getCompanySettings(tenantId);
   const issueDate = new Date().toISOString().slice(0, 10);
 
   let dueDate: string | null = null;
@@ -2388,7 +2378,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
       .from("invoices")
       .select("id, type, status, converted_to_invoice_id, notes, customer_notes, works_order, vat_rate, currency")
       .eq("id", jobRow.from_quote_id)
-      .eq("tenant_id", req.tenantId!)
+      .eq("tenant_id", tenantId)
       .maybeSingle();
 
     if (quoteRow?.type === "quote") {
@@ -2404,7 +2394,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
           .from("invoices")
           .select("id, notes, customer_notes, works_order, vat_rate, currency")
           .eq("id", baselineInvoiceId)
-          .eq("tenant_id", req.tenantId!)
+          .eq("tenant_id", tenantId)
           .maybeSingle();
 
         if (baselineInvoice) {
@@ -2418,7 +2408,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
             .from("invoice_line_items")
             .select("*")
             .eq("invoice_id", baselineInvoiceId)
-            .eq("tenant_id", req.tenantId!)
+            .eq("tenant_id", tenantId)
             .order("sort_order");
           sourceLineItems = baselineLineItems || [];
         }
@@ -2427,7 +2417,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
           .from("invoice_line_items")
           .select("*")
           .eq("invoice_id", jobRow.from_quote_id)
-          .eq("tenant_id", req.tenantId!)
+          .eq("tenant_id", tenantId)
           .order("sort_order");
         sourceLineItems = quoteLineItems || [];
       }
@@ -2479,7 +2469,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
   const { data: existingDraftInvoice, error: draftError } = await supabaseAdmin
     .from("invoices")
     .select("id, invoice_number, discount_type, discount_value")
-    .eq("tenant_id", req.tenantId!)
+    .eq("tenant_id", tenantId)
     .eq("job_id", jobId)
     .eq("type", "invoice")
     .eq("status", "draft")
@@ -2487,12 +2477,46 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
     .limit(1)
     .maybeSingle();
 
-  if (draftError) { res.status(500).json({ error: draftError.message }); return; }
+  if (draftError) return { ok: false, status: 500, error: draftError.message } as const;
   const discountType = existingDraftInvoice?.discount_type ?? null;
   const discountValue = Number(existingDraftInvoice?.discount_value ?? 0);
   const calculation = calculateInvoiceTotals(mergedLineItems, Number(sourceVatRate), discountType, discountValue);
-  if (calculation.error !== undefined) { res.status(400).json({ error: calculation.error }); return; }
-  const { subtotal, discount_amount, vat_amount, total } = calculation.totals;
+  if (calculation.error !== undefined) return { ok: false, status: 400, error: calculation.error } as const;
+
+  return {
+    ok: true,
+    plan: {
+      jobId,
+      customerId: jobRow.customer_id,
+      jobRef: invoiceData.job_ref,
+      hasMeaningfulJobLines,
+      mergedLineItems,
+      existingDraftInvoice: existingDraftInvoice as { id: string; invoice_number: string } | null,
+      issueDate,
+      dueDate,
+      sourceNotes,
+      sourceCustomerNotes,
+      sourceWorksOrder,
+      sourceCurrency,
+      sourceVatRate,
+      totals: calculation.totals,
+    },
+  } as const;
+}
+
+export type JobInvoicePlan = Extract<Awaited<ReturnType<typeof prepareJobInvoice>>, { ok: true }>["plan"];
+
+/** Saves exactly the plan it is given, as a draft. Nothing is sent to the customer. */
+export async function saveJobInvoice(
+  plan: JobInvoicePlan,
+  tenantId: string,
+  userId: string | undefined,
+): Promise<{ ok: true; status: number; invoice: { id: string; invoice_number: string; refreshed?: boolean } } | InvoiceFailure> {
+  const {
+    jobId, customerId, mergedLineItems, existingDraftInvoice, issueDate, dueDate,
+    sourceNotes, sourceCustomerNotes, sourceWorksOrder, sourceCurrency, sourceVatRate,
+  } = plan;
+  const { subtotal, discount_amount, vat_amount, total } = plan.totals;
 
   if (existingDraftInvoice) {
     const { error: updateErr } = await supabaseAdmin
@@ -2509,44 +2533,45 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
         total,
         currency: sourceCurrency,
       })
-      .eq("id", (existingDraftInvoice as { id: string }).id)
-      .eq("tenant_id", req.tenantId!);
+      .eq("id", existingDraftInvoice.id)
+      .eq("tenant_id", tenantId);
 
-    if (updateErr) { res.status(500).json({ error: updateErr.message || "Failed to refresh draft invoice" }); return; }
+    if (updateErr) { return { ok: false, status: 500, error: updateErr.message || "Failed to refresh draft invoice" }; }
 
-    const existingInvoiceId = (existingDraftInvoice as { id: string }).id;
-    const { error: deleteErr } = await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", existingInvoiceId).eq("tenant_id", req.tenantId!);
-    if (deleteErr) { res.status(500).json({ error: `Failed to replace invoice line items: ${deleteErr.message}` }); return; }
+    const existingInvoiceId = existingDraftInvoice.id;
+    const { error: deleteErr } = await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", existingInvoiceId).eq("tenant_id", tenantId);
+    if (deleteErr) { return { ok: false, status: 500, error: `Failed to replace invoice line items: ${deleteErr.message}` }; }
 
     if (mergedLineItems.length > 0) {
       const refreshedItems = mergedLineItems.map((l, i) =>
-        toLineItemRow(l, i, existingInvoiceId, req.tenantId!),
+        toLineItemRow(l, i, existingInvoiceId, tenantId),
       );
 
       const { error: insertErr } = await supabaseAdmin.from("invoice_line_items").insert(refreshedItems);
-      if (insertErr) { res.status(500).json({ error: `Failed to save refreshed invoice line items: ${insertErr.message}` }); return; }
+      if (insertErr) { return { ok: false, status: 500, error: `Failed to save refreshed invoice line items: ${insertErr.message}` }; }
     }
 
-    bustInvoicingCache(req.tenantId!);
-    res.status(200).json({
-      id: existingInvoiceId,
-      invoice_number: (existingDraftInvoice as { invoice_number: string }).invoice_number,
-      refreshed: true,
-    });
-    return;
+    bustInvoicingCache(tenantId);
+    return {
+      ok: true,
+      status: 200,
+      invoice: { id: existingInvoiceId, invoice_number: existingDraftInvoice.invoice_number, refreshed: true },
+    };
   }
 
-  const invoiceNumber = await getNextInvoiceNumber(req.tenantId!, "invoice").catch(
-    (e) => { res.status(500).json({ error: (e as Error).message }); return null; },
-  );
-  if (!invoiceNumber) return;
+  let invoiceNumber: string;
+  try {
+    invoiceNumber = await getNextInvoiceNumber(tenantId, "invoice");
+  } catch (e) {
+    return { ok: false, status: 500, error: (e as Error).message };
+  }
 
   const { data: invoice, error: invErr } = await supabaseAdmin
     .from("invoices")
     .insert({
-      tenant_id: req.tenantId,
+      tenant_id: tenantId,
       job_id: jobId,
-      customer_id: (jobRow as { customer_id: string }).customer_id,
+      customer_id: customerId,
       type: "invoice",
       status: "draft",
       invoice_number: invoiceNumber,
@@ -2560,28 +2585,67 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
       vat_amount,
       total,
       currency: sourceCurrency,
-      created_by: req.userId,
+      created_by: userId,
     })
     .select()
     .single();
 
-  if (invErr || !invoice) { res.status(500).json({ error: invErr?.message || "Failed to create invoice" }); return; }
+  if (invErr || !invoice) { return { ok: false, status: 500, error: invErr?.message || "Failed to create invoice" }; }
 
   if (mergedLineItems.length > 0) {
     const items = mergedLineItems.map((l, i) =>
-      toLineItemRow(l, i, (invoice as { id: string }).id, req.tenantId!),
+      toLineItemRow(l, i, (invoice as { id: string }).id, tenantId),
     );
     const { error: insertErr } = await supabaseAdmin.from("invoice_line_items").insert(items);
     if (insertErr) {
-      await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", (invoice as { id: string }).id).eq("tenant_id", req.tenantId!);
-      await supabaseAdmin.from("invoices").delete().eq("id", (invoice as { id: string }).id).eq("tenant_id", req.tenantId!);
-      res.status(500).json({ error: `Failed to save invoice line items: ${insertErr.message}` });
+      await supabaseAdmin.from("invoice_line_items").delete().eq("invoice_id", (invoice as { id: string }).id).eq("tenant_id", tenantId);
+      await supabaseAdmin.from("invoices").delete().eq("id", (invoice as { id: string }).id).eq("tenant_id", tenantId);
+      return { ok: false, status: 500, error: `Failed to save invoice line items: ${insertErr.message}` };
+    }
+  }
+
+  bustInvoicingCache(tenantId);
+  return { ok: true, status: 201, invoice: { id: (invoice as { id: string }).id, invoice_number: invoiceNumber } };
+}
+
+// ─── CREATE FINAL INVOICE FROM JOB ─────────────────────────────────────────
+// POST /jobs/:id/create-internal-invoice
+// Creates a draft invoice from the job, including linked quote/converted-invoice lines when present.
+// Continuing a draft refreshes its job charges; issued invoices are only reused.
+router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const parsedBody = createInternalInvoiceRequestSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  const jobId = toSingleParam(req.params.id);
+  const loaded = await loadInvoiceableJob(jobId, req.tenantId!);
+  if (!loaded.ok) { res.status(loaded.status).json({ error: loaded.error }); return; }
+
+  if (parsedBody.data.reuse_existing === true) {
+    const { data: existingInvoices, error: existingError } = await supabaseAdmin
+      .from("invoices")
+      .select("id, invoice_number, status")
+      .eq("tenant_id", req.tenantId!)
+      .eq("job_id", jobId)
+      .eq("type", "invoice")
+      .in("status", ["draft", "sent", "overdue", "paid"])
+      .order("created_at", { ascending: false });
+    if (existingError) { res.status(500).json({ error: existingError.message }); return; }
+    const existing = existingInvoices?.find((doc) => doc.status === "draft") || existingInvoices?.[0];
+    if (existing && existing.status !== "draft") {
+      res.json({ id: existing.id, invoice_number: existing.invoice_number, reused: true });
       return;
     }
   }
 
-  bustInvoicingCache(req.tenantId!);
-  res.status(201).json({ id: (invoice as { id: string }).id, invoice_number: invoiceNumber });
+  const prepared = await prepareJobInvoice(loaded.job, req.tenantId!);
+  if (!prepared.ok) { res.status(prepared.status).json({ error: prepared.error }); return; }
+
+  const saved = await saveJobInvoice(prepared.plan, req.tenantId!, req.userId);
+  if (!saved.ok) { res.status(saved.status).json({ error: saved.error }); return; }
+  res.status(saved.status).json(saved.invoice);
 });
 
 // ─── CSV EXPORT ────────────────────────────────────────────────────────────

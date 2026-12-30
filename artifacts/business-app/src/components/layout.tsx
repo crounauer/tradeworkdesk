@@ -5,7 +5,7 @@ import { usePlanFeatures } from "@/hooks/use-plan-features";
 import { useInitData } from "@/hooks/use-init-data";
 import { useHomepageData } from "@/hooks/use-homepage-data";
 import { useCompanySettings } from "@/hooks/use-company-settings";
-import { 
+import { ClipboardCheck,
   LayoutDashboard, Users, Home, Flame, CalendarDays,
   Briefcase, FileBarChart, Search, LogOut, Menu, X,
   ShieldCheck, UserPlus, Settings2, Building2,
@@ -18,6 +18,7 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
+import { getListApprovalRequestsQueryKey, useListApprovalRequests } from "@workspace/api-client-react";
 import { OfflineBanner } from "./offline-indicator";
 import { useOffline } from "@/contexts/offline-context";
 import { useOfflineReferenceDataSync } from "@/hooks/use-offline-data";
@@ -124,6 +125,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const hasJobManagement = hasFeature("job_management");
   const hasWebsiteBuilder = hasFeature("website_builder");
   const supportHref = isSuperAdmin ? "/platform/support-tickets" : "/support";
+  const approvalsParams = { status: "pending" } as const;
+  const { data: approvals } = useListApprovalRequests(approvalsParams, {
+    query: {
+      queryKey: getListApprovalRequestsQueryKey(approvalsParams),
+      enabled: !!profile && canAccessFinance && !isSuperAdmin && hasJobManagement && !isLockedOut && companySettings?.invoicing_provider !== "external",
+      staleTime: 60_000,
+      retry: false,
+    },
+  });
+  const pendingApprovals = approvals?.requests.length ?? 0;
   // ── Work: core day-to-day items ──────────────────────────────────────────
   const workNavItems = [
     ...(hasJobManagement ? [
@@ -140,6 +151,8 @@ export function Layout({ children }: { children: ReactNode }) {
         ? [
             { href: "/invoices", label: "Invoices", icon: Receipt },
             { href: "/invoices?type=quote", label: "Quotes", icon: FileText },
+            // Only companies using an AI assistant ever have any, so keep the menu clear for everyone else.
+            ...(pendingApprovals > 0 || location === "/approvals" ? [{ href: "/approvals", label: "Approvals", icon: ClipboardCheck }] : []),
           ]
         : []),
       ...(canAccessFinance ? [{ href: "/expenses", label: "Expenses", icon: Wallet }] : []),
@@ -269,7 +282,8 @@ export function Layout({ children }: { children: ReactNode }) {
     const followUpBadge = item.href === "/follow-ups" && activeFollowUpsCount > 0 ? activeFollowUpsCount : null;
     const todoBadge = item.href === "/todos" && todosCount > 0 ? todosCount : null;
     const onlineBookingBadge = item.href === "/booking" && pendingOnlineBookings > 0 ? pendingOnlineBookings : null;
-    const badge = enquiryBadge || followUpBadge || todoBadge || onlineBookingBadge;
+    const approvalBadge = item.href === "/approvals" && pendingApprovals > 0 ? pendingApprovals : null;
+    const badge = enquiryBadge || followUpBadge || todoBadge || onlineBookingBadge || approvalBadge;
     return (
       <Link key={item.href} href={item.href} onClick={onClick} className={cn(
         "flex items-center gap-3 rounded-xl text-sm font-medium transition-colors",
@@ -283,7 +297,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {badge !== null && (
           <span className={cn(
             "ml-auto px-1.5 py-0.5 text-xs font-bold rounded-full text-white min-w-[20px] text-center",
-            followUpBadge ? "bg-red-500" : todoBadge ? "bg-orange-500" : onlineBookingBadge ? "bg-blue-600" : "bg-orange-500"
+            followUpBadge ? "bg-red-500" : todoBadge ? "bg-orange-500" : onlineBookingBadge || approvalBadge ? "bg-blue-600" : "bg-orange-500"
           )}>
             {badge > 99 ? "99+" : badge}
           </span>
