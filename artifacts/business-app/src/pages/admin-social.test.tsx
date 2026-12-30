@@ -72,8 +72,8 @@ describe("Instagram suggestions", () => {
     expect(html).toContain("Instagram requires a JPEG image. Use Edit &amp; Publish or Schedule to add one.");
     expect(editPublishButtons).toHaveLength(2);
     expect(editPublishButtons.every((button) => button.includes('aria-haspopup="dialog"'))).toBe(true);
-    expect(html).toContain("Free trial: 70");
-    expect(html).toContain("Purchased: 20");
+    expect(html).toContain("Free trial left: 70");
+    expect(html).toContain("Purchased left: 20");
     expect(html).toContain("AI credit share: 5.00 credits");
     expect(html).toContain("approx. £0.05 value");
     expect(html).toContain("about £0.10 at standard bundle pricing");

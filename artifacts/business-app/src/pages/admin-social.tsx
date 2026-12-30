@@ -2579,8 +2579,8 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
       {aiHelper?.enabled && generationCost > 0 && creditsRemaining !== null && (
         <p className="text-sm text-muted-foreground" aria-live="polite">
           AI credits left: <strong>{creditsRemaining.toLocaleString()}</strong>
-          {" · "}Free trial: {credits?.trialCreditsRemaining ?? 0}
-          {" · "}Purchased: {credits?.purchasedCreditsRemaining ?? 0}
+          {" · "}Free trial left: {credits?.trialCreditsRemaining ?? 0}
+          {" · "}Purchased left: {credits?.purchasedCreditsRemaining ?? 0}
           {" · "}Each generation costs {generationCost} credits
           {generationValueGbp !== null && ` (about ${GBP_FORMATTER.format(generationValueGbp)} at standard bundle pricing)`}
           , shared across its suggestions. Free trial credits aren't charged.
