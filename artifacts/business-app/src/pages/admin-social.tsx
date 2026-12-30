@@ -2415,6 +2415,7 @@ function PostsTab({ isPlatformMarketing = false }: { isPlatformMarketing?: boole
 
 function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   const queryClient = useQueryClient();
+  const [suggestionPrompt, setSuggestionPrompt] = useState("");
   const [selectedSuggestions, setSelectedSuggestions] = useState<Set<number>>(new Set());
   const [usedSuggestions, setUsedSuggestions] = useState<Set<number>>(new Set());
   const [bulkInterval, setBulkInterval] = useState("60");
@@ -2456,7 +2457,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
     mutationFn: () =>
       apiFetch("/admin/social/suggestions", {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ prompt: suggestionPrompt.trim() || undefined }),
       }) as Promise<SocialSuggestionsResponse>,
     onSuccess: (result) => {
       queryClient.setQueryData(["social-suggestions"], result);
@@ -2579,6 +2580,22 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
             </DialogContent>
           </Dialog>
         )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="social-suggestion-focus">Optional focus for suggestions</Label>
+        <Textarea
+          id="social-suggestion-focus"
+          value={suggestionPrompt}
+          onChange={(event) => setSuggestionPrompt(event.target.value)}
+          placeholder="e.g. Target Inverurie homeowners or focus on winter boiler servicing"
+          maxLength={500}
+          rows={2}
+          aria-describedby="social-suggestion-focus-help"
+        />
+        <p id="social-suggestion-focus-help" className="text-xs text-muted-foreground">
+          Target an area, service, audience, or theme. AI will still follow the business facts and privacy rules.
+        </p>
       </div>
 
       {aiHelper?.enabled && generationCost > 0 && creditsRemaining !== null && (

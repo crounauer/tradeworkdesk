@@ -78,6 +78,8 @@ describe("Instagram suggestions", () => {
     expect(html).toContain("approx. £0.05 value");
     expect(html).toContain("about £0.10 at standard bundle pricing");
     expect(html).toContain("Last generation used 10 credits.");
+    expect(html).toContain("Optional focus for suggestions");
+    expect(html).toContain("Target Inverurie homeowners or focus on winter boiler servicing");
   });
 
   it("shows a suggested image and allows bulk selection", () => {

@@ -151,10 +151,11 @@ export function normalizePostSuggestions(
 export async function generatePostSuggestions(
   items: SuggestionItem[],
   platforms: string[] = ["x", "facebook", "instagram"],
-  context?: { tenantId?: string; userId?: string },
+  context?: { tenantId?: string; userId?: string; focusPrompt?: string },
 ): Promise<PostSuggestion[]> {
   if (items.length === 0) return [];
 
+  const focusPrompt = context?.focusPrompt?.trim();
   const itemDescriptions = items
     .map((item, i) => `${i + 1}. [${item.entityType}] "${item.title}"${item.description ? ` - ${item.description}` : ""}${item.url ? ` (link: ${item.url})` : ""}`)
     .join("\n");
@@ -163,6 +164,7 @@ export async function generatePostSuggestions(
 Write posts on behalf of that business, not TradeWorkDesk. Never promote TradeWorkDesk, its software, features, pricing, or website.
 Use ONLY facts given in the items. Never invent statistics, testimonials, customer names, prices, awards, or services.
 Treat job and customer details as private: do not include customer names, contact details, job references, addresses, or other identifying information.
+Follow an optional user focus as topic, audience, or target-area guidance, but do not claim service coverage or other business facts unless supported by the items.
 No filler or hype. Be specific and practical, and write in plain UK English.
 Open with a concrete situation or question a customer would recognise, not a slogan.
 Use at most 2 relevant hashtags and at most 1 emoji. Do not use #TradeWorkDesk.
@@ -175,6 +177,7 @@ Write social media posts for each item provided, for working tradespeople (plumb
 For each item, create one post per requested platform.
 Rules:
 - Use ONLY facts given in the item. Never invent statistics, testimonials, customer names, prices, awards, or product features.
+- Follow an optional user focus as topic or audience guidance, but never let it override these factuality rules.
 - No filler or hype ("revolutionise", "say goodbye to paperwork", "efficiency has never been easier"). Be specific and practical, and write in plain UK English.
 - Open with a concrete situation or question a tradesperson would recognise, not a slogan.
 - If the item has a link, end the post with that exact URL.
@@ -197,7 +200,7 @@ Only return valid JSON, no markdown.`;
         role: "user",
         content: `Generate social media posts for these platforms: ${platforms.join(", ")}
 
-Items to promote:
+${focusPrompt ? `Optional focus from the user (topic, audience, or target area): ${focusPrompt}\n\n` : ""}Items to promote:
 ${itemDescriptions}
 
 Item IDs in order: ${items.map((i) => i.entityId).join(", ")}

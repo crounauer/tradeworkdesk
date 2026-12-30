@@ -72,6 +72,43 @@ test("suggestion generation is blocked before calling AI when the tenant has too
   });
 });
 
+test("suggestion prompts longer than the limit are rejected before reserving credits", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: "tenant-1", userId: "user-1", userRole: "admin" });
+    next();
+  });
+
+  const route = router.stack.filter((layer) => layer.route?.path === "/admin/social/suggestions")[1]?.route;
+  assert.ok(route);
+  app.post("/admin/social/suggestions", route.stack.at(-1)!.handle);
+
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.fail(`Unexpected API request before prompt validation: ${url.pathname}`);
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/suggestions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "x".repeat(501) }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: "prompt must be 500 characters or fewer",
+  });
+});
+
 test("tenant suggestions are privacy-safe, tenant-focused, and return the reserved credit shares", async (t) => {
   let creditsRemaining = 100;
   let openAiCalls = 0;
@@ -102,6 +139,8 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
       const userPrompt = requestBody.messages.find((message) => message.role === "user")?.content || "";
       assert.match(systemPrompt, /on behalf of that business, not TradeWorkDesk/);
       assert.match(systemPrompt, /Treat job and customer details as private/);
+      assert.match(systemPrompt, /optional user focus as topic, audience, or target-area guidance/);
+      assert.match(userPrompt, /Focus on winter boiler checks in Inverurie/);
       assert.doesNotMatch(userPrompt, /Geoff Catto|Ellon|JOB-0303/);
       return Response.json({
         id: "chatcmpl-test",
@@ -183,7 +222,7 @@ test("tenant suggestions are privacy-safe, tenant-focused, and return the reserv
   const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/suggestions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ prompt: "Focus on winter boiler checks in Inverurie" }),
   });
 
   assert.equal(response.status, 200);

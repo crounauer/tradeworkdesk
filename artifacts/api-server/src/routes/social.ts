@@ -49,6 +49,7 @@ const GOOGLE_BUSINESS_STATE_TTL_MS = 10 * 60 * 1000;
 const INSTAGRAM_STATE_TTL_MS = 10 * 60 * 1000;
 const AI_HELPER_FEATURE = "ai_blog_writing";
 const AI_HELPER_CONTENT_CREDIT_COST = 10;
+const MAX_SOCIAL_SUGGESTION_PROMPT_LENGTH = 500;
 const AI_HELPER_IMAGE_CREDIT_COST = aiCostToCredits(0.04);
 const socialImageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 const FACEBOOK_OAUTH_SCOPES = [
@@ -3454,6 +3455,19 @@ router.post(
     let reservedCredits = 0;
 
     try {
+      const rawFocusPrompt = req.body?.prompt;
+      if (rawFocusPrompt !== undefined && typeof rawFocusPrompt !== "string") {
+        res.status(400).json({ error: "prompt must be a string" });
+        return;
+      }
+      const focusPrompt = (rawFocusPrompt || "").trim();
+      if (focusPrompt.length > MAX_SOCIAL_SUGGESTION_PROMPT_LENGTH) {
+        res.status(400).json({
+          error: `prompt must be ${MAX_SOCIAL_SUGGESTION_PROMPT_LENGTH} characters or fewer`,
+        });
+        return;
+      }
+
       if (!isPlatformScope && !tenantId) {
         res.status(400).json({ error: getSocialScopeErrorMessage(req) });
         return;
@@ -3585,6 +3599,7 @@ router.post(
       const suggestions = await generatePostSuggestions(items, platforms, {
         tenantId: isPlatformScope ? undefined : tenantId,
         userId: req.userId || undefined,
+        focusPrompt,
       });
 
       // Attach a recent gallery photo to each suggestion
