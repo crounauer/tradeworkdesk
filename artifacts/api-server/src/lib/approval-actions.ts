@@ -386,7 +386,7 @@ const createEnquiry: ApprovalAction = {
 
     const source = input.source ?? "other";
     const priority = input.priority ?? "medium";
-    const normalizedInput = { ...input, source, priority };
+    const normalizedInput = parse(RequestEnquiryApprovalBody, { ...input, source, priority });
     let customer: Row | null = null;
     let createsCustomer = false;
     if (input.linked_customer_id) {

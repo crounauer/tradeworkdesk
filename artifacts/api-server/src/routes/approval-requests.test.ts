@@ -306,8 +306,6 @@ test("an enquiry approval creates its linked customer without sending an acknowl
     contact_name: "Chris Brown",
     contact_email: "chris@private.test",
     contact_phone: "07700 900789",
-    source: "email",
-    priority: "high",
     description: "Please quote for a new boiler",
     postcode: "NE2 2BB",
   });
@@ -323,6 +321,7 @@ test("an enquiry approval creates its linked customer without sending an acknowl
   assert.equal(db.enquiries.length, 2);
   assert.equal(db.customers.length, 2);
   assert.equal(db.enquiries[1].linked_customer_id, db.customers[1].id);
+  assert.deepEqual([db.enquiries[1].source, db.enquiries[1].priority], ["other", "medium"]);
   assert.equal(approved.body.enquiry_id, db.enquiries[1].id);
   assert.equal(approved.body.customer_id, db.customers[1].id);
   assert.equal(emails.length, 0);
