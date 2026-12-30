@@ -1,19 +1,27 @@
 import type { AccountingProvider, AccountingIntegrationRow, AvailableProvider } from "./types";
 import { ZohoInvoiceProvider } from "./zoho";
+import { XeroProvider } from "./xero";
+import { QuickBooksProvider } from "./quickbooks";
 import { supabaseAdmin } from "../supabase";
 import { decryptToken, encryptToken } from "./crypto";
 
 const providerMeta: Map<string, { displayName: string; description: string }> = new Map([
   ["zoho_invoice", { displayName: "Zoho Invoice", description: "Send invoices directly to Zoho Invoice" }],
+  ["xero", { displayName: "Xero", description: "Cloud accounting for small businesses" }],
+  ["quickbooks", { displayName: "QuickBooks", description: "Accounting software by Intuit" }],
 ]);
 
 export function getProvider(name: string): AccountingProvider | undefined {
   if (name === "zoho_invoice") return new ZohoInvoiceProvider();
+  if (name === "xero") return new XeroProvider();
+  if (name === "quickbooks") return new QuickBooksProvider();
   return undefined;
 }
 
 export function getProviderWithCredentials(name: string, clientId: string, clientSecret: string, dc?: string): AccountingProvider | undefined {
   if (name === "zoho_invoice") return new ZohoInvoiceProvider(clientId, clientSecret, dc);
+  if (name === "xero") return new XeroProvider(clientId, clientSecret);
+  if (name === "quickbooks") return new QuickBooksProvider(clientId, clientSecret);
   return undefined;
 }
 
@@ -31,6 +39,8 @@ export async function getProviderForTenant(name: string, tenantId: string): Prom
 
   const dc = (config.dc as string) || "uk";
   if (name === "zoho_invoice") return new ZohoInvoiceProvider(clientId, clientSecret, dc);
+  if (name === "xero") return new XeroProvider(clientId, clientSecret);
+  if (name === "quickbooks") return new QuickBooksProvider(clientId, clientSecret);
   return undefined;
 }
 
@@ -43,8 +53,6 @@ export function getAllProviderInfo(): Array<{ key: string; displayName: string; 
   }));
 
   const comingSoon = [
-    { key: "xero", displayName: "Xero", description: "Cloud accounting for small businesses", status: "coming_soon" as const },
-    { key: "quickbooks", displayName: "QuickBooks", description: "Accounting software by Intuit", status: "coming_soon" as const },
     { key: "sage", displayName: "Sage", description: "Business accounting & payroll", status: "coming_soon" as const },
     { key: "freeagent", displayName: "FreeAgent", description: "Accounting for freelancers & small businesses", status: "coming_soon" as const },
   ];
@@ -119,29 +127,60 @@ export async function ensureFreshToken(integration: AccountingIntegrationRow): P
       refresh_token: integration.refresh_token ? decryptToken(integration.refresh_token) : null,
     };
   } catch (err) {
-    throw new Error(`Decryption failed. Please go to Company Settings → Accounting Integrations, disconnect, and reconnect Zoho Invoice. (${(err as Error).message})`);
+    throw new Error(`Decryption failed. Please go to Company Settings → Accounting Integrations, disconnect, and reconnect the accounting provider. (${(err as Error).message})`);
   }
 
   const provider = getProviderWithCredentials(integration.provider, clientId, clientSecret, dc);
   if (!provider) throw new Error(`Unknown provider: ${integration.provider}`);
 
-  let refreshed: Awaited<ReturnType<typeof provider.refreshTokenIfNeeded>>;
+  const refreshNeeded = Boolean(
+    integration.refresh_token
+    && integration.token_expires_at
+    && Date.now() >= new Date(integration.token_expires_at).getTime() - 5 * 60_000
+  );
+  let refreshLease = false;
+  if (refreshNeeded) {
+    const staleLease = new Date(Date.now() - 2 * 60_000).toISOString();
+    const { data: locked, error: lockError } = await supabaseAdmin.from("accounting_integrations")
+      .update({ token_refresh_started_at: new Date().toISOString() })
+      .eq("id", integration.id)
+      .eq("refresh_token", integration.refresh_token)
+      .or(`token_refresh_started_at.is.null,token_refresh_started_at.lt.${staleLease}`)
+      .select("id")
+      .maybeSingle();
+    if (lockError) throw new Error(`Could not reserve accounting token refresh: ${lockError.message}`);
+    if (!locked) throw new Error("This accounting connection is refreshing. Please try again in a moment.");
+    refreshLease = true;
+  }
+
+  let refreshed: Awaited<ReturnType<typeof provider.refreshTokenIfNeeded>> = null;
   try {
     refreshed = await provider.refreshTokenIfNeeded(decryptedIntegration);
   } catch (err) {
     console.error(`[accounting] Token refresh failed for tenant integration ${integration.id}: ${(err as Error).message}`);
-    if ((err as Error).message?.includes("invalid_code") || (err as Error).message?.includes("invalid_client")) {
+    const message = (err as Error).message.toLowerCase();
+    if (message.includes("invalid_code") || message.includes("invalid_client") || message.includes("invalid_grant") || message.includes("invalid_refresh")) {
       await supabaseAdmin
         .from("accounting_integrations")
         .update({
           access_token: null,
           refresh_token: null,
           token_expires_at: null,
+          is_active: false,
+          token_refresh_started_at: null,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", integration.id);
+        .eq("id", integration.id)
+        .eq("refresh_token", integration.refresh_token);
     }
     throw new Error("Your accounting connection has expired. Please go to Company Settings → Accounting Integrations and click Connect to reconnect.");
+  } finally {
+    if (refreshLease && !refreshed) {
+      await supabaseAdmin.from("accounting_integrations")
+        .update({ token_refresh_started_at: null })
+        .eq("id", integration.id)
+        .eq("refresh_token", integration.refresh_token);
+    }
   }
 
   if (!refreshed) {
@@ -149,15 +188,31 @@ export async function ensureFreshToken(integration: AccountingIntegrationRow): P
     return decryptedIntegration.access_token;
   }
 
-  await supabaseAdmin
+  const { data: rotated, error: rotateError } = await supabaseAdmin
     .from("accounting_integrations")
     .update({
       access_token: encryptToken(refreshed.access_token),
       refresh_token: encryptToken(refreshed.refresh_token),
       token_expires_at: refreshed.token_expires_at.toISOString(),
+      token_refresh_started_at: null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", integration.id);
+    .eq("id", integration.id)
+    .eq("refresh_token", integration.refresh_token)
+    .select("id")
+    .maybeSingle();
+  if (rotateError) throw new Error(`Could not save refreshed accounting token: ${rotateError.message}`);
+  if (!rotated) {
+    const { data: latest, error: latestError } = await supabaseAdmin.from("accounting_integrations")
+      .select("access_token, is_active")
+      .eq("id", integration.id)
+      .maybeSingle();
+    if (latestError) throw new Error(`Could not reload refreshed accounting token: ${latestError.message}`);
+    if (!latest?.is_active || !latest.access_token) {
+      throw new Error("Your accounting connection expired while refreshing. Please reconnect it in Company Settings.");
+    }
+    return decryptToken(latest.access_token);
+  }
 
   return refreshed.access_token;
 }

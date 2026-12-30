@@ -7,7 +7,7 @@ const PREFIX = "enc:";
 
 function getKey(): Buffer {
   const hex = process.env.ACCOUNTING_ENCRYPTION_KEY || process.env.SOCIAL_ENCRYPTION_KEY;
-  if (!hex || hex.length !== 64) {
+  if (!hex || !/^[0-9a-fA-F]{64}$/.test(hex)) {
     throw new Error(
       "ACCOUNTING_ENCRYPTION_KEY (or SOCIAL_ENCRYPTION_KEY) must be a 64-char hex string (32 bytes). " +
       "Cannot store accounting tokens without encryption."
@@ -18,7 +18,7 @@ function getKey(): Buffer {
 
 export function isEncryptionConfigured(): boolean {
   const hex = process.env.ACCOUNTING_ENCRYPTION_KEY || process.env.SOCIAL_ENCRYPTION_KEY;
-  return !!(hex && hex.length === 64);
+  return !!(hex && /^[0-9a-fA-F]{64}$/.test(hex));
 }
 
 export function encryptToken(plaintext: string): string {
@@ -45,8 +45,8 @@ export function decryptToken(ciphertext: string): string {
   const keys: Buffer[] = [];
   const acctHex = process.env.ACCOUNTING_ENCRYPTION_KEY;
   const socialHex = process.env.SOCIAL_ENCRYPTION_KEY;
-  if (acctHex && acctHex.length === 64) keys.push(Buffer.from(acctHex, "hex"));
-  if (socialHex && socialHex.length === 64) keys.push(Buffer.from(socialHex, "hex"));
+  if (acctHex && /^[0-9a-fA-F]{64}$/.test(acctHex)) keys.push(Buffer.from(acctHex, "hex"));
+  if (socialHex && /^[0-9a-fA-F]{64}$/.test(socialHex)) keys.push(Buffer.from(socialHex, "hex"));
   if (keys.length === 0) {
     throw new Error("No encryption key configured. Cannot decrypt accounting tokens.");
   }

@@ -48,7 +48,8 @@ export interface AccountingProvider {
 
   exchangeCode(
     code: string,
-    redirectUri: string
+    redirectUri: string,
+    organisationIdHint?: string
   ): Promise<AccountingTokens>;
 
   refreshTokenIfNeeded(
@@ -77,8 +78,17 @@ export interface AccountingProvider {
   createInvoice(
     accessToken: string,
     organisationId: string,
-    invoice: AccountingInvoiceInput
+    invoice: AccountingInvoiceInput,
+    idempotencyKey?: string
   ): Promise<AccountingInvoiceResult>;
+
+  findInvoiceByNumber?(
+    accessToken: string,
+    organisationId: string,
+    invoiceNumber: string
+  ): Promise<AccountingInvoiceResult | null>;
+
+  revokeToken?(token: string): Promise<void>;
 }
 
 export interface AccountingIntegrationRow {

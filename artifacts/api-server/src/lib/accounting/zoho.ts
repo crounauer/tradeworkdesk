@@ -47,7 +47,7 @@ export class ZohoInvoiceProvider implements AccountingProvider {
     const params = new URLSearchParams({
       response_type: "code",
       client_id: this.clientId,
-      scope: "ZohoInvoice.invoices.CREATE,ZohoInvoice.contacts.CREATE,ZohoInvoice.contacts.READ,ZohoInvoice.settings.READ",
+      scope: "ZohoInvoice.invoices.CREATE,ZohoInvoice.invoices.READ,ZohoInvoice.contacts.CREATE,ZohoInvoice.contacts.READ,ZohoInvoice.settings.READ",
       redirect_uri: redirectUri,
       state,
       access_type: "offline",
@@ -222,7 +222,8 @@ export class ZohoInvoiceProvider implements AccountingProvider {
   async createInvoice(
     accessToken: string,
     organisationId: string,
-    invoice: AccountingInvoiceInput
+    invoice: AccountingInvoiceInput,
+    _idempotencyKey?: string
   ): Promise<AccountingInvoiceResult> {
     const lineItems = invoice.line_items.map((item) => ({
       name: item.item_name || item.description,
@@ -234,6 +235,7 @@ export class ZohoInvoiceProvider implements AccountingProvider {
 
     const body: Record<string, unknown> = {
       customer_id: invoice.contact_id,
+      invoice_number: invoice.invoice_number,
       date: invoice.date,
       currency_code: invoice.currency,
       line_items: lineItems,
@@ -247,7 +249,7 @@ export class ZohoInvoiceProvider implements AccountingProvider {
     }
 
     const res = await fetch(
-      `${this.domains.api}/invoices?organization_id=${organisationId}`,
+      `${this.domains.api}/invoices?organization_id=${organisationId}&ignore_auto_number_generation=true`,
       {
         method: "POST",
         headers: {
@@ -270,6 +272,33 @@ export class ZohoInvoiceProvider implements AccountingProvider {
       status: data.invoice.status,
       url: data.invoice.invoice_url,
     };
+  }
+
+  async revokeToken(token: string): Promise<void> {
+    const response = await fetch(`${this.domains.accounts}/oauth/v2/token/revoke`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+    });
+    if (!response.ok) throw new Error(`Zoho token revocation failed (${response.status}).`);
+  }
+
+  async findInvoiceByNumber(accessToken: string, organisationId: string, invoiceNumber: string): Promise<AccountingInvoiceResult | null> {
+    const params = new URLSearchParams({ organization_id: organisationId, invoice_number: invoiceNumber });
+    const response = await fetch(`${this.domains.api}/invoices?${params}`, {
+      headers: { Authorization: `Zoho-oauthtoken ${accessToken}` },
+    });
+    const data = await response.json() as {
+      invoices?: Array<{ invoice_id: string; invoice_number: string; status: string; invoice_url?: string }>;
+    };
+    if (!response.ok) throw new Error("Could not check Zoho for an existing invoice.");
+    const row = data.invoices?.find((item) => item.invoice_number === invoiceNumber);
+    return row ? {
+      external_id: row.invoice_id,
+      invoice_number: row.invoice_number,
+      status: row.status,
+      url: row.invoice_url,
+    } : null;
   }
 
   private async fetchOrganisationId(accessToken: string): Promise<string> {

@@ -2780,7 +2780,7 @@ function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalIn
       toast({
         title: "Error",
         description: isAuthError
-          ? "Zoho connection error — please go to Company Settings → Accounting Integrations, disconnect Zoho Invoice, then reconnect."
+          ? `${accountingStatus?.displayName || "Accounting"} connection error — open Company Settings → Accounting Integrations, disconnect the provider, and reconnect.`
           : msg,
         variant: "destructive",
       });
@@ -2905,7 +2905,7 @@ function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalIn
         </div>
       )}
 
-      {canExport && showExternalAccounting && (!hasInvoiceDocs || sentExternalId) && (accountingStatus?.connected || accountingStatus?.needs_reconnect || sentExternalId) && (
+      {canExport && showExternalAccounting && (accountingStatus?.connected || accountingStatus?.needs_reconnect || sentExternalId) && (
         <div className="border rounded-lg p-4 mb-4 bg-blue-50/50">
           {accountingStatus?.needs_reconnect && !sentExternalId ? (
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
@@ -2937,21 +2937,7 @@ function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalIn
                     )}
                   </div>
                 </div>
-                {accountingStatus?.connected && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={sendingToAccounting}
-                    onClick={handleSendToAccounting}
-                    className="gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50"
-                  >
-                    {sendingToAccounting ? (
-                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Resending...</>
-                    ) : (
-                      <><RefreshCw className="w-3.5 h-3.5" /> Resend Invoice</>
-                    )}
-                  </Button>
-                )}
+                <span className="text-xs text-muted-foreground">External invoice already exists; no duplicate was created.</span>
               </div>
             </div>
           ) : (
