@@ -20,6 +20,33 @@ export interface PostSuggestion {
   imageUrl?: string;
 }
 
+export function allocateSuggestionCreditShares(totalCredits: number, suggestionCount: number): number[] {
+  if (!Number.isSafeInteger(totalCredits) || totalCredits < 0 || !Number.isSafeInteger(suggestionCount) || suggestionCount < 1) {
+    return [];
+  }
+
+  const totalHundredths = totalCredits * 100;
+  const baseHundredths = Math.floor(totalHundredths / suggestionCount);
+  const remainder = totalHundredths % suggestionCount;
+
+  return Array.from(
+    { length: suggestionCount },
+    (_, index) => (baseHundredths + (index < remainder ? 1 : 0)) / 100,
+  );
+}
+
+export function splitCreditBalance(creditsRemaining: number, totalPurchased: number): {
+  trialCreditsRemaining: number;
+  purchasedCreditsRemaining: number;
+} {
+  const remaining = Math.max(0, creditsRemaining);
+  const purchasedCreditsRemaining = Math.min(remaining, Math.max(0, totalPurchased));
+  return {
+    trialCreditsRemaining: remaining - purchasedCreditsRemaining,
+    purchasedCreditsRemaining,
+  };
+}
+
 export interface PlatformMarketingInsights {
   pageViews30d: number;
   uniqueVisitors30d: number;

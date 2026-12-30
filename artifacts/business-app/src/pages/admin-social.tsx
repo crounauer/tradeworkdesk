@@ -247,21 +247,48 @@ function getPostTypeBadge(postType?: string) {
   return <Badge variant="secondary">Business</Badge>;
 }
 
+type AiHelperCreditSummary = {
+  enabled: boolean;
+  reason: string | null;
+  creditsRemaining?: number | null;
+  trialCreditsRemaining?: number | null;
+  purchasedCreditsRemaining?: number | null;
+  bundleSize?: number | null;
+  generationCost?: number;
+  creditsUsed?: number;
+};
+
 type SocialContextResponse = {
   scope: "platform_marketing" | "tenant_business";
   socialChannels: string[];
   postTypes: string[];
   permissions: string[];
-  aiHelper?: {
-    enabled: boolean;
-    reason: string | null;
-    creditsRemaining?: number | null;
-    bundleSize?: number | null;
-  };
+  aiHelper?: AiHelperCreditSummary;
   websitePromotion: {
     enabled: boolean;
     disabledMessage: string | null;
   };
+};
+
+type SocialSuggestion = {
+  entityType: string;
+  entityId: string;
+  platform: string;
+  content: string;
+  imageUrl?: string;
+  creditsUsed?: number;
+};
+
+type SocialSuggestionCredits = Pick<
+  AiHelperCreditSummary,
+  "creditsRemaining" | "trialCreditsRemaining" | "purchasedCreditsRemaining" | "bundleSize" | "generationCost"
+> & {
+  creditsUsed: number;
+};
+
+type SocialSuggestionsResponse = {
+  suggestions: SocialSuggestion[];
+  credits: SocialSuggestionCredits;
 };
 
 type WebsitePageOption = {
@@ -2371,7 +2398,7 @@ function PostsTab({ isPlatformMarketing = false }: { isPlatformMarketing?: boole
   );
 }
 
-function SuggestionsTab() {
+function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
   const queryClient = useQueryClient();
   const [selectedSuggestions, setSelectedSuggestions] = useState<Set<number>>(new Set());
   const [usedSuggestions, setUsedSuggestions] = useState<Set<number>>(new Set());
@@ -2386,11 +2413,21 @@ function SuggestionsTab() {
   const bulkStartTimestamp = new Date(bulkStartsAt).getTime();
   const isBulkStartValid = !Number.isNaN(bulkStartTimestamp) && bulkStartTimestamp > Date.now();
 
-  const { data: suggestions, isLoading, refetch } = useQuery({
+  const { data: suggestionsResult, isLoading, refetch } = useQuery<SocialSuggestionsResponse>({
     queryKey: ["social-suggestions"],
-    queryFn: () => apiFetch("/admin/social/suggestions"),
+    queryFn: () => apiFetch("/admin/social/suggestions", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
     enabled: false,
   });
+  const suggestions = suggestionsResult?.suggestions;
+  const credits = aiHelper;
+  const generationCost = aiHelper?.generationCost ?? 10;
+  const creditsRemaining = credits?.creditsRemaining ?? null;
+  const canGenerate = aiHelper?.enabled === true
+    && (creditsRemaining === null || creditsRemaining >= generationCost);
+  const generationCostLabel = generationCost > 0 ? ` (${generationCost} credits)` : "";
 
   // Indices are only valid for the current list, so reset when a new list arrives
   useEffect(() => {
@@ -2401,13 +2438,33 @@ function SuggestionsTab() {
   const markUsed = (indices: number[]) =>
     setUsedSuggestions((prev) => new Set([...prev, ...indices]));
 
+  const generateSuggestions = async () => {
+    const result = await refetch();
+    if (result.error) {
+      await queryClient.invalidateQueries({ queryKey: ["social-context"] });
+      toast({
+        title: "Could not generate suggestions",
+        description: result.error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (result.data) {
+      queryClient.setQueryData<SocialContextResponse>(["social-context"], (current) =>
+        current?.aiHelper
+          ? { ...current, aiHelper: { ...current.aiHelper, ...result.data.credits } }
+          : current,
+      );
+    }
+  };
+
   const bulkMutation = useMutation({
     mutationFn: async () => {
       const selected = (suggestions || []).filter((_: unknown, i: number) => selectedSuggestions.has(i));
       return apiFetch("/admin/social/bulk-schedule", {
         method: "POST",
         body: JSON.stringify({
-          posts: selected.map((s: Record<string, string>) => ({
+          posts: selected.map((s: SocialSuggestion) => ({
             platform: s.platform,
             content: s.content,
             imageUrl: s.imageUrl,
@@ -2432,7 +2489,7 @@ function SuggestionsTab() {
   });
 
   const createFromSuggestion = useMutation({
-    mutationFn: async ({ suggestion }: { suggestion: Record<string, string>; index: number }) => {
+    mutationFn: async ({ suggestion }: { suggestion: SocialSuggestion; index: number }) => {
       return apiFetch("/admin/social/post", {
         method: "POST",
         body: JSON.stringify({
@@ -2455,14 +2512,14 @@ function SuggestionsTab() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <Button onClick={() => refetch()} disabled={isLoading} className="w-full sm:w-auto">
+          <Button onClick={() => void generateSuggestions()} disabled={isLoading || !canGenerate} className="w-full sm:w-auto">
             {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
-            Generate Suggestions
+            Generate Suggestions{generationCostLabel}
           </Button>
           {suggestions && suggestions.length > 0 && (
-            <Button variant="outline" onClick={() => refetch()} className="w-full sm:w-auto">
+            <Button variant="outline" onClick={() => void generateSuggestions()} disabled={isLoading || !canGenerate} className="w-full sm:w-auto">
               <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh
+              Refresh{generationCostLabel}
             </Button>
           )}
         </div>
@@ -2523,6 +2580,25 @@ function SuggestionsTab() {
         )}
       </div>
 
+      {aiHelper?.enabled && generationCost > 0 && creditsRemaining !== null && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          AI credits left: <strong>{creditsRemaining.toLocaleString()}</strong>
+          {" · "}Free trial: {credits?.trialCreditsRemaining ?? 0}
+          {" · "}Purchased: {credits?.purchasedCreditsRemaining ?? 0}
+          {" · "}Each generation costs {generationCost} credits, shared across its suggestions.
+          {suggestionsResult?.credits.creditsUsed ? ` Last generation used ${suggestionsResult.credits.creditsUsed} credits.` : ""}
+        </p>
+      )}
+      {aiHelper?.enabled && creditsRemaining !== null && creditsRemaining < generationCost && (
+        <p className="text-sm text-destructive">
+          You need {generationCost} AI credits to generate suggestions.{" "}
+          <Link href="/billing" className="underline">Top up credits</Link>
+        </p>
+      )}
+      {aiHelper && !aiHelper.enabled && (
+        <p className="text-sm text-muted-foreground">{aiHelper.reason || "AI suggestions are unavailable."}</p>
+      )}
+
       {isLoading ? (
         <div className="flex justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -2543,7 +2619,7 @@ function SuggestionsTab() {
         </Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {suggestions.map((suggestion: Record<string, string>, index: number) => usedSuggestions.has(index) ? null : (
+          {suggestions.map((suggestion: SocialSuggestion, index: number) => usedSuggestions.has(index) ? null : (
             <Card key={index} className={selectedSuggestions.has(index) ? "ring-2 ring-primary" : ""}>
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-2">
@@ -2565,6 +2641,11 @@ function SuggestionsTab() {
                   />
                 </div>
                 <p className="text-sm mb-3 whitespace-pre-line">{suggestion.content}</p>
+                {suggestion.creditsUsed != null && suggestion.creditsUsed > 0 && (
+                  <p className="text-xs text-muted-foreground mb-2">
+                    AI credit share: {suggestion.creditsUsed.toFixed(2)} credits
+                  </p>
+                )}
                 {suggestion.platform === "instagram" && (
                   suggestion.imageUrl ? (
                     <div className="mb-3">
@@ -2992,7 +3073,7 @@ export default function AdminSocial() {
         </TabsContent>
 
         <TabsContent value="suggestions">
-          <SuggestionsTab />
+          <SuggestionsTab aiHelper={socialContext?.aiHelper} />
         </TabsContent>
 
         <TabsContent value="accounts">

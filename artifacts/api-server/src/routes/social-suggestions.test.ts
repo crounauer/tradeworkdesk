@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import express from "express";
+
+process.env.SUPABASE_URL = "https://social-suggestions-test.invalid";
+process.env.SUPABASE_SERVICE_ROLE_KEY = "test-database-key";
+process.env.SOCIAL_ENCRYPTION_KEY = "33".repeat(32);
+process.env.AI_INTEGRATIONS_OPENAI_API_KEY = "test-openai-key";
+process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = "https://api.openai.com/v1";
+
+const { default: router } = await import("./social");
+
+test("suggestion generation is blocked before calling AI when the tenant has too few credits", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: "tenant-1", userId: "user-1", userRole: "admin" });
+    next();
+  });
+
+  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/suggestions")?.route;
+  assert.ok(route);
+  app.post("/admin/social/suggestions", route.stack.at(-1)!.handle);
+
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+
+    assert.equal(url.hostname, "social-suggestions-test.invalid");
+    const table = url.pathname.split("/").pop();
+    if (table === "tenant_addons") {
+      return Response.json([{ id: "addon-1", addons: { feature_keys: ["ai_blog_writing"] } }]);
+    }
+    if (table === "tenants") {
+      return Response.json([{ status: "trial", trial_ends_at: "2099-01-01T00:00:00.000Z" }]);
+    }
+    if (table === "addons") {
+      return Response.json([{ id: "addon-1", usage_bundle_size: 1000 }]);
+    }
+    if (table === "tenant_addon_credits") {
+      assert.equal(init?.method || "GET", "GET");
+      return Response.json([{ credits_remaining: 9, total_purchased: 0 }]);
+    }
+    assert.fail(`Unexpected API request: ${url.pathname}`);
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/suggestions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  assert.equal(response.status, 402);
+  assert.deepEqual(await response.json(), {
+    error: "Not enough AI credits to generate suggestions. Top up your AI credits and try again.",
+    code: "insufficient_ai_credits",
+    creditsRequired: 10,
+    credits: {
+      creditsRemaining: 9,
+      trialCreditsRemaining: 9,
+      purchasedCreditsRemaining: 0,
+      bundleSize: 1000,
+    },
+  });
+});
+
+test("suggestions reserve one batch charge and return the remaining balance and per-suggestion shares", async (t) => {
+  let creditsRemaining = 100;
+  let openAiCalls = 0;
+  const originalFetch = globalThis.fetch;
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: "tenant-1", userId: "user-1", userRole: "admin" });
+    next();
+  });
+
+  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/suggestions")?.route;
+  assert.ok(route);
+  app.post("/admin/social/suggestions", route.stack.at(-1)!.handle);
+
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+
+    if (url.hostname === "api.openai.com") {
+      openAiCalls++;
+      return Response.json({
+        id: "chatcmpl-test",
+        object: "chat.completion",
+        created: 1,
+        model: "gpt-4o-mini",
+        choices: [{
+          index: 0,
+          finish_reason: "stop",
+          message: {
+            role: "assistant",
+            content: JSON.stringify([
+              { entityId: "job-job-1", platform: "x", content: "X post" },
+              { entityId: "job-job-1", platform: "facebook", content: "Facebook post" },
+            ]),
+          },
+        }],
+        usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+      });
+    }
+
+    assert.equal(url.hostname, "social-suggestions-test.invalid");
+    const table = url.pathname.split("/").pop();
+    if (table === "tenant_addons") {
+      return Response.json([{ id: "addon-1", addons: { feature_keys: ["ai_blog_writing"] } }]);
+    }
+    if (table === "tenants") {
+      return Response.json([{ status: "trial", trial_ends_at: "2099-01-01T00:00:00.000Z" }]);
+    }
+    if (table === "addons") {
+      return Response.json([{ id: "addon-1", usage_bundle_size: 1000 }]);
+    }
+    if (table === "tenant_addon_credits") {
+      if (init?.method === "PATCH") {
+        creditsRemaining = JSON.parse(String(init.body)).credits_remaining;
+        return Response.json([{ id: "credit-row" }]);
+      }
+      return Response.json([{ id: "credit-row", credits_remaining: creditsRemaining, total_purchased: 30 }]);
+    }
+    if (table === "jobs") {
+      return Response.json([{
+        id: "job-1",
+        job_type: "repair",
+        description: "Fix a leaking tap",
+        status: "completed",
+      }]);
+    }
+    if (table === "customers" || table === "file_attachments") return Response.json([]);
+    if (table === "ai_usage_log") return new Response(null, { status: 201 });
+    assert.fail(`Unexpected API request: ${url.pathname}`);
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/suggestions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(openAiCalls, 1);
+  const body = await response.json() as {
+    credits: {
+      creditsRemaining: number;
+      trialCreditsRemaining: number;
+      purchasedCreditsRemaining: number;
+      creditsUsed: number;
+    };
+    suggestions: Array<{ creditsUsed: number }>;
+  };
+  assert.equal(creditsRemaining, 90);
+  assert.equal(body.credits.creditsRemaining, 90);
+  assert.equal(body.credits.trialCreditsRemaining, 60);
+  assert.equal(body.credits.purchasedCreditsRemaining, 30);
+  assert.equal(body.credits.creditsUsed, 10);
+  assert.deepEqual(body.suggestions.map((suggestion) => suggestion.creditsUsed), [5, 5]);
+});

@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  allocateSuggestionCreditShares,
   normalizePlatformAnalyticsFacebookDraft,
   normalizePostSuggestions,
+  splitCreditBalance,
   type SuggestionItem,
 } from "./social-ai";
 
@@ -13,6 +15,24 @@ const items: SuggestionItem[] = [
     title: "Invoicing software",
   },
 ];
+
+test("splits remaining AI credits between free trial and purchased balances", () => {
+  assert.deepEqual(splitCreditBalance(85, 20), {
+    trialCreditsRemaining: 65,
+    purchasedCreditsRemaining: 20,
+  });
+  assert.deepEqual(splitCreditBalance(8, 20), {
+    trialCreditsRemaining: 0,
+    purchasedCreditsRemaining: 8,
+  });
+});
+
+test("allocates a generation charge across its suggestions without losing credit fractions", () => {
+  const shares = allocateSuggestionCreditShares(10, 3);
+  assert.deepEqual(shares, [3.34, 3.33, 3.33]);
+  assert.equal(shares.reduce((sum, share) => sum + share, 0), 10);
+  assert.deepEqual(allocateSuggestionCreditShares(10, 0), []);
+});
 
 test("normalizes suggestion metadata from the known source item", () => {
   assert.deepEqual(

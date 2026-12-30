@@ -10,8 +10,14 @@ import {
   markSocialDeliveryAttemptFailed,
   markSocialDeliveryAttemptSucceeded,
 } from "../lib/social-delivery-attempts";
-import { generatePostSuggestions, generateSocialImage, type SuggestionItem } from "../lib/social-ai";
-import { hasActiveAddon, deductAddonCreditsAmount, getAddonCredits } from "../lib/tenant-limits";
+import {
+  allocateSuggestionCreditShares,
+  generatePostSuggestions,
+  generateSocialImage,
+  splitCreditBalance,
+  type SuggestionItem,
+} from "../lib/social-ai";
+import { hasActiveAddon, addAddonCreditsAmount, deductAddonCreditsAmount, getAddonCredits } from "../lib/tenant-limits";
 import { aiCostToCredits } from "../lib/blog-ai";
 import {
   SOCIAL_POST_TYPES,
@@ -574,12 +580,22 @@ async function resolveAiHelperAccess(isPlatformScope: boolean, tenantId?: string
 async function resolveAiHelperCredits(
   isPlatformScope: boolean,
   tenantId?: string,
-): Promise<{ creditsRemaining: number | null; bundleSize: number | null }> {
+): Promise<{
+  creditsRemaining: number | null;
+  trialCreditsRemaining: number | null;
+  purchasedCreditsRemaining: number | null;
+  bundleSize: number | null;
+}> {
   if (isPlatformScope || !tenantId) {
-    return { creditsRemaining: null, bundleSize: null };
+    return {
+      creditsRemaining: null,
+      trialCreditsRemaining: null,
+      purchasedCreditsRemaining: null,
+      bundleSize: null,
+    };
   }
 
-  const { data: addon } = await supabaseAdmin
+  const { data: addon, error: addonError } = await supabaseAdmin
     .from("addons")
     .select("id, usage_bundle_size")
     .eq("billing_model", "usage")
@@ -587,23 +603,36 @@ async function resolveAiHelperCredits(
     .contains("feature_keys", [AI_HELPER_FEATURE])
     .maybeSingle();
 
+  if (addonError) throw new Error(`Failed to load AI credit package: ${addonError.message}`);
+
   const addonId = String((addon as { id?: string } | null)?.id || "").trim();
   if (!addonId) {
-    return { creditsRemaining: null, bundleSize: null };
+    return {
+      creditsRemaining: 0,
+      trialCreditsRemaining: 0,
+      purchasedCreditsRemaining: 0,
+      bundleSize: null,
+    };
   }
 
-  const { data: credit } = await supabaseAdmin
+  const { data: credit, error: creditError } = await supabaseAdmin
     .from("tenant_addon_credits")
-    .select("credits_remaining")
+    .select("credits_remaining, total_purchased")
     .eq("tenant_id", tenantId)
     .eq("addon_id", addonId)
     .maybeSingle();
 
+  if (creditError) throw new Error(`Failed to load AI credit balance: ${creditError.message}`);
+
   const creditsRemainingRaw = (credit as { credits_remaining?: number | null } | null)?.credits_remaining;
+  const totalPurchasedRaw = (credit as { total_purchased?: number | null } | null)?.total_purchased;
   const bundleSizeRaw = (addon as { usage_bundle_size?: number | null } | null)?.usage_bundle_size;
+  const creditsRemaining = Math.max(0, Number(creditsRemainingRaw || 0));
+  const creditBreakdown = splitCreditBalance(creditsRemaining, Number(totalPurchasedRaw || 0));
 
   return {
-    creditsRemaining: typeof creditsRemainingRaw === "number" ? creditsRemainingRaw : 0,
+    creditsRemaining,
+    ...creditBreakdown,
     bundleSize: typeof bundleSizeRaw === "number" ? bundleSizeRaw : null,
   };
 }
@@ -2273,7 +2302,10 @@ router.get(
         aiHelper: {
           ...aiHelper,
           creditsRemaining: aiHelperCredits.creditsRemaining,
+          trialCreditsRemaining: aiHelperCredits.trialCreditsRemaining,
+          purchasedCreditsRemaining: aiHelperCredits.purchasedCreditsRemaining,
           bundleSize: aiHelperCredits.bundleSize,
+          generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
         },
         websitePromotion: {
           enabled: false,
@@ -2300,7 +2332,10 @@ router.get(
       aiHelper: {
         ...aiHelper,
         creditsRemaining: aiHelperCredits.creditsRemaining,
+        trialCreditsRemaining: aiHelperCredits.trialCreditsRemaining,
+        purchasedCreditsRemaining: aiHelperCredits.purchasedCreditsRemaining,
         bundleSize: aiHelperCredits.bundleSize,
+        generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
       },
       websitePromotion: {
         enabled: availablePromotionPages.length > 0,
@@ -3285,19 +3320,58 @@ async function pickIndexableTownItems(site: string, count: number): Promise<Sugg
   });
 }
 
-router.get(
+router.post(
   "/admin/social/suggestions",
   requireAuth,
   requireTenant,
   requireRole("admin", "super_admin"),
   requirePlanFeature("social_media"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
+    const isPlatformScope = isPlatformSocialScope(req);
+    const tenantId = resolveTenantId(req);
+    let reservedCredits = 0;
+
     try {
-      const isPlatformScope = isPlatformSocialScope(req);
-      const tenantId = resolveTenantId(req);
       if (!isPlatformScope && !tenantId) {
         res.status(400).json({ error: getSocialScopeErrorMessage(req) });
         return;
+      }
+
+      if (!isPlatformScope) {
+        const aiHelper = await resolveAiHelperAccess(false, tenantId);
+        const currentCredits = await resolveAiHelperCredits(false, tenantId);
+        if (!aiHelper.enabled) {
+          res.status(402).json({ error: aiHelper.reason || "AI Helper is not available", credits: currentCredits });
+          return;
+        }
+
+        if ((currentCredits.creditsRemaining ?? 0) < AI_HELPER_CONTENT_CREDIT_COST) {
+          res.status(402).json({
+            error: "Not enough AI credits to generate suggestions. Top up your AI credits and try again.",
+            code: "insufficient_ai_credits",
+            creditsRequired: AI_HELPER_CONTENT_CREDIT_COST,
+            credits: currentCredits,
+          });
+          return;
+        }
+
+        const reserved = await deductAddonCreditsAmount(
+          tenantId!,
+          AI_HELPER_FEATURE,
+          AI_HELPER_CONTENT_CREDIT_COST,
+          true,
+        );
+        if (!reserved) {
+          const updatedCredits = await resolveAiHelperCredits(false, tenantId);
+          res.status(402).json({
+            error: "Not enough AI credits to generate suggestions. Top up your AI credits and try again.",
+            code: "insufficient_ai_credits",
+            creditsRequired: AI_HELPER_CONTENT_CREDIT_COST,
+            credits: updatedCredits,
+          });
+          return;
+        }
+        reservedCredits = AI_HELPER_CONTENT_CREDIT_COST;
       }
 
       const items: SuggestionItem[] = [];
@@ -3383,8 +3457,14 @@ router.get(
         );
       }
 
-      const platforms = (req.query.platforms as string)?.split(",") || ["x", "facebook", "instagram"];
-      const suggestions = await generatePostSuggestions(items, platforms);
+      const requestedPlatforms = Array.isArray(req.body?.platforms)
+        ? req.body.platforms.map((platform: unknown) => String(platform || "").trim()).filter(isSupportedPlatform)
+        : [];
+      const platforms = requestedPlatforms.length > 0 ? requestedPlatforms : ["x", "facebook", "instagram"];
+      const suggestions = await generatePostSuggestions(items, platforms, {
+        tenantId: isPlatformScope ? undefined : tenantId,
+        userId: req.userId || undefined,
+      });
 
       // Attach a recent gallery photo to each suggestion
       const photoRows = isPlatformScope
@@ -3404,14 +3484,48 @@ router.get(
         return data.publicUrl ? [data.publicUrl] : [];
       });
 
-      res.json(
-        suggestions.map((s) =>
-          photoUrls.length > 0
-            ? { ...s, imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
-            : s,
-        ),
-      );
+      const creditsUsed = !isPlatformScope && suggestions.length > 0
+        ? AI_HELPER_CONTENT_CREDIT_COST
+        : 0;
+      if (reservedCredits > creditsUsed && tenantId) {
+        const refundAmount = reservedCredits - creditsUsed;
+        reservedCredits = 0;
+        const refunded = await addAddonCreditsAmount(tenantId, AI_HELPER_FEATURE, refundAmount);
+        if (!refunded) {
+          throw new Error(`Failed to refund ${refundAmount} reserved AI credits after empty suggestion generation`);
+        }
+      }
+
+      const credits = await resolveAiHelperCredits(isPlatformScope, tenantId);
+      const creditShares = allocateSuggestionCreditShares(creditsUsed, suggestions.length);
+      reservedCredits = 0;
+      res.json({
+        suggestions: suggestions.map((suggestion, index) => ({
+          ...suggestion,
+          ...(photoUrls.length > 0
+            ? { imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
+            : {}),
+          creditsUsed: creditShares[index] ?? 0,
+        })),
+        credits: {
+          ...credits,
+          generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,
+          creditsUsed,
+        },
+      });
     } catch (err) {
+      if (reservedCredits > 0 && tenantId) {
+        const refundAmount = reservedCredits;
+        reservedCredits = 0;
+        try {
+          const refunded = await addAddonCreditsAmount(tenantId, AI_HELPER_FEATURE, refundAmount);
+          if (!refunded) {
+            console.error("[social] Failed to refund AI suggestion reservation", tenantId, refundAmount);
+          }
+        } catch (refundError) {
+          console.error("[social] Failed to refund AI suggestion reservation", tenantId, refundError);
+        }
+      }
       const message = err instanceof Error ? err.message : String(err);
       console.error("[social] Suggestions error:", message);
       res.status(500).json({ error: "Failed to generate suggestions" });

@@ -4,22 +4,35 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   imageUrl: "",
   accounts: [] as Array<Record<string, string | boolean>>,
+  aiHelper: {
+    enabled: true,
+    reason: null,
+    creditsRemaining: 90,
+    trialCreditsRemaining: 70,
+    purchasedCreditsRemaining: 20,
+    generationCost: 10,
+  },
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data: queryKey[0] === "social-suggestions"
-      ? [
-        { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl },
-        { platform: "facebook", content: "Facebook suggestion", entityType: "article" },
-      ]
+      ? {
+        suggestions: [
+          { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5 },
+          { platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5 },
+        ],
+        credits: { ...state.aiHelper, creditsUsed: 10 },
+      }
       : queryKey[0] === "social-accounts"
         ? state.accounts
-      : undefined,
+        : queryKey[0] === "social-context"
+          ? { scope: "tenant_business", aiHelper: state.aiHelper, websitePromotion: { enabled: false, disabledMessage: null } }
+          : undefined,
     isLoading: false,
     refetch: vi.fn(),
   }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 vi.mock("@/hooks/use-plan-features", () => ({ usePlanFeatures: () => ({ hasFeature: () => true }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
@@ -30,6 +43,14 @@ describe("Instagram suggestions", () => {
   afterEach(() => {
     state.imageUrl = "";
     state.accounts = [];
+    state.aiHelper = {
+      enabled: true,
+      reason: null,
+      creditsRemaining: 90,
+      trialCreditsRemaining: 70,
+      purchasedCreditsRemaining: 20,
+      generationCost: 10,
+    };
     vi.unstubAllGlobals();
   });
 
@@ -49,6 +70,10 @@ describe("Instagram suggestions", () => {
     expect(postButtons).toHaveLength(2);
     expect(postButtons[0]).toContain('aria-haspopup="dialog"');
     expect(postButtons[1]).not.toContain('aria-haspopup="dialog"');
+    expect(html).toContain("Free trial: 70");
+    expect(html).toContain("Purchased: 20");
+    expect(html).toContain("AI credit share: 5.00 credits");
+    expect(html).toContain("Last generation used 10 credits.");
   });
 
   it("shows a suggested image and allows bulk selection", () => {
@@ -60,6 +85,25 @@ describe("Instagram suggestions", () => {
     expect(checkbox).toBeDefined();
     expect(checkbox).not.toContain("disabled");
     expect(html).toContain("https://images.example/photo.jpg");
+  });
+
+  it("disables generation and links to billing when the balance is below the batch cost", () => {
+    state.aiHelper = {
+      enabled: true,
+      reason: null,
+      creditsRemaining: 5,
+      trialCreditsRemaining: 0,
+      purchasedCreditsRemaining: 5,
+      generationCost: 10,
+    };
+    vi.stubGlobal("window", { location: { search: "?tab=suggestions" } });
+    vi.stubGlobal("location", { pathname: "/admin/social" });
+
+    const html = renderToStaticMarkup(<AdminSocial />);
+    const generateButton = (html.match(/<button\b[^>]*>.*?Generate Suggestions \(10 credits\).*?<\/button>/s) || [])[0];
+
+    expect(generateButton).toContain("disabled");
+    expect(html).toContain("Top up credits");
   });
 });
 
