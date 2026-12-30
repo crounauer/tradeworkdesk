@@ -138,6 +138,59 @@ test("OAuth start is tenant-bound, uses PKCE, and requests event access", async 
   );
 });
 
+test("OAuth callback completes and saves the tenant connection without popup handoff", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let completed = false;
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    if (url.hostname === "oauth2.googleapis.com") {
+      return Response.json({
+        access_token: "calendar-access",
+        refresh_token: "calendar-refresh",
+        scope: googleCalendarScope(),
+      });
+    }
+    if (url.hostname === "www.googleapis.com") return Response.json({ email: "admin@example.com" });
+    assert.equal(url.hostname, "calendar-route-test.invalid");
+    if (url.pathname.endsWith("/google_calendar_oauth_states")) {
+      return Response.json([{
+        tenant_id: "tenant-1",
+        user_id: "user-1",
+        verifier: encryptToken("callback-verifier"),
+      }]);
+    }
+    if (url.pathname.endsWith("/company_settings")) {
+      return Response.json([{ google_calendar_enabled: true }]);
+    }
+    if (url.pathname.endsWith("/rpc/complete_google_calendar_connection")) {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      assert.equal(body.p_tenant_id, "tenant-1");
+      assert.equal(body.p_user_id, "user-1");
+      assert.equal(decryptToken(String(body.p_refresh_token)), "calendar-refresh");
+      completed = true;
+      return Response.json(true);
+    }
+    if (url.pathname.endsWith("/jobs")) return Response.json([]);
+    throw new Error(`Unexpected request: ${url.toString()}`);
+  });
+  const route = router.stack.find((layer) => layer.route?.path === "/google/callback")?.route;
+  assert.ok(route);
+  const app = express();
+  app.get("/google/callback", route.stack.at(-1)!.handle);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const response = await fetch(`http://127.0.0.1:${address.port}/google/callback?code=callback-code&state=callback-state`);
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(completed, true);
+  assert.match(html, /"completed":true/);
+  assert.match(html, /connected successfully/);
+});
+
 test("synchronizes an enabled job and stores the Google event mapping", async (t) => {
   let eventPayload: Record<string, unknown> | undefined;
   let savedMapping: Record<string, unknown> | undefined;

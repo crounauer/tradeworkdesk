@@ -57,6 +57,7 @@ type GoogleCalendarOAuthResult = {
   state?: string;
   error?: string;
   receivedAt?: number;
+  completed?: boolean;
 };
 
 async function googleCalendarRequest(url: string, init?: RequestInit): Promise<Record<string, unknown> | null> {
@@ -106,6 +107,12 @@ function GoogleCalendarConnectionPanel() {
       if (data?.type !== "google-calendar-oauth") return;
       localStorage.removeItem(GOOGLE_CALENDAR_OAUTH_KEY);
       popup.current = null;
+      if (data.completed && !data.error) {
+        setMessage("Google Calendar connected. Existing scheduled jobs are being synchronized.");
+        await refetch();
+        setBusy(false);
+        return;
+      }
       if (data.error || !data.code || !data.state) {
         setMessage("Google Calendar connection was cancelled. Please try again.");
         setBusy(false);
@@ -180,6 +187,15 @@ function GoogleCalendarConnectionPanel() {
       const result = await googleCalendarRequest("/api/admin/google-calendar/connect", { method: "POST" }) as unknown as { url: string; origin: string };
       if (result.origin !== window.location.origin) throw new Error(`Open ${result.origin} to connect Google Calendar.`);
       child.location.href = result.url;
+      const statusPoll = window.setInterval(() => {
+        if (child.closed) {
+          window.clearInterval(statusPoll);
+          void refetch();
+          setBusy(false);
+          return;
+        }
+        void refetch();
+      }, 1500);
     } catch (err) {
       child.close();
       popup.current = null;

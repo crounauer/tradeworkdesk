@@ -21,7 +21,7 @@ function hashState(state: string): string {
   return crypto.createHash("sha256").update(state).digest("hex");
 }
 
-router.get("/google/callback", (req, res) => {
+router.get("/google/callback", async (req, res) => {
   let origin: string;
   try {
     origin = googleCalendarCredentialsOrigin();
@@ -36,13 +36,53 @@ router.get("/google/callback", (req, res) => {
     res.status(400).send("Invalid Google response.");
     return;
   }
-  const message = JSON.stringify({ type: "google-calendar-oauth", code, state, error }).replace(/</g, "\\u003c");
+  let oauthError = error;
+  if (!oauthError) {
+    try {
+      if (!code || !state) throw new Error("Google did not return a valid authorization response.");
+      const { data: oauthState, error: stateError } = await supabaseAdmin.from("google_calendar_oauth_states")
+        .select("tenant_id, user_id, verifier")
+        .eq("state_hash", hashState(state))
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (stateError) throw new Error(`Could not load OAuth state: ${stateError.message}`);
+      if (!oauthState) throw new Error("Google connection expired or is invalid. Start again.");
+      const exchanged = await exchangeGoogleCalendarCode(
+        String(oauthState.tenant_id),
+        code,
+        decryptToken(String(oauthState.verifier)),
+      );
+      const email = await googleCalendarAccountEmail(exchanged.accessToken);
+      const { data: saved, error: saveError } = await supabaseAdmin.rpc("complete_google_calendar_connection", {
+        p_state_hash: hashState(state),
+        p_tenant_id: oauthState.tenant_id,
+        p_user_id: oauthState.user_id,
+        p_refresh_token: exchanged.refreshToken,
+        p_connected_email: email,
+      });
+      if (saveError) throw new Error(`Could not save Google connection: ${saveError.message}`);
+      if (!saved) throw new Error("Google connection expired or was already completed. Start again.");
+      void syncAllGoogleCalendarJobs(String(oauthState.tenant_id)).catch((syncError) => {
+        console.error("[google-calendar] Initial reconciliation failed:", syncError);
+      });
+    } catch (completionError) {
+      console.error("[google-calendar] Callback completion failed:", completionError);
+      oauthError = completionError instanceof Error ? completionError.message : "Could not complete Google Calendar connection.";
+    }
+  }
+  const message = JSON.stringify({
+    type: "google-calendar-oauth",
+    code: oauthError ? "" : code,
+    state,
+    error: oauthError,
+    completed: !oauthError,
+  }).replace(/</g, "\\u003c");
   res.set({
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
     "Cross-Origin-Opener-Policy": "unsafe-none",
   }).type("html").send(
-    `<!doctype html><title>Google Calendar connection</title><p>You can close this window and return to TradeWorkDesk.</p><script>(function(){var result=${message};try{localStorage.setItem("tradeworkdesk-google-calendar-oauth",JSON.stringify({...result,receivedAt:Date.now()}))}catch(e){}if(window.opener){try{window.opener.postMessage(result,${JSON.stringify(origin)})}catch(e){}}window.close()})()</script>`,
+    `<!doctype html><title>Google Calendar connection</title><p>${oauthError ? "Google Calendar was not connected. Return to TradeWorkDesk for details." : "Google Calendar connected successfully. You can return to TradeWorkDesk."}</p><script>(function(){var result=${message};try{localStorage.setItem("tradeworkdesk-google-calendar-oauth",JSON.stringify({...result,receivedAt:Date.now()}))}catch(e){}if(window.opener){try{window.opener.postMessage(result,${JSON.stringify(origin)})}catch(e){}}setTimeout(function(){window.close()},500)})()</script>`,
   );
 });
 
