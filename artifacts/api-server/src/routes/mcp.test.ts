@@ -6,7 +6,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 process.env.SUPABASE_URL = "https://mcp-test.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "mcp-test-key";
-const { default: mcpRouter } = await import("./mcp");
+const { default: mcpRouter, mcpMetadataRouter } = await import("./mcp");
+const { default: portalRouter } = await import("./portal");
 const { default: jobsRouter } = await import("./jobs");
 const { default: customersRouter } = await import("./customers");
 const { default: invoicesRouter } = await import("./invoices");
@@ -27,6 +28,10 @@ const users: Record<string, { id: string; role: string; tenant_id: string | null
   mfa: { id: "a0000000-0000-4000-8000-000000000005", role: "admin", tenant_id: tenantA, mfa: true },
   busy: { id: "a0000000-0000-4000-8000-000000000006", role: "admin", tenant_id: tenantA },
 };
+
+/** Supabase marks tokens issued to an assistant with a client_id claim. */
+const assistantToken = `header.${Buffer.from(JSON.stringify({ client_id: "assistant" })).toString("base64url")}.signature`;
+users[assistantToken] = { id: "a0000000-0000-4000-8000-000000000007", role: "office_staff", tenant_id: tenantA };
 
 const tables: Record<string, Record<string, unknown>[]> = {
   jobs: [{
@@ -93,14 +98,17 @@ async function start(t: TestContext, env: { tenants?: string; disabled?: string 
 
   const app = express();
   app.use(express.json());
-  app.use("/api", customersRouter, jobsRouter, invoicesRouter, bookingRouter, mcpRouter);
+  app.use(mcpMetadataRouter);
+  app.use("/api", customersRouter, jobsRouter, invoicesRouter, bookingRouter, portalRouter, mcpRouter);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/mcp`;
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const url = `${origin}/api/mcp`;
 
   return {
     dbCalls,
+    origin,
     post: (token: string, body: unknown) => fetch(url, {
       method: "POST",
       headers: {
@@ -197,6 +205,42 @@ test("MCP rejects malformed input before it reaches the database filter", async 
   await call("find_customers", { search: `x,tenant_id.eq.${tenantB}),or(id.neq."` });
   const filter = dbCalls.filter(({ url }) => url.pathname.endsWith("/customers")).at(-1)!.url.searchParams.get("or")!;
   assert.doesNotMatch(filter, /,tenant_id|\),|"/);
+});
+
+test("an assistant token works through MCP but nowhere else", async (t) => {
+  const { connect, origin, dbCalls } = await start(t);
+  const { call } = await connect(assistantToken);
+  assert.equal((await call("get_job", { job_id: jobId })).isError, false);
+
+  dbCalls.length = 0;
+  const direct = (path: string, init: RequestInit = {}) => fetch(`${origin}/api${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${assistantToken}`, "x-twd-assistant-adapter": "0".repeat(64) },
+  });
+  for (const path of ["/jobs", `/jobs/${jobId}`, "/customers?next=/api/mcp", "/portal/profile"]) {
+    assert.equal((await direct(path)).status, 403, path);
+  }
+  assert.equal((await direct(`/jobs/${jobId}`, { method: "DELETE" })).status, 403);
+  assert.equal(dbCalls.length, 0);
+});
+
+test("MCP tells assistants where to sign in, only while it is switched on", async (t) => {
+  await t.test("on", async (t) => {
+    const { post, origin } = await start(t);
+    const refused = await post("unknown", listTools);
+    assert.equal(refused.status, 401);
+    assert.equal(
+      refused.headers.get("www-authenticate"),
+      'Bearer resource_metadata="https://www.tradeworkdesk.co.uk/.well-known/oauth-protected-resource/api/mcp"',
+    );
+    const metadata = await (await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`)).json() as Record<string, unknown>;
+    assert.equal(metadata.resource, "https://www.tradeworkdesk.co.uk/api/mcp");
+    assert.deepEqual(metadata.authorization_servers, ["https://mcp-test.invalid/auth/v1"]);
+  });
+  await t.test("off", async (t) => {
+    const { origin } = await start(t, { tenants: "" });
+    assert.equal((await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`)).status, 404);
+  });
 });
 
 test("MCP limits how often one user can call it", async (t) => {

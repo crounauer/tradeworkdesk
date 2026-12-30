@@ -169,6 +169,7 @@ const FollowUps = lazyRetry(() => import("@/pages/follow-ups"));
 const SchedulePage = lazyRetry(() => import("@/pages/schedule"));
 const LeaveHolidaysPage = lazyRetry(() => import("@/pages/leave-holidays"));
 const AccountSettings = lazyRetry(() => import("@/pages/account-settings"));
+const OAuthConsent = lazyRetry(() => import("@/pages/oauth-consent"));
 const NotFound = lazyRetry(() => import("@/pages/not-found"));
 const Todos = lazyRetry(() => import("@/pages/todos"));
 const ShoppingLists = lazyRetry(() => import("@/pages/shopping-lists"));
@@ -583,6 +584,7 @@ const AdminPaymentProvidersRoute = protect(AdminPaymentProviders, ["admin"]);
 const AdminAuditLogRoute = protect(AdminAuditLog, ["admin"]);
 const TenantReportingRoute = protect(TenantReporting);
 const AccountRoute = protect(AccountSettings);
+const OAuthConsentRoute = protect(OAuthConsent);
 const TodosRoute = protect(Todos);
 const ShoppingListsRoute = protect(ShoppingLists);
 const CommunityRoute = protect(Community);
@@ -851,6 +853,7 @@ function AppRouter() {
 
         <Route path="/billing">{() => <Redirect to="/admin/company-settings?tab=finance&financeTab=plans" />}</Route>
         <Route path="/account" component={AccountRoute} />
+        <Route path="/oauth/consent" component={OAuthConsentRoute} />
         <Route path="/todos" component={TodosRoute} />
         <Route path="/shopping-lists" component={ShoppingListsRoute} />
         <Route path="/community" component={CommunityRoute} />
@@ -1130,6 +1133,7 @@ function AccountPageSeo() {
     location === "/login" ||
     location === "/register" ||
     location === "/reset-password" ||
+    location === "/oauth/consent" ||
     location.startsWith("/portal");
 
   if (!isNonIndexable) return null;

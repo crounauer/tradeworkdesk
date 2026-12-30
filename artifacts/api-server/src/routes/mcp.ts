@@ -4,7 +4,11 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { requireAuth, requireRole, requireTenant, type AuthenticatedRequest } from "../middlewares/auth";
 import { createMcpServer } from "../lib/mcp-server";
 
+const METADATA_PATH = "/.well-known/oauth-protected-resource";
 const router: IRouter = Router();
+
+/** Mounted at the site root because the discovery path is fixed by RFC 9728. */
+export const mcpMetadataRouter: IRouter = Router();
 
 function envList(name: string): Set<string> {
   return new Set((process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean));
@@ -16,6 +20,23 @@ function requireMcpEnabled(_req: AuthenticatedRequest, res: Response, next: Next
     res.status(404).json({ error: "Not found" });
     return;
   }
+  next();
+}
+
+function publicMcpUrl(): URL {
+  return new URL(process.env.MCP_PUBLIC_URL || "https://www.tradeworkdesk.co.uk/api/mcp");
+}
+
+/** Tells assistants where to sign in (RFC 9728). */
+function addSignInChallenge(_req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  const sendJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode === 401) {
+      const { origin, pathname } = publicMcpUrl();
+      res.set("WWW-Authenticate", `Bearer resource_metadata="${origin}${METADATA_PATH}${pathname}"`);
+    }
+    return sendJson(body);
+  };
   next();
 }
 
@@ -40,6 +61,7 @@ const mcpLimiter = rateLimit({
 router.post(
   "/mcp",
   requireMcpEnabled,
+  addSignInChallenge,
   requireAuth,
   requireTenant,
   requireRole("admin", "office_staff", "technician", "bookkeeper", "accountant"),
@@ -68,6 +90,16 @@ router.post(
     await transport.handleRequest(req, res, req.body);
   },
 );
+
+mcpMetadataRouter.get([METADATA_PATH, `${METADATA_PATH}/api/mcp`], requireMcpEnabled, (_req, res) => {
+  res.json({
+    resource: publicMcpUrl().href,
+    authorization_servers: [`${process.env.SUPABASE_URL}/auth/v1`],
+    bearer_methods_supported: ["header"],
+    scopes_supported: ["email"],
+    resource_name: "TradeWorkDesk",
+  });
+});
 
 // Stateless server: there are no sessions to resume (GET) or end (DELETE).
 router.all("/mcp", requireMcpEnabled, (_req, res) => {

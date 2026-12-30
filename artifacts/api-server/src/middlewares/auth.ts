@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { resetTrialUsageCredits } from "../lib/tenant-limits";
+import { isAssistantRequestAllowed, isAssistantToken } from "../lib/assistant-access";
 
 // ---------------------------------------------------------------------------
 // PATCH: withTimeout
@@ -122,6 +123,11 @@ export async function requireAuth(
   const user = await resolveTokenUser(token);
   if (!user) {
     res.status(401).json({ error: "Invalid or expired token" });
+    return;
+  }
+
+  if (isAssistantToken(token) && !isAssistantRequestAllowed(req)) {
+    res.status(403).json({ error: "Assistant access is limited to the assistant endpoint" });
     return;
   }
 

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { isAssistantToken } from "../lib/assistant-access";
 import type { Request, Response, NextFunction } from "express";
 import { generateFormPdf, type PdfCompanySettings } from "../lib/pdf-forms";
 import { generateInvoicePdf } from "../lib/invoice-pdf";
@@ -198,6 +199,11 @@ async function requireCustomerAuth(
     });
 
     next();
+    return;
+  }
+
+  if (isAssistantToken(token)) {
+    res.status(403).json({ error: "Assistant access is limited to the assistant endpoint" });
     return;
   }
 

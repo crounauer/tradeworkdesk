@@ -8,6 +8,10 @@
       "destination": "https://tradeworkdesk-api.fly.dev/api/:path*"
     },
     {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "https://tradeworkdesk-api.fly.dev/.well-known/oauth-protected-resource/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -55,6 +59,12 @@
     },
     {
       "source": "/reset-password",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/oauth/consent",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]

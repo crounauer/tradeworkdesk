@@ -87,7 +87,17 @@ Give each tool a narrow input schema, bounded results, clear side-effect descrip
 - Each tool calls the existing API route with the caller's own sign-in token, so tenant, role, MFA, and subscription checks match the web app. Super admin accounts are refused.
 - Results contain only named fields. Notes, files, phone numbers, email addresses, and property access details are left out.
 - `MCP_TENANT_IDS` selects the pilot tenants and switches the server off when empty. `MCP_DISABLED_TOOLS` switches off single tools.
-- Still to do before a pilot: a sign-in flow for assistants (OAuth). Until then a client must send a normal short-lived user access token, which only suits internal testing. That token also has the user's full web API access, so OAuth tokens issued to assistants must be restricted to this endpoint.
+- Assistants sign in through Supabase's OAuth server. Users approve access at `/oauth/consent` and disconnect from My Account.
+- Supabase OAuth tokens carry the user's full identity. The API therefore accepts them only at `/api/mcp`, and migration `0195` blocks them from the database and storage APIs.
+- Accounts with two-factor authentication are refused, because OAuth tokens never count as two-factor verified. Supporting them needs a separate design.
+
+To switch it on, in this order:
+
+1. Deploy the API and frontend.
+2. Run `supabase/migrations/0195_block_oauth_client_data_access.sql` in the Supabase SQL Editor.
+3. In Supabase, under Authentication > OAuth Server, enable the server and set the authorization path to `/oauth/consent`. Keep dynamic client registration off.
+4. Register each approved assistant there as an OAuth client, using the callback URL that assistant provides.
+5. Set `MCP_TENANT_IDS` on Fly to the pilot tenant IDs, then connect the assistant to `https://www.tradeworkdesk.co.uk/api/mcp`.
 
 **Exit:** authenticated users can complete the selected read tasks through a compatible assistant; authorization matches the web API; no tested path crosses tenant or role boundaries.
 

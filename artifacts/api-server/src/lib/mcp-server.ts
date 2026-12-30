@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { adapterHeaders } from "./assistant-access";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_TEXT_LENGTH = 1_000;
@@ -94,7 +95,7 @@ export function createMcpServer(context: McpContext): McpServer {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
     const response = await fetch(url, {
-      headers: { authorization: context.authorization, accept: "application/json" },
+      headers: { ...adapterHeaders, authorization: context.authorization, accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });

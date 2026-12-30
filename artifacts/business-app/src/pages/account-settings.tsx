@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
+import { ConnectedAssistants } from "@/components/connected-assistants";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -383,6 +384,8 @@ export default function AccountSettings() {
           </div>
         )}
       </Card>
+
+      <ConnectedAssistants />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import helmet from "helmet";
 import path from "path";
 import { existsSync } from "fs";
 import router from "./routes";
+import { mcpMetadataRouter } from "./routes/mcp";
 import { startServiceReminderScheduler } from "./lib/service-reminders";
 import { getSentry } from "./lib/sentry";
 import { withRequestContext } from "./lib/request-context";
@@ -154,12 +155,15 @@ app.get("/api/test-error", (_req: Request, res: Response, next: NextFunction) =>
   next(new Error("This is a test error for Sentry verification"));
 });
 
+app.use(mcpMetadataRouter);
+
 app.use("/api", withRequestContext, (req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (duration > 500) {
-      console.log(`[SLOW] ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms`);
+      // Query strings can hold one-time sign-in codes, so log the path only.
+      console.log(`[SLOW] ${req.method} ${req.originalUrl.split("?")[0]} ${res.statusCode} ${duration}ms`);
     }
   });
   next();
