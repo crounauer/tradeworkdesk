@@ -7,6 +7,8 @@ process.env.SUPABASE_URL = "https://calendar-route-test.invalid";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-database-key";
 process.env.ACCOUNTING_ENCRYPTION_KEY = "01".repeat(32);
 process.env.APP_URL = "https://app.example";
+process.env.GOOGLE_CALENDAR_CLIENT_ID = "client-id.apps.googleusercontent.com";
+process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "client-secret";
 
 const { encryptToken, decryptToken } = await import("../lib/accounting/crypto");
 const { buildGoogleCalendarEvent, googleCalendarScope, syncGoogleCalendarJob } = await import("../lib/google-calendar");

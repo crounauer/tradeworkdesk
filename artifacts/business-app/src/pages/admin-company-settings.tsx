@@ -49,8 +49,36 @@ type GoogleCalendarStatus = {
   event_count: number;
 };
 
-function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clientId: string }) {
+const GOOGLE_CALENDAR_OAUTH_KEY = "tradeworkdesk-google-calendar-oauth";
+
+type GoogleCalendarOAuthResult = {
+  type?: string;
+  code?: string;
+  state?: string;
+  error?: string;
+  receivedAt?: number;
+};
+
+async function googleCalendarRequest(url: string, init?: RequestInit): Promise<Record<string, unknown> | null> {
+  const response = await fetch(url, init);
+  if (response.status === 204) return null;
+  const text = await response.text();
+  let body: { error?: string } = {};
+  try {
+    body = text ? JSON.parse(text) as { error?: string } : {};
+  } catch {
+    if (response.status === 404) {
+      throw new Error("Google Calendar support is not available on the deployed API yet. Apply the database migration and deploy the API server.");
+    }
+    throw new Error("The Google Calendar service returned an invalid response. Try again after the API deployment completes.");
+  }
+  if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+  return body;
+}
+
+function GoogleCalendarConnectionPanel() {
   const popup = useRef<Window | null>(null);
+  const processingOAuth = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { data: status, isLoading, error, refetch } = useQuery<GoogleCalendarStatus>({
@@ -74,36 +102,19 @@ function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clien
     retry: false,
   });
 
-  const request = async (url: string, init?: RequestInit) => {
-    const response = await fetch(url, init);
-    if (response.status === 204) return null;
-    const text = await response.text();
-    let body: { error?: string } = {};
-    try {
-      body = text ? JSON.parse(text) as { error?: string } : {};
-    } catch {
-      if (response.status === 404) {
-        throw new Error("Google Calendar support is not available on the deployed API yet. Apply the database migration and deploy the API server.");
-      }
-      throw new Error("The Google Calendar service returned an invalid response. Try again after the API deployment completes.");
-    }
-    if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
-    return body;
-  };
-
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== popup.current) return;
-      const data = event.data as { type?: string; code?: string; state?: string; error?: string } | null;
+  const completeOAuth = useCallback(async (data: GoogleCalendarOAuthResult | null) => {
       if (data?.type !== "google-calendar-oauth") return;
+      localStorage.removeItem(GOOGLE_CALENDAR_OAUTH_KEY);
       popup.current = null;
       if (data.error || !data.code || !data.state) {
         setMessage("Google Calendar connection was cancelled. Please try again.");
         setBusy(false);
         return;
       }
+      if (processingOAuth.current) return;
+      processingOAuth.current = true;
       setBusy(true);
-      void request("/api/admin/google-calendar/complete", {
+      await googleCalendarRequest("/api/admin/google-calendar/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: data.code, state: data.state }),
@@ -112,22 +123,50 @@ function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clien
         void refetch();
       }).catch((err: Error) => {
         setMessage(err.message);
-      }).finally(() => setBusy(false));
+      }).finally(() => {
+        processingOAuth.current = false;
+        setBusy(false);
+      });
+  }, [refetch]);
+
+  useEffect(() => {
+    const handleResult = (data: GoogleCalendarOAuthResult | null) => {
+      void completeOAuth(data);
+    };
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== popup.current) return;
+      handleResult(event.data as GoogleCalendarOAuthResult | null);
     };
     window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [refetch]);
+    const processStoredResult = () => {
+      const stored = localStorage.getItem(GOOGLE_CALENDAR_OAUTH_KEY);
+      if (!stored) return;
+      try {
+        const result = JSON.parse(stored) as GoogleCalendarOAuthResult;
+        if (result.receivedAt && Date.now() - result.receivedAt > 10 * 60_000) return;
+        localStorage.removeItem(GOOGLE_CALENDAR_OAUTH_KEY);
+        handleResult(result);
+      } catch {
+        localStorage.removeItem(GOOGLE_CALENDAR_OAUTH_KEY);
+      }
+    };
+    processStoredResult();
+    const timer = window.setInterval(processStoredResult, 500);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      window.clearInterval(timer);
+    };
+  }, [completeOAuth]);
 
   const connect = async () => {
     setMessage("");
-    const clientId = String(configuredClientId || "").trim();
-    if (clientId && !clientId.endsWith(".apps.googleusercontent.com")) {
-      setMessage("Use an OAuth web Client ID ending in .apps.googleusercontent.com. A service account email or ID will not work.");
+    const latest = await refetch();
+    if (!latest.data?.credentials_configured) {
+      setMessage("Google Calendar is awaiting platform configuration. Contact TradeWorkDesk support.");
       return;
     }
-    const latest = await refetch();
-    if (!latest.data?.enabled || !latest.data?.credentials_configured) {
-      setMessage("Save the enabled setting, Client ID, and Client Secret before connecting.");
+    if (!latest.data?.enabled) {
+      setMessage("Save the enabled setting before connecting Google Calendar.");
       return;
     }
     const child = window.open("", "google-calendar-oauth", "width=600,height=720");
@@ -138,7 +177,7 @@ function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clien
     popup.current = child;
     setBusy(true);
     try {
-      const result = await request("/api/admin/google-calendar/connect", { method: "POST" }) as { url: string; origin: string };
+      const result = await googleCalendarRequest("/api/admin/google-calendar/connect", { method: "POST" }) as unknown as { url: string; origin: string };
       if (result.origin !== window.location.origin) throw new Error(`Open ${result.origin} to connect Google Calendar.`);
       child.location.href = result.url;
     } catch (err) {
@@ -153,7 +192,7 @@ function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clien
     setBusy(true);
     setMessage("");
     try {
-      const result = await request("/api/admin/google-calendar/sync", { method: "POST" }) as { synced: number };
+      const result = await googleCalendarRequest("/api/admin/google-calendar/sync", { method: "POST" }) as unknown as { synced: number };
       setMessage(`Synchronized ${result.synced} job${result.synced === 1 ? "" : "s"}.`);
       await refetch();
     } catch (err) {
@@ -169,7 +208,7 @@ function GoogleCalendarConnectionPanel({ clientId: configuredClientId }: { clien
     setBusy(true);
     setMessage("");
     try {
-      await request("/api/admin/google-calendar", { method: "DELETE" });
+      await googleCalendarRequest("/api/admin/google-calendar", { method: "DELETE" });
       setMessage("Google Calendar disconnected.");
       await refetch();
     } catch (err) {
@@ -1028,8 +1067,6 @@ export default function AdminCompanySettings() {
       show_trading_terms_url_on_website_footer: settings.show_trading_terms_url_on_website_footer ?? false,
       job_number_prefix: settings.job_number_prefix ?? "",
       google_calendar_enabled: settings.google_calendar_enabled ?? false,
-      google_client_id: settings.google_client_id ?? "",
-      google_client_secret: settings.google_client_secret ?? "",
       // Invoicing
       invoices_enabled: settings.invoices_enabled ?? false,
       invoice_number_prefix: settings.invoice_number_prefix ?? "INV",
@@ -2425,21 +2462,14 @@ export default function AdminCompanySettings() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 space-y-2">
-                  <p className="font-medium">How to get your Google Calendar credentials:</p>
+                  <p className="font-medium">Connect your Google account</p>
                   <ol className="list-decimal list-inside space-y-1 text-xs text-blue-700">
-                    <li>Go to the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline font-medium">Google Cloud Console</a></li>
-                    <li>Create a project (or select an existing one)</li>
-                    <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>OAuth consent screen</strong> and configure the app details and audience</li>
-                    <li>Add the users who need access while the app is in testing</li>
-                    <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>Library</strong> and enable the <strong>Google Calendar API</strong></li>
-                    <li>Open <strong>Credentials</strong> &rarr; <strong>Create Credentials</strong> &rarr; <strong>OAuth client ID</strong></li>
-                    <li>Set the application type to <strong>Web application</strong></li>
-                    <li>Add <code className="bg-blue-100 px-1 rounded">https://www.tradeworkdesk.co.uk/api/google/callback</code> as an authorised redirect URI</li>
-                    <li>Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields below</li>
-                    <li>Save these settings, then select <strong>Connect Google</strong> below</li>
+                    <li>Enable Google Calendar sync</li>
+                    <li>Save the calendar setting</li>
+                    <li>Select <strong>Connect Google</strong> and authorise access to your calendar</li>
                   </ol>
                   <p className="text-xs text-blue-700">
-                    Service account keys are not used by this integration. You must create an OAuth client for a web application.
+                    Google application credentials are managed securely by TradeWorkDesk. Your company only stores its own encrypted calendar connection.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2453,21 +2483,10 @@ export default function AdminCompanySettings() {
                     Enable Google Calendar sync
                   </Label>
                 </div>
-                <div className="grid grid-cols-1 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="google_client_id">Google Client ID</Label>
-                    <Input id="google_client_id" placeholder="e.g. 123456789.apps.googleusercontent.com" {...register("google_client_id")} />
-                    <p className="text-xs text-muted-foreground">From your Google Cloud Console OAuth 2.0 credentials.</p>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="google_client_secret">Google Client Secret</Label>
-                    <Input id="google_client_secret" type="password" placeholder="Enter client secret" {...register("google_client_secret")} />
-                  </div>
-                </div>
                 <div className="flex justify-end pt-4">
                   {renderSectionSaveButton("Save calendar settings")}
                 </div>
-                <GoogleCalendarConnectionPanel clientId={String(watch("google_client_id") || "")} />
+                <GoogleCalendarConnectionPanel />
               </CardContent>
             </Card>
             <AccountingIntegrations />

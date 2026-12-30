@@ -15,7 +15,6 @@ import { findTechnicianLeaveConflict, sendTechnicianLeaveConflict } from "../lib
 import { cleanupProfileReferences } from "../lib/profile-delete-cleanup";
 import { sendTestTechnicianDailySummaryEmail } from "../lib/technician-daily-summary";
 import { COMPANY_ACCOUNT_EMAIL_ERROR } from "../lib/customer-email-policy";
-import { encryptToken, isEncryptionConfigured } from "../lib/accounting/crypto";
 
 const router: IRouter = Router();
 
@@ -585,14 +584,10 @@ router.delete("/admin/lookup-options/:id", requireAuth, requireRole("admin"), as
 });
 
 const SINGLETON_ID = "default";
-const MASKED_SECRET = "********";
-
 function redactCompanySecrets(data: Record<string, unknown> | null): Record<string, unknown> | null {
   if (!data) return data;
-  return {
-    ...data,
-    google_client_secret: data.google_client_secret ? MASKED_SECRET : null,
-  };
+  const { google_client_id: _clientId, google_client_secret: _clientSecret, ...safe } = data;
+  return safe;
 }
 
 router.get("/company-settings", requireAuth, requireTenant, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -675,7 +670,7 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
     "show_rates_url_on_website_footer",
     "show_trading_terms_url_on_invoices", "show_trading_terms_url_on_quotes",
     "show_trading_terms_url_on_website_footer",
-    "google_calendar_enabled", "google_client_id", "google_client_secret",
+    "google_calendar_enabled",
     "sms_sender_name",
     // Invoicing settings
     "invoices_enabled", "invoice_number_prefix", "quote_number_prefix",
@@ -713,30 +708,6 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
     if (key in req.body) updates[key] = req.body[key] ?? null;
   }
 
-  if ("google_client_secret" in updates) {
-    const secret = String(updates.google_client_secret || "").trim();
-    if (secret === MASKED_SECRET) {
-      delete updates.google_client_secret;
-    } else if (secret) {
-      if (!isEncryptionConfigured()) {
-        res.status(503).json({ error: "Server token encryption is not configured. The Google Client Secret cannot be saved." });
-        return;
-      }
-      updates.google_client_secret = encryptToken(secret);
-    } else {
-      updates.google_client_secret = null;
-    }
-  }
-  if ("google_client_id" in updates) {
-    const clientId = String(updates.google_client_id || "").trim();
-    if (clientId && !clientId.endsWith(".apps.googleusercontent.com")) {
-      res.status(400).json({
-        error: "Google Client ID must be an OAuth web client ID ending in .apps.googleusercontent.com. Service account emails and IDs are not supported.",
-      });
-      return;
-    }
-    updates.google_client_id = clientId || null;
-  }
 
   for (const urlField of ["rates_url", "trading_terms_url", "website"] as const) {
     const val = updates[urlField];

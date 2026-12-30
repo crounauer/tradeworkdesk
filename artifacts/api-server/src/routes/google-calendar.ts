@@ -8,6 +8,7 @@ import {
   googleCalendarAccountEmail,
   googleCalendarCredentials,
   googleCalendarScope,
+  isGoogleCalendarPlatformConfigured,
   loadGoogleCalendarConnection,
   syncAllGoogleCalendarJobs,
 } from "../lib/google-calendar";
@@ -41,7 +42,7 @@ router.get("/google/callback", (req, res) => {
     "Referrer-Policy": "no-referrer",
     "Cross-Origin-Opener-Policy": "unsafe-none",
   }).type("html").send(
-    `<!doctype html><title>Google Calendar connection</title><p>You can close this window and return to TradeWorkDesk.</p><script>if(window.opener){window.opener.postMessage(${message},${JSON.stringify(origin)});window.close()}</script>`,
+    `<!doctype html><title>Google Calendar connection</title><p>You can close this window and return to TradeWorkDesk.</p><script>(function(){var result=${message};try{localStorage.setItem("tradeworkdesk-google-calendar-oauth",JSON.stringify({...result,receivedAt:Date.now()}))}catch(e){}if(window.opener){try{window.opener.postMessage(result,${JSON.stringify(origin)})}catch(e){}}window.close()})()</script>`,
   );
 });
 
@@ -53,7 +54,7 @@ function googleCalendarCredentialsOrigin(): string {
 router.get("/admin/google-calendar/status", ...admin, async (req: AuthenticatedRequest, res) => {
   try {
     const { data: settings, error: settingsError } = await supabaseAdmin.from("company_settings")
-      .select("google_calendar_enabled, google_client_id, google_client_secret")
+      .select("google_calendar_enabled")
       .eq("tenant_id", req.tenantId!).eq("singleton_id", "default").maybeSingle();
     if (settingsError) throw new Error(`Could not load calendar settings: ${settingsError.message}`);
     const connection = await loadGoogleCalendarConnection(req.tenantId!);
@@ -62,7 +63,7 @@ router.get("/admin/google-calendar/status", ...admin, async (req: AuthenticatedR
     if (countError) throw new Error(`Could not count synchronized events: ${countError.message}`);
     res.set("Cache-Control", "private, no-store").json({
       enabled: Boolean(settings?.google_calendar_enabled),
-      credentials_configured: Boolean(settings?.google_client_id && settings?.google_client_secret),
+      credentials_configured: isGoogleCalendarPlatformConfigured(),
       connected: Boolean(connection),
       connected_email: connection?.connected_email || null,
       connected_at: connection?.connected_at || null,

@@ -1,4 +1,4 @@
-import { decryptToken, encryptToken } from "./accounting/crypto";
+import { decryptToken, encryptToken, isEncryptionConfigured } from "./accounting/crypto";
 import { supabaseAdmin } from "./supabase";
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -98,31 +98,30 @@ export function googleCalendarOrigin(): string {
   return new URL(configured).origin;
 }
 
-function readStoredSecret(value: string): string {
-  return value.startsWith("enc:") ? decryptToken(value) : value;
+export function isGoogleCalendarPlatformConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CALENDAR_CLIENT_ID
+    && process.env.GOOGLE_CALENDAR_CLIENT_SECRET
+    && isEncryptionConfigured(),
+  );
 }
 
 export async function googleCalendarCredentials(tenantId: string, requireEnabled = true): Promise<CalendarCredentials> {
   const { data, error } = await supabaseAdmin.from("company_settings")
-    .select("google_calendar_enabled, google_client_id, google_client_secret")
+    .select("google_calendar_enabled")
     .eq("tenant_id", tenantId).eq("singleton_id", "default").maybeSingle();
   if (error) throw new Error(`Could not load Google Calendar settings: ${error.message}`);
   if (!data) throw new Error("Company settings are not configured.");
   if (requireEnabled && !data?.google_calendar_enabled) throw new Error("Google Calendar sync is not enabled.");
-  const clientId = String(data.google_client_id || "").trim();
-  const storedSecret = String(data.google_client_secret || "").trim();
-  if (!clientId || !storedSecret) throw new Error("Save a Google Client ID and Client Secret before connecting.");
-  if (!storedSecret.startsWith("enc:")) {
-    const encryptedSecret = encryptToken(storedSecret);
-    const { error: migrationError } = await supabaseAdmin.from("company_settings")
-      .update({ google_client_secret: encryptedSecret })
-      .eq("tenant_id", tenantId).eq("singleton_id", "default");
-    if (migrationError) throw new Error(`Could not secure Google Client Secret: ${migrationError.message}`);
+  const clientId = String(process.env.GOOGLE_CALENDAR_CLIENT_ID || "").trim();
+  const clientSecret = String(process.env.GOOGLE_CALENDAR_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret || !isEncryptionConfigured()) {
+    throw new Error("Google Calendar is not configured by the platform administrator.");
   }
   const origin = googleCalendarOrigin();
   return {
     clientId,
-    clientSecret: readStoredSecret(storedSecret),
+    clientSecret,
     origin,
     redirectUri: `${origin}/api/google/callback`,
   };
