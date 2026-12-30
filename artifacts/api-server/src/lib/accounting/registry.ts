@@ -52,12 +52,7 @@ export function getAllProviderInfo(): Array<{ key: string; displayName: string; 
     status: "available" as const,
   }));
 
-  const comingSoon = [
-    { key: "sage", displayName: "Sage", description: "Business accounting & payroll", status: "coming_soon" as const },
-    { key: "freeagent", displayName: "FreeAgent", description: "Accounting for freelancers & small businesses", status: "coming_soon" as const },
-  ];
-
-  return [...available, ...comingSoon];
+  return available;
 }
 
 export async function getActiveIntegration(tenantId: string): Promise<AccountingIntegrationRow | null> {

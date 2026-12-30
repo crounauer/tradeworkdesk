@@ -21,16 +21,12 @@ const PROVIDER_LOGOS: Record<string, string> = {
   zoho_invoice: "Z",
   xero: "X",
   quickbooks: "Q",
-  sage: "S",
-  freeagent: "F",
 };
 
 const PROVIDER_COLORS: Record<string, string> = {
   zoho_invoice: "bg-red-100 text-red-700",
   xero: "bg-blue-100 text-blue-700",
   quickbooks: "bg-green-100 text-green-700",
-  sage: "bg-emerald-100 text-emerald-700",
-  freeagent: "bg-purple-100 text-purple-700",
 };
 
 const ZOHO_DC_CONSOLE_URLS: Record<string, string> = {

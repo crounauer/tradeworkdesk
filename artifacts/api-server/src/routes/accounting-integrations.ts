@@ -395,8 +395,6 @@ router.get(
         zoho_invoice: "Zoho Invoice",
         xero: "Xero",
         quickbooks: "QuickBooks",
-        sage: "Sage",
-        freeagent: "FreeAgent",
       };
 
       const entries = (data || []).map((j) => ({
