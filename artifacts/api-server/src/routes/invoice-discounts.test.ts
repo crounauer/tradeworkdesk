@@ -382,6 +382,31 @@ test("quote editing is unchanged and does not gain invoice-only discounts", asyn
   assert.equal(writes.length, 0);
 });
 
+test("job invoice creation rejects invalid reuse flags before reading or writing records", async t => {
+  const { response, writes, reads } = await request(t, {
+    method: "post",
+    path: "/jobs/:id/create-internal-invoice",
+    body: { reuse_existing: "true" },
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "Invalid request body" });
+  assert.equal(reads.length, 0);
+  assert.equal(writes.length, 0);
+});
+
+test("job invoice creation scopes job lookup to the authenticated tenant", async t => {
+  const { response, writes, reads } = await request(t, {
+    method: "post",
+    path: "/jobs/:id/create-internal-invoice",
+    job: null,
+  });
+  assert.equal(response.status, 404);
+  assert.equal(writes.length, 0);
+  const jobRead = reads.find(url => url.pathname.endsWith("/jobs"));
+  assert.ok(jobRead);
+  assert.equal(jobRead.searchParams.get("tenant_id"), `eq.${tenantId}`);
+});
+
 test("refreshing a job invoice retains its discount and recalculates the deduction", async t => {
   const { response, writes } = await request(t, { method: "post", path: "/jobs/:id/create-internal-invoice" });
   assert.equal(response.status, 200, await response.clone().text());

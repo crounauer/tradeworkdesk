@@ -5,6 +5,255 @@
  * Boiler Service Technician API
  * OpenAPI spec version: 0.1.0
  */
+export interface ApiError {
+  error: string;
+}
+
+export interface CreateJobInternalInvoiceBody {
+  /** Reuse an already-issued invoice rather than only refreshing an existing draft. */
+  reuse_existing?: boolean;
+}
+
+export interface JobInternalInvoiceResult {
+  id: string;
+  invoice_number: string;
+  /** True when an existing draft was refreshed from the job. */
+  refreshed?: boolean;
+  /** True when an existing issued invoice was returned unchanged. */
+  reused?: boolean;
+}
+
+export type CreateInvoiceBodyType =
+  (typeof CreateInvoiceBodyType)[keyof typeof CreateInvoiceBodyType];
+
+export const CreateInvoiceBodyType = {
+  invoice: "invoice",
+  quote: "quote",
+} as const;
+
+/**
+ * @nullable
+ */
+export type CreateInvoiceBodyEstimatedDurationUnit =
+  | (typeof CreateInvoiceBodyEstimatedDurationUnit)[keyof typeof CreateInvoiceBodyEstimatedDurationUnit]
+  | null;
+
+export const CreateInvoiceBodyEstimatedDurationUnit = {
+  hours: "hours",
+  days: "days",
+} as const;
+
+/**
+ * @nullable
+ */
+export type CreateInvoiceBodyDiscountType =
+  | (typeof CreateInvoiceBodyDiscountType)[keyof typeof CreateInvoiceBodyDiscountType]
+  | null;
+
+export const CreateInvoiceBodyDiscountType = {
+  percentage: "percentage",
+  fixed: "fixed",
+} as const;
+
+export interface InvoiceLineItemInput {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  item_type?: string;
+  sort_order?: number;
+  /** @nullable */
+  serial_number?: string | null;
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  arrival_time?: string | null;
+  /** @nullable */
+  departure_time?: string | null;
+  /** @nullable */
+  hourly_rate?: number | null;
+  /** @nullable */
+  callout_fee?: number | null;
+  /** @nullable */
+  callout_rate_id?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  catalogue_item_id?: string | null;
+}
+
+/**
+ * Supply job_id or customer_id. Discounts are only supported when type is invoice.
+ */
+export type CreateInvoiceBody = unknown & {
+  job_id?: string;
+  customer_id?: string;
+  property_id?: string;
+  type?: CreateInvoiceBodyType;
+  line_items?: InvoiceLineItemInput[];
+  issue_date?: string;
+  due_date?: string;
+  expiry_date?: string;
+  notes?: string;
+  customer_notes?: string;
+  works_order?: string;
+  /**
+   * @exclusiveMinimum 0
+   * @nullable
+   */
+  estimated_duration_value?: number | null;
+  /** @nullable */
+  estimated_duration_unit?: CreateInvoiceBodyEstimatedDurationUnit;
+  vat_rate?: number;
+  /** @nullable */
+  discount_type?: CreateInvoiceBodyDiscountType;
+  discount_value?: number;
+};
+
+export type InvoiceLineItem = InvoiceLineItemInput & {
+  id: string;
+  invoice_id: string;
+  tenant_id: string;
+  total: number;
+};
+
+export interface InvoicePayment {
+  id: string;
+  invoice_id: string;
+  tenant_id: string;
+  amount: number;
+  payment_date: string;
+  /** @nullable */
+  payment_method?: string | null;
+  /** @nullable */
+  payment_reference?: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type InvoiceCustomer = {
+  /** @nullable */
+  business_name?: string | null;
+  first_name?: string;
+  last_name?: string;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  mobile?: string | null;
+  /** @nullable */
+  address_line1?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  postcode?: string | null;
+} | null;
+
+/**
+ * @nullable
+ */
+export type InvoiceProperty = {
+  id?: string;
+  /** @nullable */
+  address_line1?: string | null;
+  /** @nullable */
+  address_line2?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  county?: string | null;
+  /** @nullable */
+  postcode?: string | null;
+} | null;
+
+/**
+ * @nullable
+ */
+export type InvoiceJob = {
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  scheduled_date?: string | null;
+  /** @nullable */
+  job_type?: string | null;
+  /** @nullable */
+  property_id?: string | null;
+  /** @nullable */
+  property_address?: {
+    /** @nullable */
+    address_line1?: string | null;
+    /** @nullable */
+    city?: string | null;
+    /** @nullable */
+    postcode?: string | null;
+  } | null;
+} | null;
+
+export type InvoiceRecordType =
+  (typeof InvoiceRecordType)[keyof typeof InvoiceRecordType];
+
+export const InvoiceRecordType = {
+  invoice: "invoice",
+  quote: "quote",
+} as const;
+
+export interface InvoiceRecord {
+  id: string;
+  tenant_id?: string;
+  /** @nullable */
+  job_id?: string | null;
+  /** @nullable */
+  property_id?: string | null;
+  customer_id: string;
+  type: InvoiceRecordType;
+  status: string;
+  invoice_number: string;
+  issue_date: string;
+  /** @nullable */
+  due_date?: string | null;
+  /** @nullable */
+  expiry_date?: string | null;
+  currency?: string;
+  subtotal?: number;
+  vat_rate?: number;
+  vat_amount?: number;
+  total: number;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  customer_notes?: string | null;
+  line_items?: InvoiceLineItem[];
+  payments?: InvoicePayment[];
+  customer?: InvoiceCustomer | null;
+  property?: InvoiceProperty | null;
+  job?: InvoiceJob | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateJobFromQuoteBody {
+  property_id: string;
+  scheduled_date: string;
+  /** @pattern ^([01]?[0-9]|2[0-3]):[0-5][0-9]$ */
+  scheduled_time?: string;
+  service_catalogue_id?: string;
+  assigned_technician_id?: string;
+  description?: string;
+  /** Must only be true after an authorized user approves proceeding despite the scheduling conflict. */
+  allow_job_clash?: boolean;
+}
+
+export interface CreatedJobFromQuote {
+  job_id: string;
+  job_ref?: string;
+}
+
+export interface BookingSlot {
+  start: string;
+  end: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -15,6 +264,7 @@ export const ProfileRole = {
   admin: "admin",
   office_staff: "office_staff",
   technician: "technician",
+  super_admin: "super_admin",
   bookkeeper: "bookkeeper",
   accountant: "accountant",
 } as const;
@@ -72,6 +322,12 @@ export interface Customer {
   longitude?: number | null;
 }
 
+export type PropertyTenantContactsItem = {
+  name?: string;
+  email?: string;
+  phone?: string;
+};
+
 export interface Property {
   id: string;
   customer_id: string;
@@ -93,7 +349,8 @@ export interface Property {
   tenant_email?: string | null;
   /** @nullable */
   tenant_phone?: string | null;
-  tenant_contacts?: Array<{ name?: string; email?: string; phone?: string }> | null;
+  /** @nullable */
+  tenant_contacts?: PropertyTenantContactsItem[] | null;
   /** @nullable */
   access_notes?: string | null;
   /** @nullable */
@@ -106,15 +363,15 @@ export interface Property {
   tank_location?: string | null;
   /** @nullable */
   notes?: string | null;
-  /** @nullable */
-  latitude?: number | null;
-  /** @nullable */
-  longitude?: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
   /** @nullable */
   customer_name?: string | null;
+  /** @nullable */
+  latitude?: number | null;
+  /** @nullable */
+  longitude?: number | null;
 }
 
 export type CustomerDetail = Customer & {
@@ -171,6 +428,19 @@ export interface UpdateCustomerBody {
   is_active?: boolean;
 }
 
+/**
+ * @nullable
+ */
+export type ApplianceBurnerStage =
+  | (typeof ApplianceBurnerStage)[keyof typeof ApplianceBurnerStage]
+  | null;
+
+export const ApplianceBurnerStage = {
+  single: "single",
+  two: "two",
+  fully_modulating: "fully_modulating",
+} as const;
+
 export interface Appliance {
   id: string;
   property_id: string;
@@ -196,7 +466,8 @@ export interface Appliance {
   burner_make?: string | null;
   /** @nullable */
   burner_model?: string | null;
-  burner_stage?: "single" | "two" | "fully_modulating" | null;
+  /** @nullable */
+  burner_stage?: ApplianceBurnerStage;
   /** @nullable */
   nozzle_size?: string | null;
   /** @nullable */
@@ -216,9 +487,10 @@ export interface Appliance {
   property_address?: string | null;
 }
 
-export type JobJobType = (typeof JobJobType)[keyof typeof JobJobType];
+export type JobBaseJobType =
+  (typeof JobBaseJobType)[keyof typeof JobBaseJobType];
 
-export const JobJobType = {
+export const JobBaseJobType = {
   service: "service",
   breakdown: "breakdown",
   installation: "installation",
@@ -226,9 +498,9 @@ export const JobJobType = {
   follow_up: "follow_up",
 } as const;
 
-export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];
+export type JobBaseStatus = (typeof JobBaseStatus)[keyof typeof JobBaseStatus];
 
-export const JobStatus = {
+export const JobBaseStatus = {
   scheduled: "scheduled",
   in_progress: "in_progress",
   completed: "completed",
@@ -239,16 +511,34 @@ export const JobStatus = {
   follow_up_scheduled: "follow_up_scheduled",
 } as const;
 
-export type JobPriority = (typeof JobPriority)[keyof typeof JobPriority];
+export type JobBasePriority =
+  (typeof JobBasePriority)[keyof typeof JobBasePriority];
 
-export const JobPriority = {
+export const JobBasePriority = {
   low: "low",
   medium: "medium",
   high: "high",
   urgent: "urgent",
 } as const;
 
-export interface Job {
+/**
+ * @nullable
+ */
+export type JobBaseFuelCategory =
+  | (typeof JobBaseFuelCategory)[keyof typeof JobBaseFuelCategory]
+  | null;
+
+export const JobBaseFuelCategory = {
+  gas: "gas",
+  oil: "oil",
+  heat_pump: "heat_pump",
+  general: "general",
+} as const;
+
+/**
+ * Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.
+ */
+export interface JobBase {
   id: string;
   customer_id: string;
   property_id: string;
@@ -256,9 +546,9 @@ export interface Job {
   appliance_id?: string | null;
   /** @nullable */
   assigned_technician_id?: string | null;
-  job_type: JobJobType;
-  status: JobStatus;
-  priority: JobPriority;
+  job_type: JobBaseJobType;
+  status: JobBaseStatus;
+  priority: JobBasePriority;
   scheduled_date: string;
   /** @nullable */
   scheduled_end_date?: string | null;
@@ -268,9 +558,17 @@ export interface Job {
   estimated_duration?: number | null;
   /** @nullable */
   description?: string | null;
-  /** @nullable */
-  notes?: string | null;
   is_active: boolean;
+  /** @nullable */
+  fuel_category?: JobBaseFuelCategory;
+  /** @nullable */
+  is_in_progress?: boolean | null;
+  /** @nullable */
+  is_awaiting_parts?: boolean | null;
+  /** @nullable */
+  arrival_time?: string | null;
+  /** @nullable */
+  departure_time?: string | null;
   /** @nullable */
   external_invoice_id?: string | null;
   /** @nullable */
@@ -281,32 +579,13 @@ export interface Job {
   updated_at: string;
 }
 
-export type JobListItem = Job & {
-  /** @nullable */
-  customer_name?: string | null;
-  /** @nullable */
-  property_address?: string | null;
-  /** @nullable */
-  technician_name?: string | null;
-  /** @nullable */
-  job_type_name?: string | null;
-  /** @nullable */
-  property_latitude?: number | null;
-  /** @nullable */
-  property_longitude?: number | null;
-  /** @nullable */
-  property_postcode?: string | null;
-  /**
-   * Work completed summary from the job's service record, if any.
-   * @nullable
-   */
-  work_completed?: string | null;
-  parts_used?: JobPart[];
-};
+/**
+ * @nullable
+ */
+export type JobPartStatus =
+  | (typeof JobPartStatus)[keyof typeof JobPartStatus]
+  | null;
 
-export type JobPartStatus = (typeof JobPartStatus)[keyof typeof JobPartStatus];
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
 export const JobPartStatus = {
   fitted: "fitted",
   to_order: "to_order",
@@ -322,13 +601,48 @@ export interface JobPart {
   /** @nullable */
   unit_price?: number | null;
   /** @nullable */
-  status?: JobPartStatus | null;
+  status?: JobPartStatus;
 }
+
+export type JobListItem = JobBase & {
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  latitude?: number | null;
+  /** @nullable */
+  longitude?: number | null;
+  /** @nullable */
+  property_postcode?: string | null;
+  /** @nullable */
+  property_latitude?: number | null;
+  /** @nullable */
+  property_longitude?: number | null;
+  /** @nullable */
+  customer_name?: string | null;
+  /** @nullable */
+  property_address?: string | null;
+  /** @nullable */
+  technician_name?: string | null;
+  /** @nullable */
+  job_type_name?: string | null;
+  /**
+   * Work completed summary from the job's service record, if any.
+   * @nullable
+   */
+  work_completed?: string | null;
+  parts_used?: JobPart[];
+};
 
 export type PropertyDetail = Property & {
   customer?: Customer;
   appliances?: Appliance[];
   recent_jobs?: JobListItem[];
+};
+
+export type CreatePropertyBodyTenantContactsItem = {
+  name?: string;
+  email?: string;
+  phone?: string;
 };
 
 export interface CreatePropertyBody {
@@ -343,7 +657,7 @@ export interface CreatePropertyBody {
   tenant_name?: string;
   tenant_email?: string;
   tenant_phone?: string;
-  tenant_contacts?: Array<{ name?: string; email?: string; phone?: string }>;
+  tenant_contacts?: CreatePropertyBodyTenantContactsItem[];
   access_notes?: string;
   parking_notes?: string;
   boiler_location?: string;
@@ -353,6 +667,12 @@ export interface CreatePropertyBody {
   latitude?: number;
   longitude?: number;
 }
+
+export type UpdatePropertyBodyTenantContactsItem = {
+  name?: string;
+  email?: string;
+  phone?: string;
+};
 
 export interface UpdatePropertyBody {
   customer_id?: string;
@@ -369,13 +689,6 @@ export interface UpdatePropertyBody {
   /** @nullable */
   occupancy_type?: string | null;
   /** @nullable */
-  tenant_name?: string | null;
-  /** @nullable */
-  tenant_email?: string | null;
-  /** @nullable */
-  tenant_phone?: string | null;
-  tenant_contacts?: Array<{ name?: string; email?: string; phone?: string }> | null;
-  /** @nullable */
   access_notes?: string | null;
   /** @nullable */
   parking_notes?: string | null;
@@ -388,6 +701,14 @@ export interface UpdatePropertyBody {
   /** @nullable */
   notes?: string | null;
   /** @nullable */
+  tenant_name?: string | null;
+  /** @nullable */
+  tenant_email?: string | null;
+  /** @nullable */
+  tenant_phone?: string | null;
+  /** @nullable */
+  tenant_contacts?: UpdatePropertyBodyTenantContactsItem[] | null;
+  /** @nullable */
   latitude?: number | null;
   /** @nullable */
   longitude?: number | null;
@@ -398,6 +719,15 @@ export type ApplianceDetail = Appliance & {
   property?: Property;
   recent_jobs?: JobListItem[];
 };
+
+export type CreateApplianceBodyBurnerStage =
+  (typeof CreateApplianceBodyBurnerStage)[keyof typeof CreateApplianceBodyBurnerStage];
+
+export const CreateApplianceBodyBurnerStage = {
+  single: "single",
+  two: "two",
+  fully_modulating: "fully_modulating",
+} as const;
 
 export interface CreateApplianceBody {
   property_id: string;
@@ -412,7 +742,7 @@ export interface CreateApplianceBody {
   warranty_expiry?: string;
   burner_make?: string;
   burner_model?: string;
-  burner_stage?: "single" | "two" | "fully_modulating";
+  burner_stage?: CreateApplianceBodyBurnerStage;
   nozzle_size?: string;
   pump_pressure?: string;
   controls?: string;
@@ -420,6 +750,19 @@ export interface CreateApplianceBody {
   next_service_due?: string;
   notes?: string;
 }
+
+/**
+ * @nullable
+ */
+export type UpdateApplianceBodyBurnerStage =
+  | (typeof UpdateApplianceBodyBurnerStage)[keyof typeof UpdateApplianceBodyBurnerStage]
+  | null;
+
+export const UpdateApplianceBodyBurnerStage = {
+  single: "single",
+  two: "two",
+  fully_modulating: "fully_modulating",
+} as const;
 
 export interface UpdateApplianceBody {
   /** Move the appliance to another property belonging to the same customer. */
@@ -448,7 +791,8 @@ export interface UpdateApplianceBody {
   burner_make?: string | null;
   /** @nullable */
   burner_model?: string | null;
-  burner_stage?: "single" | "two" | "fully_modulating" | null;
+  /** @nullable */
+  burner_stage?: UpdateApplianceBodyBurnerStage;
   /** @nullable */
   nozzle_size?: string | null;
   /** @nullable */
@@ -463,6 +807,36 @@ export interface UpdateApplianceBody {
   notes?: string | null;
   is_active?: boolean;
 }
+
+export type Job = JobBase & {
+  /** @nullable */
+  notes?: string | null;
+};
+
+export interface ListJobsPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface ListJobsResponse {
+  jobs: JobListItem[];
+  pagination: ListJobsPagination;
+}
+
+/**
+ * @nullable
+ */
+export type JobDetailCustomerConfirmationStatus =
+  | (typeof JobDetailCustomerConfirmationStatus)[keyof typeof JobDetailCustomerConfirmationStatus]
+  | null;
+
+export const JobDetailCustomerConfirmationStatus = {
+  pending: "pending",
+  confirmed: "confirmed",
+  change_requested: "change_requested",
+} as const;
 
 /**
  * @nullable
@@ -481,8 +855,10 @@ export const ServiceRecordApplianceClassification = {
 export interface ServiceRecord {
   id: string;
   job_id: string;
+  /** @nullable */
   appliance_id?: string | null;
   technician_id: string;
+  /** @nullable */
   modulation_readings?: string | null;
   /** @nullable */
   arrival_time?: string | null;
@@ -516,72 +892,6 @@ export interface ServiceRecord {
   nozzle_size_fitted?: string | null;
   /** @nullable */
   oil_pressure?: string | null;
-  /** @nullable */
-  appliance_make?: string | null;
-  /** @nullable */
-  appliance_manufacturer_date?: string | null;
-  /** @nullable */
-  appliance_model?: string | null;
-  /** @nullable */
-  appliance_serial?: string | null;
-  /** @nullable */
-  appliance_type?: string | null;
-  /** @nullable */
-  appliance_output?: string | null;
-  /** @nullable */
-  appliance_location_within_property?: string | null;
-  /** @nullable */
-  burner_make_model?: string | null;
-  /** @nullable */
-  fuel_supply_type_details?: string | null;
-  /** @nullable */
-  burner_oring?: string | null;
-  heat_exchanger_cleaned_tb?: boolean;
-  /** @nullable */
-  heat_exchanger_turbulators?: string | null;
-  /** @nullable */
-  blast_nozzle_size?: string | null;
-  blast_nozzle_replaced?: boolean;
-  blast_electrode_settings_checked?: boolean;
-  /** @nullable */
-  blast_electrode_settings_text?: string | null;
-  blast_oring_replaced?: boolean;
-  /** @nullable */
-  electronics_controlbox?: string | null;
-  /** @nullable */
-  capacitor_value?: string | null;
-  /** @nullable */
-  capacitor_actual_reading?: string | null;
-  /** @nullable */
-  motor_text?: string | null;
-  /** @nullable */
-  solenoid_notes?: string | null;
-  /** @nullable */
-  control_panel_notes?: string | null;
-  /** @nullable */
-  prv_notes?: string | null;
-  /** @nullable */
-  oil_hoses_notes?: string | null;
-  /** @nullable */
-  combustion_chamber_baffles?: string | null;
-  /** @nullable */
-  rope_seal_gasket_comments?: string | null;
-  condensate_cleaned_tb?: boolean;
-  /** @nullable */
-  condensate_condition?: string | null;
-  /** @nullable */
-  oil_pump_pressure?: string | null;
-  solenoid_checked?: boolean;
-  /** @nullable */
-  electrodes_condition?: string | null;
-  /** @nullable */
-  electrode_settings?: string | null;
-  /** @nullable */
-  air_setting?: string | null;
-  /** @nullable */
-  blast_tube_condition?: string | null;
-  /** @nullable */
-  overall_condition_remarks?: string | null;
   electrodes_checked?: boolean;
   electrodes_replaced?: boolean;
   filter_checked?: boolean;
@@ -652,398 +962,6 @@ export interface ServiceRecord {
   pilot_checked?: boolean;
   ignition_checked?: boolean;
   gas_pressure_checked?: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface BreakdownReport {
-  id: string;
-  job_id: string;
-  technician_id: string;
-  /** @nullable */
-  reported_fault?: string | null;
-  /** @nullable */
-  symptoms?: string | null;
-  /** @nullable */
-  diagnostics_performed?: string | null;
-  /** @nullable */
-  findings?: string | null;
-  /** @nullable */
-  parts_required?: string | null;
-  /** @nullable */
-  temporary_fix?: string | null;
-  /** @nullable */
-  permanent_fix?: string | null;
-  appliance_safe?: boolean;
-  return_visit_required?: boolean;
-  /** @nullable */
-  return_visit_notes?: string | null;
-  /** @nullable */
-  additional_notes?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface JobNote {
-  id: string;
-  job_id: string;
-  author_id: string;
-  content: string;
-  /** @nullable */
-  author_name?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface FileAttachment {
-  id: string;
-  file_name: string;
-  file_type: string;
-  /** @nullable */
-  file_size?: number | null;
-  storage_path: string;
-  /** @nullable */
-  thumbnail_storage_path?: string | null;
-  entity_type: string;
-  entity_id: string;
-  /** @nullable */
-  uploaded_by?: string | null;
-  /** @nullable */
-  description?: string | null;
-  created_at: string;
-  /** @nullable */
-  signed_url?: string | null;
-  /** @nullable */
-  thumbnail_signed_url?: string | null;
-}
-
-export type SignatureSignerType =
-  (typeof SignatureSignerType)[keyof typeof SignatureSignerType];
-
-export const SignatureSignerType = {
-  technician: "technician",
-  customer: "customer",
-} as const;
-
-export interface Signature {
-  id: string;
-  job_id: string;
-  signer_type: SignatureSignerType;
-  signer_name: string;
-  storage_path: string;
-  signed_at: string;
-  created_at: string;
-  /** @nullable */
-  signed_url?: string | null;
-}
-
-export type JobDetail = Job & {
-  customer?: Customer;
-  property?: Property;
-  appliance?: Appliance;
-  technician?: Profile;
-  service_record?: ServiceRecord;
-  breakdown_report?: BreakdownReport;
-  notes?: JobNote[];
-  files?: FileAttachment[];
-  signatures?: Signature[];
-};
-
-export type CreateJobBodyJobType =
-  (typeof CreateJobBodyJobType)[keyof typeof CreateJobBodyJobType];
-
-export const CreateJobBodyJobType = {
-  service: "service",
-  breakdown: "breakdown",
-  installation: "installation",
-  inspection: "inspection",
-  follow_up: "follow_up",
-} as const;
-
-export type CreateJobBodyPriority =
-  (typeof CreateJobBodyPriority)[keyof typeof CreateJobBodyPriority];
-
-export const CreateJobBodyPriority = {
-  low: "low",
-  medium: "medium",
-  high: "high",
-  urgent: "urgent",
-} as const;
-
-export interface CreateJobBody {
-  customer_id: string;
-  property_id: string;
-  appliance_id?: string;
-  assigned_technician_id?: string;
-  job_type: CreateJobBodyJobType;
-  job_type_id?: number;
-  priority?: CreateJobBodyPriority;
-  scheduled_date: string;
-  /** @nullable */
-  scheduled_end_date?: string | null;
-  scheduled_time?: string;
-  estimated_duration?: number;
-  description?: string;
-  notes?: string;
-}
-
-export type JobTypeCategory = "service" | "breakdown" | "installation" | "inspection" | "follow_up";
-
-export interface JobType {
-  id: number;
-  tenant_id: string;
-  name: string;
-  slug: string;
-  category: JobTypeCategory;
-  color: string;
-  default_duration_minutes?: number | null;
-  is_active: boolean;
-  is_default: boolean;
-  sort_order: number;
-  created_at: string;
-}
-
-export interface CreateJobTypeBody {
-  name: string;
-  category: JobTypeCategory;
-  color?: string;
-  default_duration_minutes?: number;
-}
-
-export interface UpdateJobTypeBody {
-  name?: string;
-  category?: JobTypeCategory;
-  color?: string;
-  default_duration_minutes?: number | null;
-  is_active?: boolean;
-  sort_order?: number;
-}
-
-export type UpdateJobBodyJobType =
-  (typeof UpdateJobBodyJobType)[keyof typeof UpdateJobBodyJobType];
-
-export const UpdateJobBodyJobType = {
-  service: "service",
-  breakdown: "breakdown",
-  installation: "installation",
-  inspection: "inspection",
-  follow_up: "follow_up",
-} as const;
-
-export type UpdateJobBodyStatus =
-  (typeof UpdateJobBodyStatus)[keyof typeof UpdateJobBodyStatus];
-
-export const UpdateJobBodyStatus = {
-  scheduled: "scheduled",
-  in_progress: "in_progress",
-  completed: "completed",
-  cancelled: "cancelled",
-  requires_follow_up: "requires_follow_up",
-  awaiting_parts: "awaiting_parts",
-  invoiced: "invoiced",
-  follow_up_scheduled: "follow_up_scheduled",
-} as const;
-
-export type UpdateJobBodyPriority =
-  (typeof UpdateJobBodyPriority)[keyof typeof UpdateJobBodyPriority];
-
-export const UpdateJobBodyPriority = {
-  low: "low",
-  medium: "medium",
-  high: "high",
-  urgent: "urgent",
-} as const;
-
-export interface UpdateJobBody {
-  customer_id?: string;
-  property_id?: string;
-  /** @nullable */
-  appliance_id?: string | null;
-  /** @nullable */
-  assigned_technician_id?: string | null;
-  job_type?: UpdateJobBodyJobType;
-  status?: UpdateJobBodyStatus;
-  priority?: UpdateJobBodyPriority;
-  scheduled_date?: string;
-  /** @nullable */
-  scheduled_end_date?: string | null;
-  /** @nullable */
-  scheduled_time?: string | null;
-  /** @nullable */
-  estimated_duration?: number | null;
-  /** @nullable */
-  description?: string | null;
-  /** @nullable */
-  notes?: string | null;
-}
-
-export type CreateServiceRecordBodyApplianceClassification =
-  (typeof CreateServiceRecordBodyApplianceClassification)[keyof typeof CreateServiceRecordBodyApplianceClassification];
-
-export const CreateServiceRecordBodyApplianceClassification = {
-  safe: "safe",
-  at_risk: "at_risk",
-  immediately_dangerous: "immediately_dangerous",
-  not_to_current_standards: "not_to_current_standards",
-} as const;
-
-export interface CreateServiceRecordBody {
-  job_id: string;
-  appliance_id?: string | null;
-  technician_id: string;
-  modulation_readings?: string;
-  arrival_time?: string;
-  departure_time?: string;
-  visual_inspection?: string;
-  appliance_condition?: string;
-  flue_inspection?: string;
-  combustion_co2?: string;
-  combustion_co?: string;
-  combustion_o2?: string;
-  combustion_temp?: string;
-  combustion_efficiency?: string;
-  smoke_test?: string;
-  smoke_number?: string;
-  burner_cleaned?: boolean;
-  heat_exchanger_cleaned?: boolean;
-  nozzle_checked?: boolean;
-  nozzle_replaced?: boolean;
-  nozzle_size_fitted?: string;
-  oil_pressure?: string;
-  appliance_make?: string;
-  appliance_manufacturer_date?: string;
-  appliance_model?: string;
-  appliance_serial?: string;
-  appliance_type?: string;
-  appliance_output?: string;
-  appliance_location_within_property?: string;
-  burner_make_model?: string;
-  fuel_supply_type_details?: string;
-  burner_oring?: string;
-  heat_exchanger_cleaned_tb?: boolean;
-  heat_exchanger_turbulators?: string;
-  blast_nozzle_size?: string;
-  blast_nozzle_replaced?: boolean;
-  blast_electrode_settings_checked?: boolean;
-  blast_electrode_settings_text?: string;
-  blast_oring_replaced?: boolean;
-  electronics_controlbox?: string;
-  capacitor_value?: string;
-  capacitor_actual_reading?: string;
-  motor_text?: string;
-  solenoid_notes?: string;
-  control_panel_notes?: string;
-  prv_notes?: string;
-  oil_hoses_notes?: string;
-  combustion_chamber_baffles?: string;
-  rope_seal_gasket_comments?: string;
-  condensate_cleaned_tb?: boolean;
-  condensate_condition?: string;
-  oil_pump_pressure?: string;
-  solenoid_checked?: boolean;
-  electrodes_condition?: string;
-  electrode_settings?: string;
-  air_setting?: string;
-  blast_tube_condition?: string;
-  overall_condition_remarks?: string;
-  electrodes_checked?: boolean;
-  electrodes_replaced?: boolean;
-  filter_checked?: boolean;
-  filter_cleaned?: boolean;
-  filter_replaced?: boolean;
-  oil_line_checked?: boolean;
-  fire_valve_checked?: boolean;
-  seals_gaskets_checked?: boolean;
-  seals_gaskets_replaced?: boolean;
-  controls_checked?: boolean;
-  thermostat_checked?: boolean;
-  safety_devices_checked?: boolean;
-  safety_devices_notes?: string;
-  leaks_found?: boolean;
-  leaks_details?: string;
-  defects_found?: boolean;
-  defects_details?: string;
-  advisories?: string;
-  parts_required?: string;
-  work_completed?: string;
-  appliance_safe?: boolean;
-  follow_up_required?: boolean;
-  follow_up_notes?: string;
-  next_service_due?: string;
-  additional_notes?: string;
-  gas_tightness_pass?: boolean;
-  gas_standing_pressure?: string;
-  gas_working_pressure?: string;
-  gas_operating_pressure?: string;
-  gas_burner_pressure?: string;
-  gas_heat_input?: string;
-  co_co2_ratio?: string;
-  flue_spillage_test?: string;
-  ventilation_adequate?: boolean;
-  gas_meter_type?: string;
-  gas_safe_engineer_id?: string;
-  cp12_certificate_number?: string;
-  landlord_certificate?: boolean;
-  appliance_classification?: CreateServiceRecordBodyApplianceClassification;
-  warning_notice_issued?: boolean;
-  warning_notice_type?: string;
-  warning_notice_details?: string;
-  customer_warned?: boolean;
-  gas_valve_checked?: boolean;
-  injectors_checked?: boolean;
-  pilot_checked?: boolean;
-  ignition_checked?: boolean;
-  gas_pressure_checked?: boolean;
-}
-
-/**
- * @nullable
- */
-export type UpdateServiceRecordBodyApplianceClassification =
-  | (typeof UpdateServiceRecordBodyApplianceClassification)[keyof typeof UpdateServiceRecordBodyApplianceClassification]
-  | null;
-
-export const UpdateServiceRecordBodyApplianceClassification = {
-  safe: "safe",
-  at_risk: "at_risk",
-  immediately_dangerous: "immediately_dangerous",
-  not_to_current_standards: "not_to_current_standards",
-} as const;
-
-export interface UpdateServiceRecordBody {
-  modulation_readings?: string | null;
-  /** @nullable */
-  arrival_time?: string | null;
-  /** @nullable */
-  departure_time?: string | null;
-  /** @nullable */
-  visual_inspection?: string | null;
-  /** @nullable */
-  appliance_condition?: string | null;
-  /** @nullable */
-  flue_inspection?: string | null;
-  /** @nullable */
-  combustion_co2?: string | null;
-  /** @nullable */
-  combustion_co?: string | null;
-  /** @nullable */
-  combustion_o2?: string | null;
-  /** @nullable */
-  combustion_temp?: string | null;
-  /** @nullable */
-  combustion_efficiency?: string | null;
-  /** @nullable */
-  smoke_test?: string | null;
-  /** @nullable */
-  smoke_number?: string | null;
-  burner_cleaned?: boolean;
-  heat_exchanger_cleaned?: boolean;
-  nozzle_checked?: boolean;
-  nozzle_replaced?: boolean;
-  /** @nullable */
-  nozzle_size_fitted?: string | null;
-  /** @nullable */
-  oil_pressure?: string | null;
   /** @nullable */
   appliance_make?: string | null;
   /** @nullable */
@@ -1110,6 +1028,485 @@ export interface UpdateServiceRecordBody {
   blast_tube_condition?: string | null;
   /** @nullable */
   overall_condition_remarks?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BreakdownReport {
+  id: string;
+  job_id: string;
+  technician_id: string;
+  /** @nullable */
+  reported_fault?: string | null;
+  /** @nullable */
+  symptoms?: string | null;
+  /** @nullable */
+  diagnostics_performed?: string | null;
+  /** @nullable */
+  findings?: string | null;
+  /** @nullable */
+  parts_required?: string | null;
+  /** @nullable */
+  temporary_fix?: string | null;
+  /** @nullable */
+  permanent_fix?: string | null;
+  appliance_safe?: boolean;
+  return_visit_required?: boolean;
+  /** @nullable */
+  return_visit_notes?: string | null;
+  /** @nullable */
+  additional_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobNote {
+  id: string;
+  job_id: string;
+  author_id: string;
+  content: string;
+  /** @nullable */
+  author_name?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FileAttachment {
+  id: string;
+  file_name: string;
+  file_type: string;
+  /** @nullable */
+  file_size?: number | null;
+  storage_path: string;
+  entity_type: string;
+  entity_id: string;
+  /** @nullable */
+  uploaded_by?: string | null;
+  /** @nullable */
+  description?: string | null;
+  created_at: string;
+  /** @nullable */
+  signed_url?: string | null;
+  /** @nullable */
+  thumbnail_storage_path?: string | null;
+  /** @nullable */
+  thumbnail_signed_url?: string | null;
+  /** @nullable */
+  note_id?: string | null;
+}
+
+export type SignatureSignerType =
+  (typeof SignatureSignerType)[keyof typeof SignatureSignerType];
+
+export const SignatureSignerType = {
+  technician: "technician",
+  customer: "customer",
+} as const;
+
+export interface Signature {
+  id: string;
+  job_id: string;
+  signer_type: SignatureSignerType;
+  signer_name: string;
+  storage_path: string;
+  signed_at: string;
+  created_at: string;
+  /** @nullable */
+  signed_url?: string | null;
+}
+
+export type JobDetail = JobBase & {
+  /** @nullable */
+  customer_confirmation_status?: JobDetailCustomerConfirmationStatus;
+  /** @nullable */
+  customer_confirmed_at?: string | null;
+  /** @nullable */
+  customer_change_requested_at?: string | null;
+  /** @nullable */
+  from_quote_id?: string | null;
+  customer?: Customer;
+  property?: Property;
+  appliance?: Appliance;
+  technician?: Profile;
+  service_record?: ServiceRecord;
+  breakdown_report?: BreakdownReport;
+  notes?: JobNote[];
+  files?: FileAttachment[];
+  signatures?: Signature[];
+};
+
+export type CreateJobBodyJobType =
+  (typeof CreateJobBodyJobType)[keyof typeof CreateJobBodyJobType];
+
+export const CreateJobBodyJobType = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+  follow_up: "follow_up",
+} as const;
+
+/**
+ * @nullable
+ */
+export type CreateJobBodyFuelCategory =
+  | (typeof CreateJobBodyFuelCategory)[keyof typeof CreateJobBodyFuelCategory]
+  | null;
+
+export const CreateJobBodyFuelCategory = {
+  gas: "gas",
+  oil: "oil",
+  heat_pump: "heat_pump",
+  general: "general",
+} as const;
+
+export type CreateJobBodyPriority =
+  (typeof CreateJobBodyPriority)[keyof typeof CreateJobBodyPriority];
+
+export const CreateJobBodyPriority = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  urgent: "urgent",
+} as const;
+
+export interface CreateJobBody {
+  customer_id: string;
+  property_id: string;
+  appliance_id?: string;
+  assigned_technician_id?: string;
+  job_type: CreateJobBodyJobType;
+  /**
+   * Optional ID of a custom job type defined for this tenant
+   * @exclusiveMinimum 0
+   */
+  job_type_id?: number;
+  /** @nullable */
+  fuel_category?: CreateJobBodyFuelCategory;
+  priority?: CreateJobBodyPriority;
+  scheduled_date: string;
+  /** @nullable */
+  scheduled_end_date?: string | null;
+  scheduled_time?: string;
+  estimated_duration?: number;
+  description?: string;
+  notes?: string;
+}
+
+export type JobTypeCategory =
+  (typeof JobTypeCategory)[keyof typeof JobTypeCategory];
+
+export const JobTypeCategory = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+  follow_up: "follow_up",
+} as const;
+
+export interface JobType {
+  id: number;
+  tenant_id: string;
+  name: string;
+  slug: string;
+  category: JobTypeCategory;
+  color: string;
+  /** @nullable */
+  default_duration_minutes?: number | null;
+  is_active: boolean;
+  is_default: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export type CreateJobTypeBodyCategory =
+  (typeof CreateJobTypeBodyCategory)[keyof typeof CreateJobTypeBodyCategory];
+
+export const CreateJobTypeBodyCategory = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+  follow_up: "follow_up",
+} as const;
+
+export interface CreateJobTypeBody {
+  name: string;
+  category: CreateJobTypeBodyCategory;
+  color?: string;
+  default_duration_minutes?: number;
+}
+
+export type UpdateJobTypeBodyCategory =
+  (typeof UpdateJobTypeBodyCategory)[keyof typeof UpdateJobTypeBodyCategory];
+
+export const UpdateJobTypeBodyCategory = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+  follow_up: "follow_up",
+} as const;
+
+export interface UpdateJobTypeBody {
+  name?: string;
+  category?: UpdateJobTypeBodyCategory;
+  color?: string;
+  /** @nullable */
+  default_duration_minutes?: number | null;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export type UpdateJobBodyJobType =
+  (typeof UpdateJobBodyJobType)[keyof typeof UpdateJobBodyJobType];
+
+export const UpdateJobBodyJobType = {
+  service: "service",
+  breakdown: "breakdown",
+  installation: "installation",
+  inspection: "inspection",
+  follow_up: "follow_up",
+} as const;
+
+export type UpdateJobBodyStatus =
+  (typeof UpdateJobBodyStatus)[keyof typeof UpdateJobBodyStatus];
+
+export const UpdateJobBodyStatus = {
+  scheduled: "scheduled",
+  in_progress: "in_progress",
+  completed: "completed",
+  cancelled: "cancelled",
+  requires_follow_up: "requires_follow_up",
+  awaiting_parts: "awaiting_parts",
+  invoiced: "invoiced",
+  follow_up_scheduled: "follow_up_scheduled",
+} as const;
+
+export type UpdateJobBodyPriority =
+  (typeof UpdateJobBodyPriority)[keyof typeof UpdateJobBodyPriority];
+
+export const UpdateJobBodyPriority = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  urgent: "urgent",
+} as const;
+
+/**
+ * @nullable
+ */
+export type UpdateJobBodyFuelCategory =
+  | (typeof UpdateJobBodyFuelCategory)[keyof typeof UpdateJobBodyFuelCategory]
+  | null;
+
+export const UpdateJobBodyFuelCategory = {
+  gas: "gas",
+  oil: "oil",
+  heat_pump: "heat_pump",
+  general: "general",
+} as const;
+
+export interface UpdateJobBody {
+  customer_id?: string;
+  property_id?: string;
+  /** @nullable */
+  appliance_id?: string | null;
+  /** @nullable */
+  assigned_technician_id?: string | null;
+  job_type?: UpdateJobBodyJobType;
+  status?: UpdateJobBodyStatus;
+  priority?: UpdateJobBodyPriority;
+  scheduled_date?: string;
+  /** @nullable */
+  scheduled_end_date?: string | null;
+  /** @nullable */
+  scheduled_time?: string | null;
+  /** @nullable */
+  estimated_duration?: number | null;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  fuel_category?: UpdateJobBodyFuelCategory;
+  is_in_progress?: boolean;
+  is_awaiting_parts?: boolean;
+  /** @nullable */
+  arrival_time?: string | null;
+  /** @nullable */
+  departure_time?: string | null;
+}
+
+export type CreateServiceRecordBodyApplianceClassification =
+  (typeof CreateServiceRecordBodyApplianceClassification)[keyof typeof CreateServiceRecordBodyApplianceClassification];
+
+export const CreateServiceRecordBodyApplianceClassification = {
+  safe: "safe",
+  at_risk: "at_risk",
+  immediately_dangerous: "immediately_dangerous",
+  not_to_current_standards: "not_to_current_standards",
+} as const;
+
+export interface CreateServiceRecordBody {
+  job_id: string;
+  /** @nullable */
+  appliance_id?: string | null;
+  technician_id: string;
+  modulation_readings?: string;
+  arrival_time?: string;
+  departure_time?: string;
+  visual_inspection?: string;
+  appliance_condition?: string;
+  flue_inspection?: string;
+  combustion_co2?: string;
+  combustion_co?: string;
+  combustion_o2?: string;
+  combustion_temp?: string;
+  combustion_efficiency?: string;
+  smoke_test?: string;
+  smoke_number?: string;
+  burner_cleaned?: boolean;
+  heat_exchanger_cleaned?: boolean;
+  nozzle_checked?: boolean;
+  nozzle_replaced?: boolean;
+  nozzle_size_fitted?: string;
+  oil_pressure?: string;
+  electrodes_checked?: boolean;
+  electrodes_replaced?: boolean;
+  filter_checked?: boolean;
+  filter_cleaned?: boolean;
+  filter_replaced?: boolean;
+  oil_line_checked?: boolean;
+  fire_valve_checked?: boolean;
+  seals_gaskets_checked?: boolean;
+  seals_gaskets_replaced?: boolean;
+  controls_checked?: boolean;
+  thermostat_checked?: boolean;
+  safety_devices_checked?: boolean;
+  safety_devices_notes?: string;
+  leaks_found?: boolean;
+  leaks_details?: string;
+  defects_found?: boolean;
+  defects_details?: string;
+  advisories?: string;
+  parts_required?: string;
+  work_completed?: string;
+  appliance_safe?: boolean;
+  follow_up_required?: boolean;
+  follow_up_notes?: string;
+  next_service_due?: string;
+  additional_notes?: string;
+  gas_tightness_pass?: boolean;
+  gas_standing_pressure?: string;
+  gas_working_pressure?: string;
+  gas_operating_pressure?: string;
+  gas_burner_pressure?: string;
+  gas_heat_input?: string;
+  co_co2_ratio?: string;
+  flue_spillage_test?: string;
+  ventilation_adequate?: boolean;
+  gas_meter_type?: string;
+  gas_safe_engineer_id?: string;
+  cp12_certificate_number?: string;
+  landlord_certificate?: boolean;
+  appliance_classification?: CreateServiceRecordBodyApplianceClassification;
+  warning_notice_issued?: boolean;
+  warning_notice_type?: string;
+  warning_notice_details?: string;
+  customer_warned?: boolean;
+  gas_valve_checked?: boolean;
+  injectors_checked?: boolean;
+  pilot_checked?: boolean;
+  ignition_checked?: boolean;
+  gas_pressure_checked?: boolean;
+  appliance_make?: string;
+  appliance_manufacturer_date?: string;
+  appliance_model?: string;
+  appliance_serial?: string;
+  appliance_type?: string;
+  appliance_output?: string;
+  appliance_location_within_property?: string;
+  burner_make_model?: string;
+  fuel_supply_type_details?: string;
+  burner_oring?: string;
+  heat_exchanger_cleaned_tb?: boolean;
+  heat_exchanger_turbulators?: string;
+  blast_nozzle_size?: string;
+  blast_nozzle_replaced?: boolean;
+  blast_electrode_settings_checked?: boolean;
+  blast_electrode_settings_text?: string;
+  blast_oring_replaced?: boolean;
+  electronics_controlbox?: string;
+  capacitor_value?: string;
+  capacitor_actual_reading?: string;
+  motor_text?: string;
+  solenoid_notes?: string;
+  control_panel_notes?: string;
+  prv_notes?: string;
+  oil_hoses_notes?: string;
+  combustion_chamber_baffles?: string;
+  rope_seal_gasket_comments?: string;
+  condensate_cleaned_tb?: boolean;
+  condensate_condition?: string;
+  oil_pump_pressure?: string;
+  solenoid_checked?: boolean;
+  electrodes_condition?: string;
+  electrode_settings?: string;
+  air_setting?: string;
+  blast_tube_condition?: string;
+  overall_condition_remarks?: string;
+}
+
+/**
+ * @nullable
+ */
+export type UpdateServiceRecordBodyApplianceClassification =
+  | (typeof UpdateServiceRecordBodyApplianceClassification)[keyof typeof UpdateServiceRecordBodyApplianceClassification]
+  | null;
+
+export const UpdateServiceRecordBodyApplianceClassification = {
+  safe: "safe",
+  at_risk: "at_risk",
+  immediately_dangerous: "immediately_dangerous",
+  not_to_current_standards: "not_to_current_standards",
+} as const;
+
+export interface UpdateServiceRecordBody {
+  /** @nullable */
+  modulation_readings?: string | null;
+  /** @nullable */
+  arrival_time?: string | null;
+  /** @nullable */
+  departure_time?: string | null;
+  /** @nullable */
+  visual_inspection?: string | null;
+  /** @nullable */
+  appliance_condition?: string | null;
+  /** @nullable */
+  flue_inspection?: string | null;
+  /** @nullable */
+  combustion_co2?: string | null;
+  /** @nullable */
+  combustion_co?: string | null;
+  /** @nullable */
+  combustion_o2?: string | null;
+  /** @nullable */
+  combustion_temp?: string | null;
+  /** @nullable */
+  combustion_efficiency?: string | null;
+  /** @nullable */
+  smoke_test?: string | null;
+  /** @nullable */
+  smoke_number?: string | null;
+  burner_cleaned?: boolean;
+  heat_exchanger_cleaned?: boolean;
+  nozzle_checked?: boolean;
+  nozzle_replaced?: boolean;
+  /** @nullable */
+  nozzle_size_fitted?: string | null;
+  /** @nullable */
+  oil_pressure?: string | null;
   electrodes_checked?: boolean;
   electrodes_replaced?: boolean;
   filter_checked?: boolean;
@@ -1180,6 +1577,72 @@ export interface UpdateServiceRecordBody {
   pilot_checked?: boolean;
   ignition_checked?: boolean;
   gas_pressure_checked?: boolean;
+  /** @nullable */
+  appliance_make?: string | null;
+  /** @nullable */
+  appliance_manufacturer_date?: string | null;
+  /** @nullable */
+  appliance_model?: string | null;
+  /** @nullable */
+  appliance_serial?: string | null;
+  /** @nullable */
+  appliance_type?: string | null;
+  /** @nullable */
+  appliance_output?: string | null;
+  /** @nullable */
+  appliance_location_within_property?: string | null;
+  /** @nullable */
+  burner_make_model?: string | null;
+  /** @nullable */
+  fuel_supply_type_details?: string | null;
+  /** @nullable */
+  burner_oring?: string | null;
+  heat_exchanger_cleaned_tb?: boolean;
+  /** @nullable */
+  heat_exchanger_turbulators?: string | null;
+  /** @nullable */
+  blast_nozzle_size?: string | null;
+  blast_nozzle_replaced?: boolean;
+  blast_electrode_settings_checked?: boolean;
+  /** @nullable */
+  blast_electrode_settings_text?: string | null;
+  blast_oring_replaced?: boolean;
+  /** @nullable */
+  electronics_controlbox?: string | null;
+  /** @nullable */
+  capacitor_value?: string | null;
+  /** @nullable */
+  capacitor_actual_reading?: string | null;
+  /** @nullable */
+  motor_text?: string | null;
+  /** @nullable */
+  solenoid_notes?: string | null;
+  /** @nullable */
+  control_panel_notes?: string | null;
+  /** @nullable */
+  prv_notes?: string | null;
+  /** @nullable */
+  oil_hoses_notes?: string | null;
+  /** @nullable */
+  combustion_chamber_baffles?: string | null;
+  /** @nullable */
+  rope_seal_gasket_comments?: string | null;
+  condensate_cleaned_tb?: boolean;
+  /** @nullable */
+  condensate_condition?: string | null;
+  /** @nullable */
+  oil_pump_pressure?: string | null;
+  solenoid_checked?: boolean;
+  /** @nullable */
+  electrodes_condition?: string | null;
+  /** @nullable */
+  electrode_settings?: string | null;
+  /** @nullable */
+  air_setting?: string | null;
+  /** @nullable */
+  blast_tube_condition?: string | null;
+  /** @nullable */
+  overall_condition_remarks?: string | null;
 }
 
 export interface CommissioningRecord {
@@ -1315,6 +1778,262 @@ export interface CreateJobNoteBody {
   content: string;
 }
 
+export interface JobTimeEntry {
+  id: string;
+  job_id: string;
+  tenant_id: string;
+  arrival_time: string;
+  /** @nullable */
+  departure_time?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  created_by?: string | null;
+  /** @nullable */
+  created_by_name?: string | null;
+  /** @nullable */
+  hourly_rate?: number | null;
+  /** @nullable */
+  callout_fee?: number | null;
+  created_at: string;
+}
+
+export interface CreateJobTimeEntryBody {
+  arrival_time: string;
+  /** @nullable */
+  departure_time?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  hourly_rate?: number | null;
+  /** @nullable */
+  callout_fee?: number | null;
+}
+
+export interface UpdateJobTimeEntryBody {
+  arrival_time?: string;
+  /** @nullable */
+  departure_time?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  hourly_rate?: number | null;
+  /** @nullable */
+  callout_fee?: number | null;
+}
+
+export interface HeatPumpServiceRecord {
+  id: string;
+  job_id: string;
+  technician_id: string;
+  /** @nullable */
+  service_date?: string | null;
+  /** @nullable */
+  next_service_due?: string | null;
+  /** @nullable */
+  outdoor_unit_condition?: string | null;
+  /** @nullable */
+  indoor_unit_condition?: string | null;
+  controls_checked?: boolean;
+  /** @nullable */
+  filter_condition?: string | null;
+  dhw_cylinder_checked?: boolean;
+  /** @nullable */
+  dhw_cylinder_temp?: string | null;
+  prv_checked?: boolean;
+  /** @nullable */
+  expansion_vessel_charge?: string | null;
+  glycol?: boolean;
+  /** @nullable */
+  glycol_temp_rating?: string | null;
+  anti_freeze_valves?: boolean;
+  inhibitor?: boolean;
+  fungicide?: boolean;
+  evaporator_cleaned?: boolean;
+  y_strainer_cleaned?: boolean;
+  defects_found?: boolean;
+  /** @nullable */
+  defects_details?: string | null;
+  /** @nullable */
+  advisories?: string | null;
+  appliance_safe?: boolean;
+  follow_up_required?: boolean;
+  /** @nullable */
+  follow_up_notes?: string | null;
+  /** @nullable */
+  customer_name_signed?: string | null;
+  /** @nullable */
+  technician_name_signed?: string | null;
+  /** @nullable */
+  additional_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateHeatPumpServiceRecordBody {
+  job_id: string;
+  technician_id: string;
+  service_date?: string;
+  next_service_due?: string;
+  outdoor_unit_condition?: string;
+  indoor_unit_condition?: string;
+  controls_checked?: boolean;
+  filter_condition?: string;
+  dhw_cylinder_checked?: boolean;
+  dhw_cylinder_temp?: string;
+  prv_checked?: boolean;
+  expansion_vessel_charge?: string;
+  glycol?: boolean;
+  glycol_temp_rating?: string;
+  anti_freeze_valves?: boolean;
+  inhibitor?: boolean;
+  fungicide?: boolean;
+  evaporator_cleaned?: boolean;
+  y_strainer_cleaned?: boolean;
+  defects_found?: boolean;
+  defects_details?: string;
+  advisories?: string;
+  appliance_safe?: boolean;
+  follow_up_required?: boolean;
+  follow_up_notes?: string;
+  customer_name_signed?: string;
+  technician_name_signed?: string;
+  additional_notes?: string;
+}
+
+export interface UpdateHeatPumpServiceRecordBody {
+  /** @nullable */
+  service_date?: string | null;
+  /** @nullable */
+  next_service_due?: string | null;
+  /** @nullable */
+  outdoor_unit_condition?: string | null;
+  /** @nullable */
+  indoor_unit_condition?: string | null;
+  controls_checked?: boolean;
+  /** @nullable */
+  filter_condition?: string | null;
+  dhw_cylinder_checked?: boolean;
+  /** @nullable */
+  dhw_cylinder_temp?: string | null;
+  prv_checked?: boolean;
+  /** @nullable */
+  expansion_vessel_charge?: string | null;
+  glycol?: boolean;
+  /** @nullable */
+  glycol_temp_rating?: string | null;
+  anti_freeze_valves?: boolean;
+  inhibitor?: boolean;
+  fungicide?: boolean;
+  evaporator_cleaned?: boolean;
+  y_strainer_cleaned?: boolean;
+  defects_found?: boolean;
+  /** @nullable */
+  defects_details?: string | null;
+  /** @nullable */
+  advisories?: string | null;
+  appliance_safe?: boolean;
+  follow_up_required?: boolean;
+  /** @nullable */
+  follow_up_notes?: string | null;
+  /** @nullable */
+  customer_name_signed?: string | null;
+  /** @nullable */
+  technician_name_signed?: string | null;
+  /** @nullable */
+  additional_notes?: string | null;
+}
+
+export interface HeatPumpCommissioningRecord {
+  id: string;
+  job_id: string;
+  technician_id: string;
+  /** @nullable */
+  heat_loss_kwh?: string | null;
+  /** @nullable */
+  design_flow_temp?: string | null;
+  /** @nullable */
+  refrigerant_type?: string | null;
+  /** @nullable */
+  refrigerant_charge_weight?: string | null;
+  /** @nullable */
+  commissioning_pressure_high?: string | null;
+  /** @nullable */
+  commissioning_pressure_low?: string | null;
+  /** @nullable */
+  measured_cop?: string | null;
+  expansion_vessel_checked?: boolean;
+  safety_devices_checked?: boolean;
+  controls_commissioned?: boolean;
+  buffer_tank_checked?: boolean;
+  cylinder_checked?: boolean;
+  system_flushed?: boolean;
+  inhibitor_added?: boolean;
+  customer_instructions_given?: boolean;
+  /** @nullable */
+  customer_name_signed?: string | null;
+  /** @nullable */
+  technician_name_signed?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateHeatPumpCommissioningRecordBody {
+  job_id: string;
+  technician_id: string;
+  heat_loss_kwh?: string;
+  design_flow_temp?: string;
+  refrigerant_type?: string;
+  refrigerant_charge_weight?: string;
+  commissioning_pressure_high?: string;
+  commissioning_pressure_low?: string;
+  measured_cop?: string;
+  expansion_vessel_checked?: boolean;
+  safety_devices_checked?: boolean;
+  controls_commissioned?: boolean;
+  buffer_tank_checked?: boolean;
+  cylinder_checked?: boolean;
+  system_flushed?: boolean;
+  inhibitor_added?: boolean;
+  customer_instructions_given?: boolean;
+  customer_name_signed?: string;
+  technician_name_signed?: string;
+  notes?: string;
+}
+
+export interface UpdateHeatPumpCommissioningRecordBody {
+  /** @nullable */
+  heat_loss_kwh?: string | null;
+  /** @nullable */
+  design_flow_temp?: string | null;
+  /** @nullable */
+  refrigerant_type?: string | null;
+  /** @nullable */
+  refrigerant_charge_weight?: string | null;
+  /** @nullable */
+  commissioning_pressure_high?: string | null;
+  /** @nullable */
+  commissioning_pressure_low?: string | null;
+  /** @nullable */
+  measured_cop?: string | null;
+  expansion_vessel_checked?: boolean;
+  safety_devices_checked?: boolean;
+  controls_commissioned?: boolean;
+  buffer_tank_checked?: boolean;
+  cylinder_checked?: boolean;
+  system_flushed?: boolean;
+  inhibitor_added?: boolean;
+  customer_instructions_given?: boolean;
+  /** @nullable */
+  customer_name_signed?: string | null;
+  /** @nullable */
+  technician_name_signed?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
 export interface FileUrl {
   url: string;
 }
@@ -1369,6 +2088,7 @@ export interface TechnicianStats {
 }
 
 export type DashboardDataStats = {
+  unpaid_invoices_count?: number;
   total_customers?: number;
   total_jobs_today?: number;
   overdue_count?: number;
@@ -1669,17 +2389,29 @@ export interface BurnerSetupRecord {
   id: string;
   job_id: string;
   technician_id: string;
+  /** @nullable */
   appliance_make?: string | null;
+  /** @nullable */
   appliance_model?: string | null;
+  /** @nullable */
   appliance_serial?: string | null;
+  /** @nullable */
   appliance_type?: string | null;
+  /** @nullable */
   appliance_location?: string | null;
+  /** @nullable */
   fuel_supply_type?: string | null;
+  /** @nullable */
   burner_stage?: string | null;
+  /** @nullable */
   modulation_readings?: string | null;
+  /** @nullable */
   appliance_installation_date?: string | null;
+  /** @nullable */
   appliance_warranty_expiry?: string | null;
+  /** @nullable */
   appliance_next_service_due?: string | null;
+  /** @nullable */
   appliance_notes?: string | null;
   /** @nullable */
   burner_manufacturer?: string | null;
@@ -1713,13 +2445,21 @@ export interface BurnerSetupRecord {
   combustion_smoke?: string | null;
   /** @nullable */
   combustion_efficiency?: string | null;
+  /** @nullable */
   stage_two_nozzle_size?: string | null;
+  /** @nullable */
   stage_two_pump_pressure?: string | null;
+  /** @nullable */
   stage_two_air_damper_setting?: string | null;
+  /** @nullable */
   stage_two_head_setting?: string | null;
+  /** @nullable */
   stage_two_combustion_co2?: string | null;
+  /** @nullable */
   stage_two_combustion_co?: string | null;
+  /** @nullable */
   stage_two_combustion_smoke?: string | null;
+  /** @nullable */
   stage_two_combustion_efficiency?: string | null;
   /** @nullable */
   additional_notes?: string | null;
@@ -1770,17 +2510,29 @@ export interface CreateBurnerSetupRecordBody {
 }
 
 export interface UpdateBurnerSetupRecordBody {
+  /** @nullable */
   appliance_make?: string | null;
+  /** @nullable */
   appliance_model?: string | null;
+  /** @nullable */
   appliance_serial?: string | null;
+  /** @nullable */
   appliance_type?: string | null;
+  /** @nullable */
   appliance_location?: string | null;
+  /** @nullable */
   fuel_supply_type?: string | null;
+  /** @nullable */
   burner_stage?: string | null;
+  /** @nullable */
   modulation_readings?: string | null;
+  /** @nullable */
   appliance_installation_date?: string | null;
+  /** @nullable */
   appliance_warranty_expiry?: string | null;
+  /** @nullable */
   appliance_next_service_due?: string | null;
+  /** @nullable */
   appliance_notes?: string | null;
   /** @nullable */
   burner_manufacturer?: string | null;
@@ -1814,13 +2566,21 @@ export interface UpdateBurnerSetupRecordBody {
   combustion_smoke?: string | null;
   /** @nullable */
   combustion_efficiency?: string | null;
+  /** @nullable */
   stage_two_nozzle_size?: string | null;
+  /** @nullable */
   stage_two_pump_pressure?: string | null;
+  /** @nullable */
   stage_two_air_damper_setting?: string | null;
+  /** @nullable */
   stage_two_head_setting?: string | null;
+  /** @nullable */
   stage_two_combustion_co2?: string | null;
+  /** @nullable */
   stage_two_combustion_co?: string | null;
+  /** @nullable */
   stage_two_combustion_smoke?: string | null;
+  /** @nullable */
   stage_two_combustion_efficiency?: string | null;
   /** @nullable */
   additional_notes?: string | null;
@@ -2064,21 +2824,44 @@ export type ListJobsParams = {
   date_to?: string;
   customer_id?: string;
   property_id?: string;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
   limit?: number;
+  /**
+   * @minimum 1
+   */
   page?: number;
   search?: string;
 };
 
-export type ListJobsPagination = {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+export type GetBookingAvailabilityParams = {
+  /**
+   * First date to check, inclusive.
+   */
+  from: string;
+  /**
+   * Last date to check, inclusive.
+   */
+  to: string;
+  /**
+   * Optional booking service or service-catalogue identifier.
+   */
+  service_id?: string;
+  /**
+   * Optional service-catalogue identifier.
+   */
+  service_catalogue_id?: string;
+  /**
+   * Fallback duration used when no configured service duration is available.
+   * @minimum 1
+   */
+  duration_minutes?: number;
 };
 
-export type ListJobsResponse = {
-  jobs: JobListItem[];
-  pagination: ListJobsPagination;
+export type ListJobTypesParams = {
+  includeInactive?: string;
 };
 
 export type ListFilesParams = {
@@ -2095,6 +2878,9 @@ export type UploadFileBody = {
 
 export type GlobalSearchParams = {
   q: string;
+  /**
+   * @minimum 0
+   */
   customer_offset?: number;
 };
 
@@ -2102,153 +2888,3 @@ export type GetCompletedByTechnicianParams = {
   date_from?: string;
   date_to?: string;
 };
-
-export type HeatPumpServiceRecord = {
-  id: string;
-  job_id: string;
-  technician_id: string;
-  service_date?: string | null;
-  next_service_due?: string | null;
-  outdoor_unit_condition?: string | null;
-  indoor_unit_condition?: string | null;
-  controls_checked?: boolean;
-  filter_condition?: string | null;
-  dhw_cylinder_checked?: boolean;
-  dhw_cylinder_temp?: string | null;
-  prv_checked?: boolean;
-  expansion_vessel_charge?: string | null;
-  glycol?: boolean;
-  glycol_temp_rating?: string | null;
-  anti_freeze_valves?: boolean;
-  inhibitor?: boolean;
-  fungicide?: boolean;
-  evaporator_cleaned?: boolean;
-  y_strainer_cleaned?: boolean;
-  defects_found?: boolean;
-  defects_details?: string | null;
-  advisories?: string | null;
-  appliance_safe?: boolean;
-  follow_up_required?: boolean;
-  follow_up_notes?: string | null;
-  customer_name_signed?: string | null;
-  technician_name_signed?: string | null;
-  additional_notes?: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-export type CreateHeatPumpServiceRecordBody = {
-  job_id: string;
-  technician_id: string;
-  service_date?: string;
-  next_service_due?: string;
-  outdoor_unit_condition?: string;
-  indoor_unit_condition?: string;
-  controls_checked?: boolean;
-  filter_condition?: string;
-  dhw_cylinder_checked?: boolean;
-  dhw_cylinder_temp?: string;
-  prv_checked?: boolean;
-  expansion_vessel_charge?: string;
-  glycol?: boolean;
-  glycol_temp_rating?: string;
-  anti_freeze_valves?: boolean;
-  inhibitor?: boolean;
-  fungicide?: boolean;
-  evaporator_cleaned?: boolean;
-  y_strainer_cleaned?: boolean;
-  defects_found?: boolean;
-  defects_details?: string;
-  advisories?: string;
-  appliance_safe?: boolean;
-  follow_up_required?: boolean;
-  follow_up_notes?: string;
-  customer_name_signed?: string;
-  technician_name_signed?: string;
-  additional_notes?: string;
-};
-
-export type UpdateHeatPumpServiceRecordBody = Omit<CreateHeatPumpServiceRecordBody, 'job_id' | 'technician_id'>;
-
-export type HeatPumpCommissioningRecord = {
-  id: string;
-  job_id: string;
-  technician_id: string;
-  heat_loss_kwh?: string | null;
-  design_flow_temp?: string | null;
-  refrigerant_type?: string | null;
-  refrigerant_charge_weight?: string | null;
-  commissioning_pressure_high?: string | null;
-  commissioning_pressure_low?: string | null;
-  measured_cop?: string | null;
-  expansion_vessel_checked?: boolean;
-  safety_devices_checked?: boolean;
-  controls_commissioned?: boolean;
-  buffer_tank_checked?: boolean;
-  cylinder_checked?: boolean;
-  system_flushed?: boolean;
-  inhibitor_added?: boolean;
-  customer_instructions_given?: boolean;
-  customer_name_signed?: string | null;
-  technician_name_signed?: string | null;
-  notes?: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-export type CreateHeatPumpCommissioningRecordBody = {
-  job_id: string;
-  technician_id: string;
-  heat_loss_kwh?: string;
-  design_flow_temp?: string;
-  refrigerant_type?: string;
-  refrigerant_charge_weight?: string;
-  commissioning_pressure_high?: string;
-  commissioning_pressure_low?: string;
-  measured_cop?: string;
-  expansion_vessel_checked?: boolean;
-  safety_devices_checked?: boolean;
-  controls_commissioned?: boolean;
-  buffer_tank_checked?: boolean;
-  cylinder_checked?: boolean;
-  system_flushed?: boolean;
-  inhibitor_added?: boolean;
-  customer_instructions_given?: boolean;
-  customer_name_signed?: string;
-  technician_name_signed?: string;
-  notes?: string;
-};
-
-export type UpdateHeatPumpCommissioningRecordBody = Omit<CreateHeatPumpCommissioningRecordBody, 'job_id' | 'technician_id'>;
-
-export interface JobTimeEntry {
-  id: string;
-  job_id: string;
-  arrival_time: string;
-  /** @nullable */
-  departure_time?: string | null;
-  /** @nullable */
-  notes?: string | null;
-  /** @nullable */
-  created_by?: string | null;
-  /** @nullable */
-  created_by_name?: string | null;
-  tenant_id: string;
-  created_at: string;
-}
-
-export interface CreateJobTimeEntryBody {
-  arrival_time: string;
-  /** @nullable */
-  departure_time?: string | null;
-  /** @nullable */
-  notes?: string | null;
-}
-
-export interface UpdateJobTimeEntryBody {
-  arrival_time?: string;
-  /** @nullable */
-  departure_time?: string | null;
-  /** @nullable */
-  notes?: string | null;
-}

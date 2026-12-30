@@ -4,7 +4,6 @@ import { requireAuth, requireTenant, requirePlanFeature, requireRole, type Authe
 import {
   CreateHeatPumpServiceRecordBody,
   UpdateHeatPumpServiceRecordBody,
-  GetHeatPumpServiceRecordResponse,
   GetHeatPumpServiceRecordByJobParams,
   GetHeatPumpServiceRecordByJobResponse,
   UpdateHeatPumpServiceRecordResponse,
@@ -56,7 +55,7 @@ router.post("/jobs/:jobId/heat-pump-service", requireAuth, requireTenant, requir
     }).eq("id", job.appliance_id);
   }
 
-  res.status(201).json(GetHeatPumpServiceRecordResponse.parse(data));
+  res.status(201).json(GetHeatPumpServiceRecordByJobResponse.parse(data));
 });
 
 router.patch("/jobs/:jobId/heat-pump-service", requireAuth, requireTenant, requirePlanFeature("heat_pump_forms"), async (req: AuthenticatedRequest, res): Promise<void> => {

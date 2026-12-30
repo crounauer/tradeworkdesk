@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { Appliance, ApplianceDetail, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobNoteBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, Job, JobCompletionReport, JobDetail, JobNote, ListAppliancesParams, ListCustomersParams, ListFilesParams, ListJobsParams, ListJobsResponse as ListJobsResponseType, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody, HeatPumpServiceRecord, CreateHeatPumpServiceRecordBody, UpdateHeatPumpServiceRecordBody, HeatPumpCommissioningRecord, CreateHeatPumpCommissioningRecordBody, UpdateHeatPumpCommissioningRecordBody, JobTimeEntry, CreateJobTimeEntryBody, UpdateJobTimeEntryBody } from "./api.schemas";
+import type { ApiError, Appliance, ApplianceDetail, BookingSlot, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateHeatPumpCommissioningRecordBody, CreateHeatPumpServiceRecordBody, CreateInvoiceBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobFromQuoteBody, CreateJobInternalInvoiceBody, CreateJobNoteBody, CreateJobTimeEntryBody, CreateJobTypeBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, CreatedJobFromQuote, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetBookingAvailabilityParams, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, HeatPumpCommissioningRecord, HeatPumpServiceRecord, InvoiceRecord, Job, JobCompletionReport, JobDetail, JobInternalInvoiceResult, JobNote, JobTimeEntry, JobType, ListAppliancesParams, ListCustomersParams, ListFilesParams, ListJobTypesParams, ListJobsParams, ListJobsResponse, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateHeatPumpCommissioningRecordBody, UpdateHeatPumpServiceRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateJobTimeEntryBody, UpdateJobTypeBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -518,7 +518,7 @@ export declare const useDeleteAppliance: <TError = ErrorType<unknown>, TContext 
  * @summary List jobs
  */
 export declare const getListJobsUrl: (params?: ListJobsParams) => string;
-export declare const listJobs: (params?: ListJobsParams, options?: RequestInit) => Promise<ListJobsResponseType>;
+export declare const listJobs: (params?: ListJobsParams, options?: RequestInit) => Promise<ListJobsResponse>;
 export declare const getListJobsQueryKey: (params?: ListJobsParams) => readonly ["/api/jobs", ...ListJobsParams[]];
 export declare const getListJobsQueryOptions: <TData = Awaited<ReturnType<typeof listJobs>>, TError = ErrorType<unknown>>(params?: ListJobsParams, options?: {
     query?: UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>;
@@ -643,6 +643,229 @@ export declare const useDeleteJob: <TError = ErrorType<unknown>, TContext = unkn
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof deleteJob>>, TError, {
     id: string;
+}, TContext>;
+/**
+ * Creates a draft invoice using the job's current charges. If a draft already exists, its charges are refreshed in place. When reuse_existing is true and no draft exists, the newest already-issued invoice is returned unchanged. The job and invoice are scoped to the authenticated tenant.
+
+ * @summary Create or refresh a draft invoice from a completed or invoiced job
+ */
+export declare const getCreateJobInternalInvoiceUrl: (id: string) => string;
+export declare const createJobInternalInvoice: (id: string, createJobInternalInvoiceBody?: CreateJobInternalInvoiceBody, options?: RequestInit) => Promise<JobInternalInvoiceResult>;
+export declare const getCreateJobInternalInvoiceMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobInternalInvoice>>, TError, {
+        id: string;
+        data: BodyType<CreateJobInternalInvoiceBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createJobInternalInvoice>>, TError, {
+    id: string;
+    data: BodyType<CreateJobInternalInvoiceBody>;
+}, TContext>;
+export type CreateJobInternalInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createJobInternalInvoice>>>;
+export type CreateJobInternalInvoiceMutationBody = BodyType<CreateJobInternalInvoiceBody>;
+export type CreateJobInternalInvoiceMutationError = ErrorType<ApiError>;
+/**
+ * @summary Create or refresh a draft invoice from a completed or invoiced job
+ */
+export declare const useCreateJobInternalInvoice: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobInternalInvoice>>, TError, {
+        id: string;
+        data: BodyType<CreateJobInternalInvoiceBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createJobInternalInvoice>>, TError, {
+    id: string;
+    data: BodyType<CreateJobInternalInvoiceBody>;
+}, TContext>;
+/**
+ * Creates a draft only; it does not send anything to the customer. Set type to quote to create a quote. At least one of job_id or customer_id is required; if both are supplied, job_id determines the customer. property_id may only be supplied with customer_id. Only reference records belonging to the authenticated tenant.
+
+ * @summary Create a draft invoice or quote
+ */
+export declare const getCreateInvoiceOrQuoteUrl: () => string;
+export declare const createInvoiceOrQuote: (createInvoiceBody: CreateInvoiceBody, options?: RequestInit) => Promise<InvoiceRecord>;
+export declare const getCreateInvoiceOrQuoteMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createInvoiceOrQuote>>, TError, {
+        data: BodyType<CreateInvoiceBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createInvoiceOrQuote>>, TError, {
+    data: BodyType<CreateInvoiceBody>;
+}, TContext>;
+export type CreateInvoiceOrQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoiceOrQuote>>>;
+export type CreateInvoiceOrQuoteMutationBody = BodyType<CreateInvoiceBody>;
+export type CreateInvoiceOrQuoteMutationError = ErrorType<ApiError>;
+/**
+ * @summary Create a draft invoice or quote
+ */
+export declare const useCreateInvoiceOrQuote: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createInvoiceOrQuote>>, TError, {
+        data: BodyType<CreateInvoiceBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createInvoiceOrQuote>>, TError, {
+    data: BodyType<CreateInvoiceBody>;
+}, TContext>;
+/**
+ * @summary Get an invoice or quote
+ */
+export declare const getGetInvoiceOrQuoteUrl: (id: string) => string;
+export declare const getInvoiceOrQuote: (id: string, options?: RequestInit) => Promise<InvoiceRecord>;
+export declare const getGetInvoiceOrQuoteQueryKey: (id: string) => readonly [`/api/invoices/${string}`];
+export declare const getGetInvoiceOrQuoteQueryOptions: <TData = Awaited<ReturnType<typeof getInvoiceOrQuote>>, TError = ErrorType<ApiError>>(id: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getInvoiceOrQuote>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getInvoiceOrQuote>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetInvoiceOrQuoteQueryResult = NonNullable<Awaited<ReturnType<typeof getInvoiceOrQuote>>>;
+export type GetInvoiceOrQuoteQueryError = ErrorType<ApiError>;
+/**
+ * @summary Get an invoice or quote
+ */
+export declare function useGetInvoiceOrQuote<TData = Awaited<ReturnType<typeof getInvoiceOrQuote>>, TError = ErrorType<ApiError>>(id: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getInvoiceOrQuote>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Creates a job only when the quote is accepted and belongs to the authenticated tenant. Scheduling conflicts require an explicit authorized decision before allow_job_clash may be set to true.
+
+ * @summary Create a scheduled job from an accepted quote
+ */
+export declare const getCreateJobFromAcceptedQuoteUrl: (id: string) => string;
+export declare const createJobFromAcceptedQuote: (id: string, createJobFromQuoteBody: CreateJobFromQuoteBody, options?: RequestInit) => Promise<CreatedJobFromQuote>;
+export declare const getCreateJobFromAcceptedQuoteMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>, TError, {
+        id: string;
+        data: BodyType<CreateJobFromQuoteBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>, TError, {
+    id: string;
+    data: BodyType<CreateJobFromQuoteBody>;
+}, TContext>;
+export type CreateJobFromAcceptedQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>>;
+export type CreateJobFromAcceptedQuoteMutationBody = BodyType<CreateJobFromQuoteBody>;
+export type CreateJobFromAcceptedQuoteMutationError = ErrorType<ApiError>;
+/**
+ * @summary Create a scheduled job from an accepted quote
+ */
+export declare const useCreateJobFromAcceptedQuote: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>, TError, {
+        id: string;
+        data: BodyType<CreateJobFromQuoteBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>, TError, {
+    id: string;
+    data: BodyType<CreateJobFromQuoteBody>;
+}, TContext>;
+/**
+ * Returns available UTC slot start and end times for the authenticated tenant.
+ * @summary Get available booking slots
+ */
+export declare const getGetBookingAvailabilityUrl: (params: GetBookingAvailabilityParams) => string;
+export declare const getBookingAvailability: (params: GetBookingAvailabilityParams, options?: RequestInit) => Promise<BookingSlot[]>;
+export declare const getGetBookingAvailabilityQueryKey: (params?: GetBookingAvailabilityParams) => readonly ["/api/booking/slots", ...GetBookingAvailabilityParams[]];
+export declare const getGetBookingAvailabilityQueryOptions: <TData = Awaited<ReturnType<typeof getBookingAvailability>>, TError = ErrorType<ApiError>>(params: GetBookingAvailabilityParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBookingAvailability>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBookingAvailability>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBookingAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getBookingAvailability>>>;
+export type GetBookingAvailabilityQueryError = ErrorType<ApiError>;
+/**
+ * @summary Get available booking slots
+ */
+export declare function useGetBookingAvailability<TData = Awaited<ReturnType<typeof getBookingAvailability>>, TError = ErrorType<ApiError>>(params: GetBookingAvailabilityParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBookingAvailability>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary List job types for the authenticated tenant
+ */
+export declare const getListJobTypesUrl: (params?: ListJobTypesParams) => string;
+export declare const listJobTypes: (params?: ListJobTypesParams, options?: RequestInit) => Promise<JobType[]>;
+export declare const getListJobTypesQueryKey: (params?: ListJobTypesParams) => readonly ["/api/job-types", ...ListJobTypesParams[]];
+export declare const getListJobTypesQueryOptions: <TData = Awaited<ReturnType<typeof listJobTypes>>, TError = ErrorType<unknown>>(params?: ListJobTypesParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTypes>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof listJobTypes>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type ListJobTypesQueryResult = NonNullable<Awaited<ReturnType<typeof listJobTypes>>>;
+export type ListJobTypesQueryError = ErrorType<unknown>;
+/**
+ * @summary List job types for the authenticated tenant
+ */
+export declare function useListJobTypes<TData = Awaited<ReturnType<typeof listJobTypes>>, TError = ErrorType<unknown>>(params?: ListJobTypesParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTypes>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Create a custom job type
+ */
+export declare const getCreateJobTypeUrl: () => string;
+export declare const createJobType: (createJobTypeBody: CreateJobTypeBody, options?: RequestInit) => Promise<JobType>;
+export declare const getCreateJobTypeMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobType>>, TError, {
+        data: BodyType<CreateJobTypeBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createJobType>>, TError, {
+    data: BodyType<CreateJobTypeBody>;
+}, TContext>;
+export type CreateJobTypeMutationResult = NonNullable<Awaited<ReturnType<typeof createJobType>>>;
+export type CreateJobTypeMutationBody = BodyType<CreateJobTypeBody>;
+export type CreateJobTypeMutationError = ErrorType<unknown>;
+/**
+ * @summary Create a custom job type
+ */
+export declare const useCreateJobType: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobType>>, TError, {
+        data: BodyType<CreateJobTypeBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createJobType>>, TError, {
+    data: BodyType<CreateJobTypeBody>;
+}, TContext>;
+/**
+ * @summary Update a job type
+ */
+export declare const getUpdateJobTypeUrl: (id: number) => string;
+export declare const updateJobType: (id: number, updateJobTypeBody: UpdateJobTypeBody, options?: RequestInit) => Promise<JobType>;
+export declare const getUpdateJobTypeMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobType>>, TError, {
+        id: number;
+        data: BodyType<UpdateJobTypeBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateJobType>>, TError, {
+    id: number;
+    data: BodyType<UpdateJobTypeBody>;
+}, TContext>;
+export type UpdateJobTypeMutationResult = NonNullable<Awaited<ReturnType<typeof updateJobType>>>;
+export type UpdateJobTypeMutationBody = BodyType<UpdateJobTypeBody>;
+export type UpdateJobTypeMutationError = ErrorType<unknown>;
+/**
+ * @summary Update a job type
+ */
+export declare const useUpdateJobType: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobType>>, TError, {
+        id: number;
+        data: BodyType<UpdateJobTypeBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateJobType>>, TError, {
+    id: number;
+    data: BodyType<UpdateJobTypeBody>;
 }, TContext>;
 /**
  * @summary Create a service record
@@ -1762,6 +1985,295 @@ export declare const useCreateJobNote: <TError = ErrorType<unknown>, TContext = 
     data: BodyType<CreateJobNoteBody>;
 }, TContext>;
 /**
+ * @summary List time entries for a job
+ */
+export declare const getListJobTimeEntriesUrl: (jobId: string) => string;
+export declare const listJobTimeEntries: (jobId: string, options?: RequestInit) => Promise<JobTimeEntry[]>;
+export declare const getListJobTimeEntriesQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/time-entries`];
+export declare const getListJobTimeEntriesQueryOptions: <TData = Awaited<ReturnType<typeof listJobTimeEntries>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type ListJobTimeEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listJobTimeEntries>>>;
+export type ListJobTimeEntriesQueryError = ErrorType<unknown>;
+/**
+ * @summary List time entries for a job
+ */
+export declare function useListJobTimeEntries<TData = Awaited<ReturnType<typeof listJobTimeEntries>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Create a job time entry
+ */
+export declare const getCreateJobTimeEntryUrl: (jobId: string) => string;
+export declare const createJobTimeEntry: (jobId: string, createJobTimeEntryBody: CreateJobTimeEntryBody, options?: RequestInit) => Promise<JobTimeEntry>;
+export declare const getCreateJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
+        jobId: string;
+        data: BodyType<CreateJobTimeEntryBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
+    jobId: string;
+    data: BodyType<CreateJobTimeEntryBody>;
+}, TContext>;
+export type CreateJobTimeEntryMutationResult = NonNullable<Awaited<ReturnType<typeof createJobTimeEntry>>>;
+export type CreateJobTimeEntryMutationBody = BodyType<CreateJobTimeEntryBody>;
+export type CreateJobTimeEntryMutationError = ErrorType<unknown>;
+/**
+ * @summary Create a job time entry
+ */
+export declare const useCreateJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
+        jobId: string;
+        data: BodyType<CreateJobTimeEntryBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
+    jobId: string;
+    data: BodyType<CreateJobTimeEntryBody>;
+}, TContext>;
+/**
+ * @summary Update a job time entry
+ */
+export declare const getUpdateJobTimeEntryUrl: (jobId: string, entryId: string) => string;
+export declare const updateJobTimeEntry: (jobId: string, entryId: string, updateJobTimeEntryBody: UpdateJobTimeEntryBody, options?: RequestInit) => Promise<JobTimeEntry>;
+export declare const getUpdateJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
+        jobId: string;
+        entryId: string;
+        data: BodyType<UpdateJobTimeEntryBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
+    jobId: string;
+    entryId: string;
+    data: BodyType<UpdateJobTimeEntryBody>;
+}, TContext>;
+export type UpdateJobTimeEntryMutationResult = NonNullable<Awaited<ReturnType<typeof updateJobTimeEntry>>>;
+export type UpdateJobTimeEntryMutationBody = BodyType<UpdateJobTimeEntryBody>;
+export type UpdateJobTimeEntryMutationError = ErrorType<unknown>;
+/**
+ * @summary Update a job time entry
+ */
+export declare const useUpdateJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
+        jobId: string;
+        entryId: string;
+        data: BodyType<UpdateJobTimeEntryBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
+    jobId: string;
+    entryId: string;
+    data: BodyType<UpdateJobTimeEntryBody>;
+}, TContext>;
+/**
+ * @summary Delete a job time entry
+ */
+export declare const getDeleteJobTimeEntryUrl: (jobId: string, entryId: string) => string;
+export declare const deleteJobTimeEntry: (jobId: string, entryId: string, options?: RequestInit) => Promise<void>;
+export declare const getDeleteJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
+        jobId: string;
+        entryId: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
+    jobId: string;
+    entryId: string;
+}, TContext>;
+export type DeleteJobTimeEntryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteJobTimeEntry>>>;
+export type DeleteJobTimeEntryMutationError = ErrorType<unknown>;
+/**
+ * @summary Delete a job time entry
+ */
+export declare const useDeleteJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
+        jobId: string;
+        entryId: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
+    jobId: string;
+    entryId: string;
+}, TContext>;
+/**
+ * @summary Get the heat pump service record for a job
+ */
+export declare const getGetHeatPumpServiceRecordByJobUrl: (jobId: string) => string;
+export declare const getHeatPumpServiceRecordByJob: (jobId: string, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
+export declare const getGetHeatPumpServiceRecordByJobQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/heat-pump-service`];
+export declare const getGetHeatPumpServiceRecordByJobQueryOptions: <TData = Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetHeatPumpServiceRecordByJobQueryResult = NonNullable<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>>;
+export type GetHeatPumpServiceRecordByJobQueryError = ErrorType<unknown>;
+/**
+ * @summary Get the heat pump service record for a job
+ */
+export declare function useGetHeatPumpServiceRecordByJob<TData = Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Create a heat pump service record
+ */
+export declare const getCreateHeatPumpServiceRecordUrl: (jobId: string) => string;
+export declare const createHeatPumpServiceRecord: (jobId: string, createHeatPumpServiceRecordBody: CreateHeatPumpServiceRecordBody, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
+export declare const getCreateHeatPumpServiceRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
+        jobId: string;
+        data: BodyType<CreateHeatPumpServiceRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
+    jobId: string;
+    data: BodyType<CreateHeatPumpServiceRecordBody>;
+}, TContext>;
+export type CreateHeatPumpServiceRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>>;
+export type CreateHeatPumpServiceRecordMutationBody = BodyType<CreateHeatPumpServiceRecordBody>;
+export type CreateHeatPumpServiceRecordMutationError = ErrorType<unknown>;
+/**
+ * @summary Create a heat pump service record
+ */
+export declare const useCreateHeatPumpServiceRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
+        jobId: string;
+        data: BodyType<CreateHeatPumpServiceRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
+    jobId: string;
+    data: BodyType<CreateHeatPumpServiceRecordBody>;
+}, TContext>;
+/**
+ * @summary Update a heat pump service record
+ */
+export declare const getUpdateHeatPumpServiceRecordUrl: (jobId: string) => string;
+export declare const updateHeatPumpServiceRecord: (jobId: string, updateHeatPumpServiceRecordBody: UpdateHeatPumpServiceRecordBody, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
+export declare const getUpdateHeatPumpServiceRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
+        jobId: string;
+        data: BodyType<UpdateHeatPumpServiceRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
+    jobId: string;
+    data: BodyType<UpdateHeatPumpServiceRecordBody>;
+}, TContext>;
+export type UpdateHeatPumpServiceRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>>;
+export type UpdateHeatPumpServiceRecordMutationBody = BodyType<UpdateHeatPumpServiceRecordBody>;
+export type UpdateHeatPumpServiceRecordMutationError = ErrorType<unknown>;
+/**
+ * @summary Update a heat pump service record
+ */
+export declare const useUpdateHeatPumpServiceRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
+        jobId: string;
+        data: BodyType<UpdateHeatPumpServiceRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
+    jobId: string;
+    data: BodyType<UpdateHeatPumpServiceRecordBody>;
+}, TContext>;
+/**
+ * @summary Get the heat pump commissioning record for a job
+ */
+export declare const getGetHeatPumpCommissioningRecordByJobUrl: (jobId: string) => string;
+export declare const getHeatPumpCommissioningRecordByJob: (jobId: string, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
+export declare const getGetHeatPumpCommissioningRecordByJobQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/heat-pump-commissioning`];
+export declare const getGetHeatPumpCommissioningRecordByJobQueryOptions: <TData = Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetHeatPumpCommissioningRecordByJobQueryResult = NonNullable<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>>;
+export type GetHeatPumpCommissioningRecordByJobQueryError = ErrorType<unknown>;
+/**
+ * @summary Get the heat pump commissioning record for a job
+ */
+export declare function useGetHeatPumpCommissioningRecordByJob<TData = Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Create a heat pump commissioning record
+ */
+export declare const getCreateHeatPumpCommissioningRecordUrl: (jobId: string) => string;
+export declare const createHeatPumpCommissioningRecord: (jobId: string, createHeatPumpCommissioningRecordBody: CreateHeatPumpCommissioningRecordBody, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
+export declare const getCreateHeatPumpCommissioningRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
+        jobId: string;
+        data: BodyType<CreateHeatPumpCommissioningRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
+    jobId: string;
+    data: BodyType<CreateHeatPumpCommissioningRecordBody>;
+}, TContext>;
+export type CreateHeatPumpCommissioningRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>>;
+export type CreateHeatPumpCommissioningRecordMutationBody = BodyType<CreateHeatPumpCommissioningRecordBody>;
+export type CreateHeatPumpCommissioningRecordMutationError = ErrorType<unknown>;
+/**
+ * @summary Create a heat pump commissioning record
+ */
+export declare const useCreateHeatPumpCommissioningRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
+        jobId: string;
+        data: BodyType<CreateHeatPumpCommissioningRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
+    jobId: string;
+    data: BodyType<CreateHeatPumpCommissioningRecordBody>;
+}, TContext>;
+/**
+ * @summary Update a heat pump commissioning record
+ */
+export declare const getUpdateHeatPumpCommissioningRecordUrl: (jobId: string) => string;
+export declare const updateHeatPumpCommissioningRecord: (jobId: string, updateHeatPumpCommissioningRecordBody: UpdateHeatPumpCommissioningRecordBody, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
+export declare const getUpdateHeatPumpCommissioningRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
+        jobId: string;
+        data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
+    jobId: string;
+    data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
+}, TContext>;
+export type UpdateHeatPumpCommissioningRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>>;
+export type UpdateHeatPumpCommissioningRecordMutationBody = BodyType<UpdateHeatPumpCommissioningRecordBody>;
+export type UpdateHeatPumpCommissioningRecordMutationError = ErrorType<unknown>;
+/**
+ * @summary Update a heat pump commissioning record
+ */
+export declare const useUpdateHeatPumpCommissioningRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
+        jobId: string;
+        data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
+    jobId: string;
+    data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
+}, TContext>;
+/**
  * @summary List file attachments
  */
 export declare const getListFilesUrl: (params: ListFilesParams) => string;
@@ -2002,272 +2514,5 @@ export declare function useGetCompletedByTechnician<TData = Awaited<ReturnType<t
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
 };
-/**
- * @summary Get heat pump service record by job ID
- */
-export declare const getGetHeatPumpServiceRecordByJobUrl: (jobId: string) => string;
-export declare const getHeatPumpServiceRecordByJob: (jobId: string, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
-export declare const getGetHeatPumpServiceRecordByJobQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/heat-pump-service`];
-export declare const getGetHeatPumpServiceRecordByJobQueryOptions: <TData = Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type GetHeatPumpServiceRecordByJobQueryResult = NonNullable<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>>;
-export type GetHeatPumpServiceRecordByJobQueryError = ErrorType<unknown>;
-/**
- * @summary Get heat pump service record by job ID
- */
-export declare function useGetHeatPumpServiceRecordByJob<TData = Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpServiceRecordByJob>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * @summary Create heat pump service record for a job
- */
-export declare const getCreateHeatPumpServiceRecordUrl: (jobId: string) => string;
-export declare const createHeatPumpServiceRecord: (jobId: string, createHeatPumpServiceRecordBody: CreateHeatPumpServiceRecordBody, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
-export declare const getCreateHeatPumpServiceRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
-        jobId: string;
-        data: BodyType<CreateHeatPumpServiceRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
-    jobId: string;
-    data: BodyType<CreateHeatPumpServiceRecordBody>;
-}, TContext>;
-export type CreateHeatPumpServiceRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>>;
-export type CreateHeatPumpServiceRecordMutationBody = BodyType<CreateHeatPumpServiceRecordBody>;
-export type CreateHeatPumpServiceRecordMutationError = ErrorType<unknown>;
-/**
- * @summary Create heat pump service record for a job
- */
-export declare const useCreateHeatPumpServiceRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
-        jobId: string;
-        data: BodyType<CreateHeatPumpServiceRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof createHeatPumpServiceRecord>>, TError, {
-    jobId: string;
-    data: BodyType<CreateHeatPumpServiceRecordBody>;
-}, TContext>;
-/**
- * @summary Update heat pump service record for a job
- */
-export declare const getUpdateHeatPumpServiceRecordUrl: (jobId: string) => string;
-export declare const updateHeatPumpServiceRecord: (jobId: string, updateHeatPumpServiceRecordBody: UpdateHeatPumpServiceRecordBody, options?: RequestInit) => Promise<HeatPumpServiceRecord>;
-export declare const getUpdateHeatPumpServiceRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
-        jobId: string;
-        data: BodyType<UpdateHeatPumpServiceRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
-    jobId: string;
-    data: BodyType<UpdateHeatPumpServiceRecordBody>;
-}, TContext>;
-export type UpdateHeatPumpServiceRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>>;
-export type UpdateHeatPumpServiceRecordMutationBody = BodyType<UpdateHeatPumpServiceRecordBody>;
-export type UpdateHeatPumpServiceRecordMutationError = ErrorType<unknown>;
-/**
- * @summary Update heat pump service record for a job
- */
-export declare const useUpdateHeatPumpServiceRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
-        jobId: string;
-        data: BodyType<UpdateHeatPumpServiceRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof updateHeatPumpServiceRecord>>, TError, {
-    jobId: string;
-    data: BodyType<UpdateHeatPumpServiceRecordBody>;
-}, TContext>;
-/**
- * @summary Get heat pump commissioning record by job ID
- */
-export declare const getGetHeatPumpCommissioningRecordByJobUrl: (jobId: string) => string;
-export declare const getHeatPumpCommissioningRecordByJob: (jobId: string, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
-export declare const getGetHeatPumpCommissioningRecordByJobQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/heat-pump-commissioning`];
-export declare const getGetHeatPumpCommissioningRecordByJobQueryOptions: <TData = Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type GetHeatPumpCommissioningRecordByJobQueryResult = NonNullable<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>>;
-export type GetHeatPumpCommissioningRecordByJobQueryError = ErrorType<unknown>;
-/**
- * @summary Get heat pump commissioning record by job ID
- */
-export declare function useGetHeatPumpCommissioningRecordByJob<TData = Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getHeatPumpCommissioningRecordByJob>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * @summary Create heat pump commissioning record for a job
- */
-export declare const getCreateHeatPumpCommissioningRecordUrl: (jobId: string) => string;
-export declare const createHeatPumpCommissioningRecord: (jobId: string, createHeatPumpCommissioningRecordBody: CreateHeatPumpCommissioningRecordBody, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
-export declare const getCreateHeatPumpCommissioningRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
-        jobId: string;
-        data: BodyType<CreateHeatPumpCommissioningRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
-    jobId: string;
-    data: BodyType<CreateHeatPumpCommissioningRecordBody>;
-}, TContext>;
-export type CreateHeatPumpCommissioningRecordMutationResult = NonNullable<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>>;
-export type CreateHeatPumpCommissioningRecordMutationBody = BodyType<CreateHeatPumpCommissioningRecordBody>;
-export type CreateHeatPumpCommissioningRecordMutationError = ErrorType<unknown>;
-/**
- * @summary Create heat pump commissioning record for a job
- */
-export declare const useCreateHeatPumpCommissioningRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
-        jobId: string;
-        data: BodyType<CreateHeatPumpCommissioningRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof createHeatPumpCommissioningRecord>>, TError, {
-    jobId: string;
-    data: BodyType<CreateHeatPumpCommissioningRecordBody>;
-}, TContext>;
-/**
- * @summary Update heat pump commissioning record for a job
- */
-export declare const getUpdateHeatPumpCommissioningRecordUrl: (jobId: string) => string;
-export declare const updateHeatPumpCommissioningRecord: (jobId: string, updateHeatPumpCommissioningRecordBody: UpdateHeatPumpCommissioningRecordBody, options?: RequestInit) => Promise<HeatPumpCommissioningRecord>;
-export declare const getUpdateHeatPumpCommissioningRecordMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
-        jobId: string;
-        data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
-    jobId: string;
-    data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
-}, TContext>;
-export type UpdateHeatPumpCommissioningRecordMutationResult = NonNullable<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>>;
-export type UpdateHeatPumpCommissioningRecordMutationBody = BodyType<UpdateHeatPumpCommissioningRecordBody>;
-export type UpdateHeatPumpCommissioningRecordMutationError = ErrorType<unknown>;
-/**
- * @summary Update heat pump commissioning record for a job
- */
-export declare const useUpdateHeatPumpCommissioningRecord: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
-        jobId: string;
-        data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof updateHeatPumpCommissioningRecord>>, TError, {
-    jobId: string;
-    data: BodyType<UpdateHeatPumpCommissioningRecordBody>;
-}, TContext>;
-/**
- * @summary List job time entries
- */
-export declare const getListJobTimeEntriesUrl: (jobId: string) => string;
-export declare const listJobTimeEntries: (jobId: string, options?: RequestInit) => Promise<JobTimeEntry[]>;
-export declare const getListJobTimeEntriesQueryKey: (jobId: string) => readonly [`/api/jobs/${string}/time-entries`];
-export declare const getListJobTimeEntriesQueryOptions: <TData = Awaited<ReturnType<typeof listJobTimeEntries>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export declare function useListJobTimeEntries<TData = Awaited<ReturnType<typeof listJobTimeEntries>>, TError = ErrorType<unknown>>(jobId: string, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listJobTimeEntries>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * @summary Create a job time entry
- */
-export declare const getCreateJobTimeEntryUrl: (jobId: string) => string;
-export declare const createJobTimeEntry: (jobId: string, createJobTimeEntryBody: CreateJobTimeEntryBody, options?: RequestInit) => Promise<JobTimeEntry>;
-export declare const getCreateJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
-        jobId: string;
-        data: BodyType<CreateJobTimeEntryBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
-    jobId: string;
-    data: BodyType<CreateJobTimeEntryBody>;
-}, TContext>;
-export declare const useCreateJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
-        jobId: string;
-        data: BodyType<CreateJobTimeEntryBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof createJobTimeEntry>>, TError, {
-    jobId: string;
-    data: BodyType<CreateJobTimeEntryBody>;
-}, TContext>;
-/**
- * @summary Delete a job time entry
- */
-export declare const getDeleteJobTimeEntryUrl: (jobId: string, entryId: string) => string;
-export declare const deleteJobTimeEntry: (jobId: string, entryId: string, options?: RequestInit) => Promise<void>;
-export declare const getDeleteJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
-        jobId: string;
-        entryId: string;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
-    jobId: string;
-    entryId: string;
-}, TContext>;
-export declare const useDeleteJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
-        jobId: string;
-        entryId: string;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof deleteJobTimeEntry>>, TError, {
-    jobId: string;
-    entryId: string;
-}, TContext>;
-/**
- * @summary Update a job time entry
- */
-export declare const getUpdateJobTimeEntryUrl: (jobId: string, entryId: string) => string;
-export declare const updateJobTimeEntry: (jobId: string, entryId: string, updateJobTimeEntryBody: UpdateJobTimeEntryBody, options?: RequestInit) => Promise<JobTimeEntry>;
-export declare const getUpdateJobTimeEntryMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
-        jobId: string;
-        entryId: string;
-        data: BodyType<UpdateJobTimeEntryBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
-    jobId: string;
-    entryId: string;
-    data: BodyType<UpdateJobTimeEntryBody>;
-}, TContext>;
-export declare const useUpdateJobTimeEntry: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
-        jobId: string;
-        entryId: string;
-        data: BodyType<UpdateJobTimeEntryBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof updateJobTimeEntry>>, TError, {
-    jobId: string;
-    entryId: string;
-    data: BodyType<UpdateJobTimeEntryBody>;
-}, TContext>;
 export {};
 //# sourceMappingURL=api.d.ts.map

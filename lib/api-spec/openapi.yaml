@@ -19,6 +19,10 @@ tags:
     description: Appliance management
   - name: jobs
     description: Job management
+  - name: invoices
+    description: Invoice and quote management
+  - name: booking
+    description: Booking availability
   - name: serviceRecords
     description: Service record management
   - name: commissioningRecords
@@ -468,15 +472,30 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            multipleOf: 1
+            minimum: 1
+            maximum: 500
+        - name: page
+          in: query
+          schema:
+            type: integer
+            multipleOf: 1
+            minimum: 1
+        - name: search
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Job list
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/JobListItem"
+                $ref: "#/components/schemas/ListJobsResponse"
     post:
       operationId: createJob
       tags: [jobs]
@@ -552,6 +571,322 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  /jobs/{id}/create-internal-invoice:
+    post:
+      operationId: createJobInternalInvoice
+      tags: [jobs]
+      summary: Create or refresh a draft invoice from a completed or invoiced job
+      description: >
+        Creates a draft invoice using the job's current charges. If a draft
+        already exists, its charges are refreshed in place. When reuse_existing
+        is true and no draft exists, the newest already-issued invoice is
+        returned unchanged. The job and invoice are scoped to the authenticated
+        tenant.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobInternalInvoiceBody"
+      responses:
+        "200":
+          description: Existing draft refreshed or existing issued invoice reused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobInternalInvoiceResult"
+        "201":
+          description: Draft invoice created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobInternalInvoiceResult"
+        "400":
+          description: Invalid request body or job is not completed or invoiced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Job not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Invoice could not be created or refreshed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /invoices:
+    post:
+      operationId: createInvoiceOrQuote
+      tags: [invoices]
+      summary: Create a draft invoice or quote
+      description: >
+        Creates a draft only; it does not send anything to the customer.
+        Set type to quote to create a quote. At least one of job_id or
+        customer_id is required; if both are supplied, job_id determines the
+        customer. property_id may only be supplied with customer_id. Only
+        reference records belonging to the authenticated tenant.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceBody"
+      responses:
+        "201":
+          description: Draft invoice or quote created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceRecord"
+        "400":
+          description: Invalid invoice type, line items, or related fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Job or customer was not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Invoice or quote could not be created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /invoices/{id}:
+    get:
+      operationId: getInvoiceOrQuote
+      tags: [invoices]
+      summary: Get an invoice or quote
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Invoice or quote with related line items and customer details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceRecord"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Invoice or quote was not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Invoice or quote could not be loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /invoices/{id}/create-job:
+    post:
+      operationId: createJobFromAcceptedQuote
+      tags: [invoices, jobs]
+      summary: Create a scheduled job from an accepted quote
+      description: >
+        Creates a job only when the quote is accepted and belongs to the
+        authenticated tenant. Scheduling conflicts require an explicit
+        authorized decision before allow_job_clash may be set to true.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobFromQuoteBody"
+      responses:
+        "201":
+          description: Job created and linked to the accepted quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedJobFromQuote"
+        "400":
+          description: Quote is not accepted, is already linked, or required scheduling data is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks the required role or invoicing access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Quote or property was not found in the authenticated tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Technician scheduling conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Job could not be created from the quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /booking/slots:
+    get:
+      operationId: getBookingAvailability
+      tags: [booking]
+      summary: Get available booking slots
+      description: Returns available UTC slot start and end times for the authenticated tenant.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First date to check, inclusive.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last date to check, inclusive.
+          schema:
+            type: string
+            format: date
+        - name: service_id
+          in: query
+          description: Optional booking service or service-catalogue identifier.
+          schema:
+            type: string
+            format: uuid
+        - name: service_catalogue_id
+          in: query
+          description: Optional service-catalogue identifier.
+          schema:
+            type: string
+            format: uuid
+        - name: duration_minutes
+          in: query
+          description: Fallback duration used when no configured service duration is available.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Available slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookingSlot"
+        "400":
+          description: The from and to dates are required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: User lacks booking access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Availability could not be calculated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   /job-types:
     get:
@@ -1602,6 +1937,110 @@ paths:
         "204":
           description: Deleted
 
+  /jobs/{jobId}/heat-pump-service:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getHeatPumpServiceRecordByJob
+      tags: [jobs]
+      summary: Get the heat pump service record for a job
+      responses:
+        "200":
+          description: Record, or null when none exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpServiceRecord"
+    post:
+      operationId: createHeatPumpServiceRecord
+      tags: [jobs]
+      summary: Create a heat pump service record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHeatPumpServiceRecordBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpServiceRecord"
+    patch:
+      operationId: updateHeatPumpServiceRecord
+      tags: [jobs]
+      summary: Update a heat pump service record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHeatPumpServiceRecordBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpServiceRecord"
+
+  /jobs/{jobId}/heat-pump-commissioning:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getHeatPumpCommissioningRecordByJob
+      tags: [jobs]
+      summary: Get the heat pump commissioning record for a job
+      responses:
+        "200":
+          description: Record, or null when none exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpCommissioningRecord"
+    post:
+      operationId: createHeatPumpCommissioningRecord
+      tags: [jobs]
+      summary: Create a heat pump commissioning record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHeatPumpCommissioningRecordBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpCommissioningRecord"
+    patch:
+      operationId: updateHeatPumpCommissioningRecord
+      tags: [jobs]
+      summary: Update a heat pump commissioning record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHeatPumpCommissioningRecordBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeatPumpCommissioningRecord"
+
   /files:
     get:
       operationId: listFiles
@@ -1756,6 +2195,7 @@ paths:
           required: false
           schema:
             type: integer
+            multipleOf: 1
             minimum: 0
       responses:
         "200":
@@ -1822,7 +2262,351 @@ paths:
                   $ref: "#/components/schemas/TechnicianStats"
 
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    CreateJobInternalInvoiceBody:
+      type: object
+      properties:
+        reuse_existing:
+          type: boolean
+          description: Reuse an already-issued invoice rather than only refreshing an existing draft.
+
+    JobInternalInvoiceResult:
+      type: object
+      required: [id, invoice_number]
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        refreshed:
+          type: boolean
+          description: True when an existing draft was refreshed from the job.
+        reused:
+          type: boolean
+          description: True when an existing issued invoice was returned unchanged.
+
+    CreateInvoiceBody:
+      type: object
+      anyOf:
+        - required: [job_id]
+        - required: [customer_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        property_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [invoice, quote]
+          default: invoice
+        line_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceLineItemInput"
+        issue_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        expiry_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        customer_notes:
+          type: string
+        works_order:
+          type: string
+        estimated_duration_value:
+          type: ["number", "null"]
+          exclusiveMinimum: 0
+        estimated_duration_unit:
+          type: ["string", "null"]
+          enum: [hours, days, null]
+        vat_rate:
+          type: number
+        discount_type:
+          type: ["string", "null"]
+          enum: [percentage, fixed, null]
+        discount_value:
+          type: number
+      description: Supply job_id or customer_id. Discounts are only supported when type is invoice.
+
+    InvoiceLineItemInput:
+      type: object
+      required: [description, quantity, unit_price]
+      properties:
+        description:
+          type: string
+        quantity:
+          type: number
+        unit_price:
+          type: number
+        item_type:
+          type: string
+        sort_order:
+          type: integer
+        serial_number:
+          type: ["string", "null"]
+        status:
+          type: ["string", "null"]
+        arrival_time:
+          type: ["string", "null"]
+        departure_time:
+          type: ["string", "null"]
+        hourly_rate:
+          type: ["number", "null"]
+        callout_fee:
+          type: ["number", "null"]
+        callout_rate_id:
+          type: ["string", "null"]
+          format: uuid
+        notes:
+          type: ["string", "null"]
+        catalogue_item_id:
+          type: ["string", "null"]
+          format: uuid
+
+    InvoiceLineItem:
+      allOf:
+        - $ref: "#/components/schemas/InvoiceLineItemInput"
+        - type: object
+          required: [id, invoice_id, tenant_id, total]
+          properties:
+            id:
+              type: string
+              format: uuid
+            invoice_id:
+              type: string
+              format: uuid
+            tenant_id:
+              type: string
+              format: uuid
+            total:
+              type: number
+
+    InvoicePayment:
+      type: object
+      required: [id, invoice_id, tenant_id, amount, payment_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        amount:
+          type: number
+        payment_date:
+          type: string
+          format: date
+        payment_method:
+          type: ["string", "null"]
+        payment_reference:
+          type: ["string", "null"]
+
+    InvoiceCustomer:
+      type: ["object", "null"]
+      properties:
+        business_name:
+          type: ["string", "null"]
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: ["string", "null"]
+          format: email
+        phone:
+          type: ["string", "null"]
+        mobile:
+          type: ["string", "null"]
+        address_line1:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        postcode:
+          type: ["string", "null"]
+
+    InvoiceProperty:
+      type: ["object", "null"]
+      properties:
+        id:
+          type: string
+          format: uuid
+        address_line1:
+          type: ["string", "null"]
+        address_line2:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        county:
+          type: ["string", "null"]
+        postcode:
+          type: ["string", "null"]
+
+    InvoiceJob:
+      type: ["object", "null"]
+      properties:
+        description:
+          type: ["string", "null"]
+        scheduled_date:
+          type: ["string", "null"]
+          format: date
+        job_type:
+          type: ["string", "null"]
+        property_id:
+          type: ["string", "null"]
+          format: uuid
+        property_address:
+          type: ["object", "null"]
+          properties:
+            address_line1:
+              type: ["string", "null"]
+            city:
+              type: ["string", "null"]
+            postcode:
+              type: ["string", "null"]
+
+    InvoiceRecord:
+      type: object
+      required: [id, customer_id, type, status, invoice_number, issue_date, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        job_id:
+          type: ["string", "null"]
+          format: uuid
+        property_id:
+          type: ["string", "null"]
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [invoice, quote]
+        status:
+          type: string
+        invoice_number:
+          type: string
+        issue_date:
+          type: string
+          format: date
+        due_date:
+          type: ["string", "null"]
+          format: date
+        expiry_date:
+          type: ["string", "null"]
+          format: date
+        currency:
+          type: string
+        subtotal:
+          type: number
+        vat_rate:
+          type: number
+        vat_amount:
+          type: number
+        total:
+          type: number
+        notes:
+          type: ["string", "null"]
+        customer_notes:
+          type: ["string", "null"]
+        line_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceLineItem"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoicePayment"
+        customer:
+          $ref: "#/components/schemas/InvoiceCustomer"
+        property:
+          $ref: "#/components/schemas/InvoiceProperty"
+        job:
+          $ref: "#/components/schemas/InvoiceJob"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateJobFromQuoteBody:
+      type: object
+      required: [property_id, scheduled_date]
+      properties:
+        property_id:
+          type: string
+          format: uuid
+        scheduled_date:
+          type: string
+          format: date
+        scheduled_time:
+          type: string
+          pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+        service_catalogue_id:
+          type: string
+          format: uuid
+        assigned_technician_id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        allow_job_clash:
+          type: boolean
+          description: Must only be true after an authorized user approves proceeding despite the scheduling conflict.
+
+    CreatedJobFromQuote:
+      type: object
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        job_ref:
+          type: string
+
+    BookingSlot:
+      type: object
+      required: [start, end]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+
     HealthStatus:
       type: object
       properties:
@@ -1844,7 +2628,7 @@ components:
           type: string
         role:
           type: string
-          enum: [admin, office_staff, technician, bookkeeper, accountant]
+          enum: [admin, office_staff, technician, super_admin, bookkeeper, accountant]
         phone:
           type: ["string", "null"]
         is_active:
@@ -1984,6 +2768,10 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+        latitude:
+          type: ["number", "null"]
+        longitude:
+          type: ["number", "null"]
         is_active:
           type: boolean
 
@@ -2018,7 +2806,7 @@ components:
         tenant_phone:
           type: ["string", "null"]
         tenant_contacts:
-          type: array
+          type: ["array", "null"]
           items:
             type: object
             properties:
@@ -2044,17 +2832,6 @@ components:
           type: boolean
         created_at:
           type: string
-        tenant_contacts:
-          type: array
-          items:
-            type: object
-            properties:
-              name:
-                type: string
-              email:
-                type: string
-              phone:
-                type: string
           format: date-time
         updated_at:
           type: string
@@ -2103,6 +2880,23 @@ components:
           type: string
         occupancy_type:
           type: string
+        tenant_name:
+          type: string
+        tenant_email:
+          type: string
+        tenant_phone:
+          type: string
+        tenant_contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              email:
+                type: string
+              phone:
+                type: string
         access_notes:
           type: string
         parking_notes:
@@ -2350,7 +3144,8 @@ components:
         is_active:
           type: boolean
 
-    Job:
+    JobBase:
+      description: Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.
       type: object
       required: [id, customer_id, property_id, job_type, status, priority, scheduled_date, is_active, created_at, updated_at]
       properties:
@@ -2374,7 +3169,7 @@ components:
           enum: [service, breakdown, installation, inspection, follow_up]
         status:
           type: string
-          enum: [scheduled, in_progress, completed, cancelled, requires_follow_up, invoiced, follow_up_scheduled]
+          enum: [scheduled, in_progress, completed, cancelled, requires_follow_up, awaiting_parts, invoiced, follow_up_scheduled]
         priority:
           type: string
           enum: [low, medium, high, urgent]
@@ -2383,17 +3178,31 @@ components:
           format: date
         scheduled_end_date:
           type: ["string", "null"]
-          format: date
         scheduled_time:
           type: ["string", "null"]
         estimated_duration:
           type: ["integer", "null"]
         description:
           type: ["string", "null"]
-        notes:
-          type: ["string", "null"]
         is_active:
           type: boolean
+        fuel_category:
+          type: ["string", "null"]
+          enum: [gas, oil, heat_pump, general, null]
+        is_in_progress:
+          type: ["boolean", "null"]
+        is_awaiting_parts:
+          type: ["boolean", "null"]
+        arrival_time:
+          type: ["string", "null"]
+        departure_time:
+          type: ["string", "null"]
+        external_invoice_id:
+          type: ["string", "null"]
+        external_invoice_provider:
+          type: ["string", "null"]
+        external_invoice_sent_at:
+          type: ["string", "null"]
         created_at:
           type: string
           format: date-time
@@ -2401,11 +3210,55 @@ components:
           type: string
           format: date-time
 
-    JobListItem:
+    Job:
       allOf:
-        - $ref: "#/components/schemas/Job"
+        - $ref: "#/components/schemas/JobBase"
         - type: object
           properties:
+            notes:
+              type: ["string", "null"]
+
+    ListJobsPagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    ListJobsResponse:
+      type: object
+      required: [jobs, pagination]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobListItem"
+        pagination:
+          $ref: "#/components/schemas/ListJobsPagination"
+
+    JobListItem:
+      allOf:
+        - $ref: "#/components/schemas/JobBase"
+        - type: object
+          properties:
+            notes:
+              type: ["string", "null"]
+            latitude:
+              type: ["number", "null"]
+            longitude:
+              type: ["number", "null"]
+            property_postcode:
+              type: ["string", "null"]
+            property_latitude:
+              type: ["number", "null"]
+            property_longitude:
+              type: ["number", "null"]
             customer_name:
               type: ["string", "null"]
             property_address:
@@ -2446,9 +3299,19 @@ components:
 
     JobDetail:
       allOf:
-        - $ref: "#/components/schemas/Job"
+        - $ref: "#/components/schemas/JobBase"
         - type: object
           properties:
+            customer_confirmation_status:
+              type: ["string", "null"]
+              enum: [pending, confirmed, change_requested, null]
+            customer_confirmed_at:
+              type: ["string", "null"]
+            customer_change_requested_at:
+              type: ["string", "null"]
+            from_quote_id:
+              type: ["string", "null"]
+              format: uuid
             customer:
               $ref: "#/components/schemas/Customer"
             property:
@@ -2495,7 +3358,12 @@ components:
           enum: [service, breakdown, installation, inspection, follow_up]
         job_type_id:
           type: integer
+          multipleOf: 1
+          exclusiveMinimum: 0
           description: Optional ID of a custom job type defined for this tenant
+        fuel_category:
+          type: ["string", "null"]
+          enum: [gas, oil, heat_pump, general, null]
         priority:
           type: string
           enum: [low, medium, high, urgent]
@@ -2504,7 +3372,6 @@ components:
           format: date
         scheduled_end_date:
           type: ["string", "null"]
-          format: date
         scheduled_time:
           type: string
         estimated_duration:
@@ -2595,7 +3462,7 @@ components:
           enum: [service, breakdown, installation, inspection, follow_up]
         status:
           type: string
-          enum: [scheduled, in_progress, completed, cancelled, requires_follow_up, invoiced, follow_up_scheduled]
+          enum: [scheduled, in_progress, completed, cancelled, requires_follow_up, awaiting_parts, invoiced, follow_up_scheduled]
         priority:
           type: string
           enum: [low, medium, high, urgent]
@@ -2604,7 +3471,6 @@ components:
           format: date
         scheduled_end_date:
           type: ["string", "null"]
-          format: date
         scheduled_time:
           type: ["string", "null"]
         estimated_duration:
@@ -2612,6 +3478,17 @@ components:
         description:
           type: ["string", "null"]
         notes:
+          type: ["string", "null"]
+        fuel_category:
+          type: ["string", "null"]
+          enum: [gas, oil, heat_pump, general, null]
+        is_in_progress:
+          type: boolean
+        is_awaiting_parts:
+          type: boolean
+        arrival_time:
+          type: ["string", "null"]
+        departure_time:
           type: ["string", "null"]
 
     ServiceRecord:
@@ -2768,6 +3645,42 @@ components:
           type: boolean
         gas_pressure_checked:
           type: boolean
+        appliance_make: { type: ["string", "null"] }
+        appliance_manufacturer_date: { type: ["string", "null"] }
+        appliance_model: { type: ["string", "null"] }
+        appliance_serial: { type: ["string", "null"] }
+        appliance_type: { type: ["string", "null"] }
+        appliance_output: { type: ["string", "null"] }
+        appliance_location_within_property: { type: ["string", "null"] }
+        burner_make_model: { type: ["string", "null"] }
+        fuel_supply_type_details: { type: ["string", "null"] }
+        burner_oring: { type: ["string", "null"] }
+        heat_exchanger_cleaned_tb: { type: boolean }
+        heat_exchanger_turbulators: { type: ["string", "null"] }
+        blast_nozzle_size: { type: ["string", "null"] }
+        blast_nozzle_replaced: { type: boolean }
+        blast_electrode_settings_checked: { type: boolean }
+        blast_electrode_settings_text: { type: ["string", "null"] }
+        blast_oring_replaced: { type: boolean }
+        electronics_controlbox: { type: ["string", "null"] }
+        capacitor_value: { type: ["string", "null"] }
+        capacitor_actual_reading: { type: ["string", "null"] }
+        motor_text: { type: ["string", "null"] }
+        solenoid_notes: { type: ["string", "null"] }
+        control_panel_notes: { type: ["string", "null"] }
+        prv_notes: { type: ["string", "null"] }
+        oil_hoses_notes: { type: ["string", "null"] }
+        combustion_chamber_baffles: { type: ["string", "null"] }
+        rope_seal_gasket_comments: { type: ["string", "null"] }
+        condensate_cleaned_tb: { type: boolean }
+        condensate_condition: { type: ["string", "null"] }
+        oil_pump_pressure: { type: ["string", "null"] }
+        solenoid_checked: { type: boolean }
+        electrodes_condition: { type: ["string", "null"] }
+        electrode_settings: { type: ["string", "null"] }
+        air_setting: { type: ["string", "null"] }
+        blast_tube_condition: { type: ["string", "null"] }
+        overall_condition_remarks: { type: ["string", "null"] }
         created_at:
           type: string
           format: date-time
@@ -2926,6 +3839,42 @@ components:
           type: boolean
         gas_pressure_checked:
           type: boolean
+        appliance_make: { type: string }
+        appliance_manufacturer_date: { type: string }
+        appliance_model: { type: string }
+        appliance_serial: { type: string }
+        appliance_type: { type: string }
+        appliance_output: { type: string }
+        appliance_location_within_property: { type: string }
+        burner_make_model: { type: string }
+        fuel_supply_type_details: { type: string }
+        burner_oring: { type: string }
+        heat_exchanger_cleaned_tb: { type: boolean }
+        heat_exchanger_turbulators: { type: string }
+        blast_nozzle_size: { type: string }
+        blast_nozzle_replaced: { type: boolean }
+        blast_electrode_settings_checked: { type: boolean }
+        blast_electrode_settings_text: { type: string }
+        blast_oring_replaced: { type: boolean }
+        electronics_controlbox: { type: string }
+        capacitor_value: { type: string }
+        capacitor_actual_reading: { type: string }
+        motor_text: { type: string }
+        solenoid_notes: { type: string }
+        control_panel_notes: { type: string }
+        prv_notes: { type: string }
+        oil_hoses_notes: { type: string }
+        combustion_chamber_baffles: { type: string }
+        rope_seal_gasket_comments: { type: string }
+        condensate_cleaned_tb: { type: boolean }
+        condensate_condition: { type: string }
+        oil_pump_pressure: { type: string }
+        solenoid_checked: { type: boolean }
+        electrodes_condition: { type: string }
+        electrode_settings: { type: string }
+        air_setting: { type: string }
+        blast_tube_condition: { type: string }
+        overall_condition_remarks: { type: string }
 
     UpdateServiceRecordBody:
       type: object
@@ -3068,6 +4017,42 @@ components:
           type: boolean
         gas_pressure_checked:
           type: boolean
+        appliance_make: { type: ["string", "null"] }
+        appliance_manufacturer_date: { type: ["string", "null"] }
+        appliance_model: { type: ["string", "null"] }
+        appliance_serial: { type: ["string", "null"] }
+        appliance_type: { type: ["string", "null"] }
+        appliance_output: { type: ["string", "null"] }
+        appliance_location_within_property: { type: ["string", "null"] }
+        burner_make_model: { type: ["string", "null"] }
+        fuel_supply_type_details: { type: ["string", "null"] }
+        burner_oring: { type: ["string", "null"] }
+        heat_exchanger_cleaned_tb: { type: boolean }
+        heat_exchanger_turbulators: { type: ["string", "null"] }
+        blast_nozzle_size: { type: ["string", "null"] }
+        blast_nozzle_replaced: { type: boolean }
+        blast_electrode_settings_checked: { type: boolean }
+        blast_electrode_settings_text: { type: ["string", "null"] }
+        blast_oring_replaced: { type: boolean }
+        electronics_controlbox: { type: ["string", "null"] }
+        capacitor_value: { type: ["string", "null"] }
+        capacitor_actual_reading: { type: ["string", "null"] }
+        motor_text: { type: ["string", "null"] }
+        solenoid_notes: { type: ["string", "null"] }
+        control_panel_notes: { type: ["string", "null"] }
+        prv_notes: { type: ["string", "null"] }
+        oil_hoses_notes: { type: ["string", "null"] }
+        combustion_chamber_baffles: { type: ["string", "null"] }
+        rope_seal_gasket_comments: { type: ["string", "null"] }
+        condensate_cleaned_tb: { type: boolean }
+        condensate_condition: { type: ["string", "null"] }
+        oil_pump_pressure: { type: ["string", "null"] }
+        solenoid_checked: { type: boolean }
+        electrodes_condition: { type: ["string", "null"] }
+        electrode_settings: { type: ["string", "null"] }
+        air_setting: { type: ["string", "null"] }
+        blast_tube_condition: { type: ["string", "null"] }
+        overall_condition_remarks: { type: ["string", "null"] }
 
     CommissioningRecord:
       type: object
@@ -3370,6 +4355,10 @@ components:
           format: uuid
         created_by_name:
           type: ["string", "null"]
+        hourly_rate:
+          type: ["number", "null"]
+        callout_fee:
+          type: ["number", "null"]
         created_at:
           type: string
           format: date-time
@@ -3380,24 +4369,202 @@ components:
       properties:
         arrival_time:
           type: string
-          format: date-time
         departure_time:
           type: ["string", "null"]
-          format: date-time
         notes:
           type: ["string", "null"]
+        hourly_rate:
+          type: ["number", "null"]
+        callout_fee:
+          type: ["number", "null"]
 
     UpdateJobTimeEntryBody:
       type: object
       properties:
         arrival_time:
           type: string
-          format: date-time
         departure_time:
           type: ["string", "null"]
-          format: date-time
         notes:
           type: ["string", "null"]
+        hourly_rate:
+          type: ["number", "null"]
+        callout_fee:
+          type: ["number", "null"]
+
+    HeatPumpServiceRecord:
+      type: object
+      required: [id, job_id, technician_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        technician_id: { type: string, format: uuid }
+        service_date: { type: ["string", "null"] }
+        next_service_due: { type: ["string", "null"] }
+        outdoor_unit_condition: { type: ["string", "null"] }
+        indoor_unit_condition: { type: ["string", "null"] }
+        controls_checked: { type: boolean }
+        filter_condition: { type: ["string", "null"] }
+        dhw_cylinder_checked: { type: boolean }
+        dhw_cylinder_temp: { type: ["string", "null"] }
+        prv_checked: { type: boolean }
+        expansion_vessel_charge: { type: ["string", "null"] }
+        glycol: { type: boolean }
+        glycol_temp_rating: { type: ["string", "null"] }
+        anti_freeze_valves: { type: boolean }
+        inhibitor: { type: boolean }
+        fungicide: { type: boolean }
+        evaporator_cleaned: { type: boolean }
+        y_strainer_cleaned: { type: boolean }
+        defects_found: { type: boolean }
+        defects_details: { type: ["string", "null"] }
+        advisories: { type: ["string", "null"] }
+        appliance_safe: { type: boolean }
+        follow_up_required: { type: boolean }
+        follow_up_notes: { type: ["string", "null"] }
+        customer_name_signed: { type: ["string", "null"] }
+        technician_name_signed: { type: ["string", "null"] }
+        additional_notes: { type: ["string", "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateHeatPumpServiceRecordBody:
+      type: object
+      required: [job_id, technician_id]
+      properties:
+        job_id: { type: string, format: uuid }
+        technician_id: { type: string, format: uuid }
+        service_date: { type: string }
+        next_service_due: { type: string }
+        outdoor_unit_condition: { type: string }
+        indoor_unit_condition: { type: string }
+        controls_checked: { type: boolean }
+        filter_condition: { type: string }
+        dhw_cylinder_checked: { type: boolean }
+        dhw_cylinder_temp: { type: string }
+        prv_checked: { type: boolean }
+        expansion_vessel_charge: { type: string }
+        glycol: { type: boolean }
+        glycol_temp_rating: { type: string }
+        anti_freeze_valves: { type: boolean }
+        inhibitor: { type: boolean }
+        fungicide: { type: boolean }
+        evaporator_cleaned: { type: boolean }
+        y_strainer_cleaned: { type: boolean }
+        defects_found: { type: boolean }
+        defects_details: { type: string }
+        advisories: { type: string }
+        appliance_safe: { type: boolean }
+        follow_up_required: { type: boolean }
+        follow_up_notes: { type: string }
+        customer_name_signed: { type: string }
+        technician_name_signed: { type: string }
+        additional_notes: { type: string }
+
+    UpdateHeatPumpServiceRecordBody:
+      type: object
+      properties:
+        service_date: { type: ["string", "null"] }
+        next_service_due: { type: ["string", "null"] }
+        outdoor_unit_condition: { type: ["string", "null"] }
+        indoor_unit_condition: { type: ["string", "null"] }
+        controls_checked: { type: boolean }
+        filter_condition: { type: ["string", "null"] }
+        dhw_cylinder_checked: { type: boolean }
+        dhw_cylinder_temp: { type: ["string", "null"] }
+        prv_checked: { type: boolean }
+        expansion_vessel_charge: { type: ["string", "null"] }
+        glycol: { type: boolean }
+        glycol_temp_rating: { type: ["string", "null"] }
+        anti_freeze_valves: { type: boolean }
+        inhibitor: { type: boolean }
+        fungicide: { type: boolean }
+        evaporator_cleaned: { type: boolean }
+        y_strainer_cleaned: { type: boolean }
+        defects_found: { type: boolean }
+        defects_details: { type: ["string", "null"] }
+        advisories: { type: ["string", "null"] }
+        appliance_safe: { type: boolean }
+        follow_up_required: { type: boolean }
+        follow_up_notes: { type: ["string", "null"] }
+        customer_name_signed: { type: ["string", "null"] }
+        technician_name_signed: { type: ["string", "null"] }
+        additional_notes: { type: ["string", "null"] }
+
+    HeatPumpCommissioningRecord:
+      type: object
+      required: [id, job_id, technician_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        technician_id: { type: string, format: uuid }
+        heat_loss_kwh: { type: ["string", "null"] }
+        design_flow_temp: { type: ["string", "null"] }
+        refrigerant_type: { type: ["string", "null"] }
+        refrigerant_charge_weight: { type: ["string", "null"] }
+        commissioning_pressure_high: { type: ["string", "null"] }
+        commissioning_pressure_low: { type: ["string", "null"] }
+        measured_cop: { type: ["string", "null"] }
+        expansion_vessel_checked: { type: boolean }
+        safety_devices_checked: { type: boolean }
+        controls_commissioned: { type: boolean }
+        buffer_tank_checked: { type: boolean }
+        cylinder_checked: { type: boolean }
+        system_flushed: { type: boolean }
+        inhibitor_added: { type: boolean }
+        customer_instructions_given: { type: boolean }
+        customer_name_signed: { type: ["string", "null"] }
+        technician_name_signed: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateHeatPumpCommissioningRecordBody:
+      type: object
+      required: [job_id, technician_id]
+      properties:
+        job_id: { type: string, format: uuid }
+        technician_id: { type: string, format: uuid }
+        heat_loss_kwh: { type: string }
+        design_flow_temp: { type: string }
+        refrigerant_type: { type: string }
+        refrigerant_charge_weight: { type: string }
+        commissioning_pressure_high: { type: string }
+        commissioning_pressure_low: { type: string }
+        measured_cop: { type: string }
+        expansion_vessel_checked: { type: boolean }
+        safety_devices_checked: { type: boolean }
+        controls_commissioned: { type: boolean }
+        buffer_tank_checked: { type: boolean }
+        cylinder_checked: { type: boolean }
+        system_flushed: { type: boolean }
+        inhibitor_added: { type: boolean }
+        customer_instructions_given: { type: boolean }
+        customer_name_signed: { type: string }
+        technician_name_signed: { type: string }
+        notes: { type: string }
+
+    UpdateHeatPumpCommissioningRecordBody:
+      type: object
+      properties:
+        heat_loss_kwh: { type: ["string", "null"] }
+        design_flow_temp: { type: ["string", "null"] }
+        refrigerant_type: { type: ["string", "null"] }
+        refrigerant_charge_weight: { type: ["string", "null"] }
+        commissioning_pressure_high: { type: ["string", "null"] }
+        commissioning_pressure_low: { type: ["string", "null"] }
+        measured_cop: { type: ["string", "null"] }
+        expansion_vessel_checked: { type: boolean }
+        safety_devices_checked: { type: boolean }
+        controls_commissioned: { type: boolean }
+        buffer_tank_checked: { type: boolean }
+        cylinder_checked: { type: boolean }
+        system_flushed: { type: boolean }
+        inhibitor_added: { type: boolean }
+        customer_instructions_given: { type: boolean }
+        customer_name_signed: { type: ["string", "null"] }
+        technician_name_signed: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
 
     FileAttachment:
       type: object
@@ -3429,6 +4596,13 @@ components:
           format: date-time
         signed_url:
           type: ["string", "null"]
+        thumbnail_storage_path:
+          type: ["string", "null"]
+        thumbnail_signed_url:
+          type: ["string", "null"]
+        note_id:
+          type: ["string", "null"]
+          format: uuid
 
     FileUrl:
       type: object
@@ -3569,6 +4743,8 @@ components:
         stats:
           type: object
           properties:
+            unpaid_invoices_count:
+              type: integer
             total_customers:
               type: integer
             total_jobs_today:
@@ -3996,13 +5172,10 @@ components:
           type: ["string", "null"]
         appliance_installation_date:
           type: ["string", "null"]
-          format: date
         appliance_warranty_expiry:
           type: ["string", "null"]
-          format: date
         appliance_next_service_due:
           type: ["string", "null"]
-          format: date
         appliance_notes:
           type: ["string", "null"]
         burner_manufacturer:
@@ -4090,13 +5263,10 @@ components:
           type: string
         appliance_installation_date:
           type: string
-          format: date
         appliance_warranty_expiry:
           type: string
-          format: date
         appliance_next_service_due:
           type: string
-          format: date
         appliance_notes:
           type: string
         burner_manufacturer:

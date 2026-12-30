@@ -49,17 +49,18 @@ export default defineConfig({
     },
     output: {
       workspace: apiZodSrc,
-      client: "zod",
       target: "generated",
-      schemas: { path: "generated/types", type: "typescript" },
-      mode: "split",
+      client: "zod",
+      mode: "single",
       clean: true,
       prettier: true,
       override: {
         zod: {
           coerce: {
-            query: ['boolean', 'number', 'string'],
+            query: ['boolean', 'number', 'string', 'date'],
             param: ['boolean', 'number', 'string'],
+            body: ['date'],
+            response: ['date'],
           },
         },
         useDates: true,

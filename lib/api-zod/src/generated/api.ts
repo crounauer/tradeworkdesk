@@ -21,7 +21,14 @@ export const GetProfileResponse = zod.object({
   id: zod.string().uuid(),
   email: zod.string(),
   full_name: zod.string(),
-  role: zod.enum(["admin", "office_staff", "technician", "super_admin"]),
+  role: zod.enum([
+    "admin",
+    "office_staff",
+    "technician",
+    "super_admin",
+    "bookkeeper",
+    "accountant",
+  ]),
   phone: zod.string().nullish(),
   is_active: zod.boolean(),
   created_at: zod.coerce.date(),
@@ -40,7 +47,14 @@ export const UpdateProfileResponse = zod.object({
   id: zod.string().uuid(),
   email: zod.string(),
   full_name: zod.string(),
-  role: zod.enum(["admin", "office_staff", "technician", "super_admin"]),
+  role: zod.enum([
+    "admin",
+    "office_staff",
+    "technician",
+    "super_admin",
+    "bookkeeper",
+    "accountant",
+  ]),
   phone: zod.string().nullish(),
   is_active: zod.boolean(),
   created_at: zod.coerce.date(),
@@ -54,7 +68,14 @@ export const ListProfilesResponseItem = zod.object({
   id: zod.string().uuid(),
   email: zod.string(),
   full_name: zod.string(),
-  role: zod.enum(["admin", "office_staff", "technician", "super_admin"]),
+  role: zod.enum([
+    "admin",
+    "office_staff",
+    "technician",
+    "super_admin",
+    "bookkeeper",
+    "accountant",
+  ]),
   phone: zod.string().nullish(),
   is_active: zod.boolean(),
   created_at: zod.coerce.date(),
@@ -94,21 +115,70 @@ export const GetDashboardResponse = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
-          latitude: zod.number().nullish(),
-          longitude: zod.number().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
@@ -141,19 +211,70 @@ export const GetDashboardResponse = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
@@ -201,19 +322,70 @@ export const GetDashboardResponse = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
@@ -246,30 +418,81 @@ export const GetDashboardResponse = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
     .optional(),
   stats: zod
     .object({
+      unpaid_invoices_count: zod.number().optional(),
       total_customers: zod.number().optional(),
       total_jobs_today: zod.number().optional(),
       overdue_count: zod.number().optional(),
       completed_this_week: zod.number().optional(),
-      unpaid_invoices_count: zod.number().optional(),
     })
     .optional(),
 });
@@ -326,6 +549,28 @@ export const CreateCustomerBody = zod.object({
   longitude: zod.number().optional(),
 });
 
+export const CreateCustomerResponse = zod.object({
+  id: zod.string().uuid(),
+  title: zod.string().nullish(),
+  business_name: zod.string().nullish(),
+  first_name: zod.string(),
+  last_name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  mobile: zod.string().nullish(),
+  address_line1: zod.string().nullish(),
+  address_line2: zod.string().nullish(),
+  city: zod.string().nullish(),
+  county: zod.string().nullish(),
+  postcode: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  is_active: zod.boolean(),
+  created_at: zod.coerce.date(),
+  updated_at: zod.coerce.date(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
 /**
  * @summary Get customer by ID
  */
@@ -372,7 +617,15 @@ export const GetCustomerResponse = zod
             tenant_name: zod.string().nullish(),
             tenant_email: zod.string().nullish(),
             tenant_phone: zod.string().nullish(),
-            tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).nullish(),
+            tenant_contacts: zod
+              .array(
+                zod.object({
+                  name: zod.string().optional(),
+                  email: zod.string().optional(),
+                  phone: zod.string().optional(),
+                }),
+              )
+              .nullish(),
             access_notes: zod.string().nullish(),
             parking_notes: zod.string().nullish(),
             boiler_location: zod.string().nullish(),
@@ -383,6 +636,8 @@ export const GetCustomerResponse = zod
             created_at: zod.coerce.date(),
             updated_at: zod.coerce.date(),
             customer_name: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
           }),
         )
         .optional(),
@@ -465,19 +720,27 @@ export const ListPropertiesResponseItem = zod.object({
   tenant_name: zod.string().nullish(),
   tenant_email: zod.string().nullish(),
   tenant_phone: zod.string().nullish(),
-  tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).nullish(),
+  tenant_contacts: zod
+    .array(
+      zod.object({
+        name: zod.string().optional(),
+        email: zod.string().optional(),
+        phone: zod.string().optional(),
+      }),
+    )
+    .nullish(),
   access_notes: zod.string().nullish(),
   parking_notes: zod.string().nullish(),
   boiler_location: zod.string().nullish(),
   flue_location: zod.string().nullish(),
   tank_location: zod.string().nullish(),
   notes: zod.string().nullish(),
-  latitude: zod.number().nullish(),
-  longitude: zod.number().nullish(),
   is_active: zod.boolean(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
   customer_name: zod.string().nullish(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
 });
 export const ListPropertiesResponse = zod.array(ListPropertiesResponseItem);
 
@@ -496,7 +759,15 @@ export const CreatePropertyBody = zod.object({
   tenant_name: zod.string().optional(),
   tenant_email: zod.string().optional(),
   tenant_phone: zod.string().optional(),
-  tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).optional(),
+  tenant_contacts: zod
+    .array(
+      zod.object({
+        name: zod.string().optional(),
+        email: zod.string().optional(),
+        phone: zod.string().optional(),
+      }),
+    )
+    .optional(),
   access_notes: zod.string().optional(),
   parking_notes: zod.string().optional(),
   boiler_location: zod.string().optional(),
@@ -528,19 +799,27 @@ export const GetPropertyResponse = zod
     tenant_name: zod.string().nullish(),
     tenant_email: zod.string().nullish(),
     tenant_phone: zod.string().nullish(),
-    tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).nullish(),
+    tenant_contacts: zod
+      .array(
+        zod.object({
+          name: zod.string().optional(),
+          email: zod.string().optional(),
+          phone: zod.string().optional(),
+        }),
+      )
+      .nullish(),
     access_notes: zod.string().nullish(),
     parking_notes: zod.string().nullish(),
     boiler_location: zod.string().nullish(),
     flue_location: zod.string().nullish(),
     tank_location: zod.string().nullish(),
     notes: zod.string().nullish(),
-    latitude: zod.number().nullish(),
-    longitude: zod.number().nullish(),
     is_active: zod.boolean(),
     created_at: zod.coerce.date(),
     updated_at: zod.coerce.date(),
     customer_name: zod.string().nullish(),
+    latitude: zod.number().nullish(),
+    longitude: zod.number().nullish(),
   })
   .and(
     zod.object({
@@ -548,6 +827,7 @@ export const GetPropertyResponse = zod
         .object({
           id: zod.string().uuid(),
           title: zod.string().nullish(),
+          business_name: zod.string().nullish(),
           first_name: zod.string(),
           last_name: zod.string(),
           email: zod.string().nullish(),
@@ -562,6 +842,8 @@ export const GetPropertyResponse = zod
           is_active: zod.boolean(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
+          latitude: zod.number().nullish(),
+          longitude: zod.number().nullish(),
         })
         .optional(),
       appliances: zod
@@ -580,7 +862,14 @@ export const GetPropertyResponse = zod
             warranty_expiry: zod.coerce.date().nullish(),
             burner_make: zod.string().nullish(),
             burner_model: zod.string().nullish(),
-            burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+            burner_stage: zod
+              .union([
+                zod.literal("single"),
+                zod.literal("two"),
+                zod.literal("fully_modulating"),
+                zod.literal(null),
+              ])
+              .nullish(),
             nozzle_size: zod.string().nullish(),
             pump_pressure: zod.string().nullish(),
             controls: zod.string().nullish(),
@@ -622,19 +911,70 @@ export const GetPropertyResponse = zod
               ]),
               priority: zod.enum(["low", "medium", "high", "urgent"]),
               scheduled_date: zod.coerce.date(),
+              scheduled_end_date: zod.string().nullish(),
               scheduled_time: zod.string().nullish(),
               estimated_duration: zod.number().nullish(),
               description: zod.string().nullish(),
-              notes: zod.string().nullish(),
               is_active: zod.boolean(),
+              fuel_category: zod
+                .union([
+                  zod.literal("gas"),
+                  zod.literal("oil"),
+                  zod.literal("heat_pump"),
+                  zod.literal("general"),
+                  zod.literal(null),
+                ])
+                .nullish(),
+              is_in_progress: zod.boolean().nullish(),
+              is_awaiting_parts: zod.boolean().nullish(),
+              arrival_time: zod.string().nullish(),
+              departure_time: zod.string().nullish(),
+              external_invoice_id: zod.string().nullish(),
+              external_invoice_provider: zod.string().nullish(),
+              external_invoice_sent_at: zod.string().nullish(),
               created_at: zod.coerce.date(),
               updated_at: zod.coerce.date(),
             })
+            .describe(
+              "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+            )
             .and(
               zod.object({
+                notes: zod.string().nullish(),
+                latitude: zod.number().nullish(),
+                longitude: zod.number().nullish(),
+                property_postcode: zod.string().nullish(),
+                property_latitude: zod.number().nullish(),
+                property_longitude: zod.number().nullish(),
                 customer_name: zod.string().nullish(),
                 property_address: zod.string().nullish(),
                 technician_name: zod.string().nullish(),
+                job_type_name: zod.string().nullish(),
+                work_completed: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    "Work completed summary from the job's service record, if any.",
+                  ),
+                parts_used: zod
+                  .array(
+                    zod.object({
+                      id: zod.string().uuid(),
+                      job_id: zod.string().uuid(),
+                      part_name: zod.string(),
+                      quantity: zod.number(),
+                      serial_number: zod.string().nullish(),
+                      unit_price: zod.number().nullish(),
+                      status: zod
+                        .union([
+                          zod.literal("fitted"),
+                          zod.literal("to_order"),
+                          zod.literal(null),
+                        ])
+                        .nullish(),
+                    }),
+                  )
+                  .optional(),
               }),
             ),
         )
@@ -658,16 +998,24 @@ export const UpdatePropertyBody = zod.object({
   postcode: zod.string().optional(),
   property_type: zod.string().nullish(),
   occupancy_type: zod.string().nullish(),
-  tenant_name: zod.string().nullish(),
-  tenant_email: zod.string().nullish(),
-  tenant_phone: zod.string().nullish(),
-  tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).nullish(),
   access_notes: zod.string().nullish(),
   parking_notes: zod.string().nullish(),
   boiler_location: zod.string().nullish(),
   flue_location: zod.string().nullish(),
   tank_location: zod.string().nullish(),
   notes: zod.string().nullish(),
+  tenant_name: zod.string().nullish(),
+  tenant_email: zod.string().nullish(),
+  tenant_phone: zod.string().nullish(),
+  tenant_contacts: zod
+    .array(
+      zod.object({
+        name: zod.string().optional(),
+        email: zod.string().optional(),
+        phone: zod.string().optional(),
+      }),
+    )
+    .nullish(),
   latitude: zod.number().nullish(),
   longitude: zod.number().nullish(),
   is_active: zod.boolean().optional(),
@@ -686,19 +1034,27 @@ export const UpdatePropertyResponse = zod.object({
   tenant_name: zod.string().nullish(),
   tenant_email: zod.string().nullish(),
   tenant_phone: zod.string().nullish(),
-  tenant_contacts: zod.array(zod.object({ name: zod.string().optional(), email: zod.string().optional(), phone: zod.string().optional() })).nullish(),
+  tenant_contacts: zod
+    .array(
+      zod.object({
+        name: zod.string().optional(),
+        email: zod.string().optional(),
+        phone: zod.string().optional(),
+      }),
+    )
+    .nullish(),
   access_notes: zod.string().nullish(),
   parking_notes: zod.string().nullish(),
   boiler_location: zod.string().nullish(),
   flue_location: zod.string().nullish(),
   tank_location: zod.string().nullish(),
   notes: zod.string().nullish(),
-  latitude: zod.number().nullish(),
-  longitude: zod.number().nullish(),
   is_active: zod.boolean(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
   customer_name: zod.string().nullish(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
 });
 
 /**
@@ -730,7 +1086,14 @@ export const ListAppliancesResponseItem = zod.object({
   warranty_expiry: zod.coerce.date().nullish(),
   burner_make: zod.string().nullish(),
   burner_model: zod.string().nullish(),
-  burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+  burner_stage: zod
+    .union([
+      zod.literal("single"),
+      zod.literal("two"),
+      zod.literal("fully_modulating"),
+      zod.literal(null),
+    ])
+    .nullish(),
   nozzle_size: zod.string().nullish(),
   pump_pressure: zod.string().nullish(),
   controls: zod.string().nullish(),
@@ -791,7 +1154,14 @@ export const GetApplianceResponse = zod
     warranty_expiry: zod.coerce.date().nullish(),
     burner_make: zod.string().nullish(),
     burner_model: zod.string().nullish(),
-    burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+    burner_stage: zod
+      .union([
+        zod.literal("single"),
+        zod.literal("two"),
+        zod.literal("fully_modulating"),
+        zod.literal(null),
+      ])
+      .nullish(),
     nozzle_size: zod.string().nullish(),
     pump_pressure: zod.string().nullish(),
     controls: zod.string().nullish(),
@@ -819,6 +1189,15 @@ export const GetApplianceResponse = zod
           tenant_name: zod.string().nullish(),
           tenant_email: zod.string().nullish(),
           tenant_phone: zod.string().nullish(),
+          tenant_contacts: zod
+            .array(
+              zod.object({
+                name: zod.string().optional(),
+                email: zod.string().optional(),
+                phone: zod.string().optional(),
+              }),
+            )
+            .nullish(),
           access_notes: zod.string().nullish(),
           parking_notes: zod.string().nullish(),
           boiler_location: zod.string().nullish(),
@@ -829,6 +1208,8 @@ export const GetApplianceResponse = zod
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
           customer_name: zod.string().nullish(),
+          latitude: zod.number().nullish(),
+          longitude: zod.number().nullish(),
         })
         .optional(),
       recent_jobs: zod
@@ -859,21 +1240,51 @@ export const GetApplianceResponse = zod
               ]),
               priority: zod.enum(["low", "medium", "high", "urgent"]),
               scheduled_date: zod.coerce.date(),
+              scheduled_end_date: zod.string().nullish(),
               scheduled_time: zod.string().nullish(),
               estimated_duration: zod.number().nullish(),
               description: zod.string().nullish(),
-              notes: zod.string().nullish(),
               is_active: zod.boolean(),
+              fuel_category: zod
+                .union([
+                  zod.literal("gas"),
+                  zod.literal("oil"),
+                  zod.literal("heat_pump"),
+                  zod.literal("general"),
+                  zod.literal(null),
+                ])
+                .nullish(),
+              is_in_progress: zod.boolean().nullish(),
+              is_awaiting_parts: zod.boolean().nullish(),
+              arrival_time: zod.string().nullish(),
+              departure_time: zod.string().nullish(),
+              external_invoice_id: zod.string().nullish(),
+              external_invoice_provider: zod.string().nullish(),
+              external_invoice_sent_at: zod.string().nullish(),
               created_at: zod.coerce.date(),
               updated_at: zod.coerce.date(),
             })
+            .describe(
+              "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+            )
             .and(
               zod.object({
+                notes: zod.string().nullish(),
+                latitude: zod.number().nullish(),
+                longitude: zod.number().nullish(),
+                property_postcode: zod.string().nullish(),
+                property_latitude: zod.number().nullish(),
+                property_longitude: zod.number().nullish(),
                 customer_name: zod.string().nullish(),
                 property_address: zod.string().nullish(),
                 technician_name: zod.string().nullish(),
                 job_type_name: zod.string().nullish(),
-                work_completed: zod.string().nullish(),
+                work_completed: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    "Work completed summary from the job's service record, if any.",
+                  ),
                 parts_used: zod
                   .array(
                     zod.object({
@@ -883,7 +1294,13 @@ export const GetApplianceResponse = zod
                       quantity: zod.number(),
                       serial_number: zod.string().nullish(),
                       unit_price: zod.number().nullish(),
-                      status: zod.enum(["fitted", "to_order"]).nullish(),
+                      status: zod
+                        .union([
+                          zod.literal("fitted"),
+                          zod.literal("to_order"),
+                          zod.literal(null),
+                        ])
+                        .nullish(),
                     }),
                   )
                   .optional(),
@@ -902,8 +1319,18 @@ export const UpdateApplianceParams = zod.object({
 });
 
 export const UpdateApplianceBody = zod.object({
-  property_id: zod.string().uuid().optional().describe("Move the appliance to another property belonging to the same customer."),
-  expected_property_id: zod.string().uuid().optional().describe("Current property expected when moving the appliance."),
+  property_id: zod
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Move the appliance to another property belonging to the same customer.",
+    ),
+  expected_property_id: zod
+    .string()
+    .uuid()
+    .optional()
+    .describe("Current property expected when moving the appliance."),
   manufacturer: zod.string().nullish(),
   model: zod.string().nullish(),
   serial_number: zod.string().nullish(),
@@ -915,7 +1342,14 @@ export const UpdateApplianceBody = zod.object({
   warranty_expiry: zod.string().nullish(),
   burner_make: zod.string().nullish(),
   burner_model: zod.string().nullish(),
-  burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+  burner_stage: zod
+    .union([
+      zod.literal("single"),
+      zod.literal("two"),
+      zod.literal("fully_modulating"),
+      zod.literal(null),
+    ])
+    .nullish(),
   nozzle_size: zod.string().nullish(),
   pump_pressure: zod.string().nullish(),
   controls: zod.string().nullish(),
@@ -939,7 +1373,14 @@ export const UpdateApplianceResponse = zod.object({
   warranty_expiry: zod.coerce.date().nullish(),
   burner_make: zod.string().nullish(),
   burner_model: zod.string().nullish(),
-  burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+  burner_stage: zod
+    .union([
+      zod.literal("single"),
+      zod.literal("two"),
+      zod.literal("fully_modulating"),
+      zod.literal(null),
+    ])
+    .nullish(),
   nozzle_size: zod.string().nullish(),
   pump_pressure: zod.string().nullish(),
   controls: zod.string().nullish(),
@@ -962,6 +1403,11 @@ export const DeleteApplianceParams = zod.object({
 /**
  * @summary List jobs
  */
+export const listJobsQueryLimitMax = 500;
+export const listJobsQueryLimitMultipleOf = 1;
+
+export const listJobsQueryPageMultipleOf = 1;
+
 export const ListJobsQueryParams = zod.object({
   status: zod.coerce.string().optional(),
   job_type: zod.coerce.string().optional(),
@@ -970,64 +1416,129 @@ export const ListJobsQueryParams = zod.object({
   date_to: zod.coerce.date().optional(),
   customer_id: zod.coerce.string().uuid().optional(),
   property_id: zod.coerce.string().uuid().optional(),
-  limit: zod.coerce.number().int().min(1).max(500).optional(),
-  page: zod.coerce.number().int().min(1).optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listJobsQueryLimitMax)
+    .multipleOf(listJobsQueryLimitMultipleOf)
+    .optional(),
+  page: zod.coerce
+    .number()
+    .min(1)
+    .multipleOf(listJobsQueryPageMultipleOf)
+    .optional(),
   search: zod.coerce.string().optional(),
 });
 
-export const ListJobsResponseItem = zod
-  .object({
-    id: zod.string().uuid(),
-    customer_id: zod.string().uuid(),
-    property_id: zod.string().uuid(),
-    appliance_id: zod.string().uuid().nullish(),
-    assigned_technician_id: zod.string().uuid().nullish(),
-    job_type: zod.enum([
-      "service",
-      "breakdown",
-      "installation",
-      "inspection",
-      "follow_up",
-    ]),
-    status: zod.enum([
-      "scheduled",
-      "in_progress",
-      "completed",
-      "cancelled",
-      "requires_follow_up",
-      "awaiting_parts",
-      "invoiced",
-      "follow_up_scheduled",
-    ]),
-    is_in_progress: zod.boolean().nullish(),
-    is_awaiting_parts: zod.boolean().nullish(),
-    priority: zod.enum(["low", "medium", "high", "urgent"]),
-    scheduled_date: zod.coerce.date(),
-    scheduled_end_date: zod.string().nullish(),
-    scheduled_time: zod.string().nullish(),
-    estimated_duration: zod.number().nullish(),
-    description: zod.string().nullish(),
-    notes: zod.string().nullish(),
-    is_active: zod.boolean(),
-    created_at: zod.coerce.date(),
-    updated_at: zod.coerce.date(),
-  })
-  .and(
-    zod.object({
-      customer_name: zod.string().nullish(),
-      property_address: zod.string().nullish(),
-      technician_name: zod.string().nullish(),
-      job_type_name: zod.string().nullish(),
-      property_latitude: zod.number().nullish(),
-      property_longitude: zod.number().nullish(),
-      property_postcode: zod.string().nullish(),
-    }),
-  );
-export const ListJobsResponse = zod.array(ListJobsResponseItem);
+export const ListJobsResponse = zod.object({
+  jobs: zod.array(
+    zod
+      .object({
+        id: zod.string().uuid(),
+        customer_id: zod.string().uuid(),
+        property_id: zod.string().uuid(),
+        appliance_id: zod.string().uuid().nullish(),
+        assigned_technician_id: zod.string().uuid().nullish(),
+        job_type: zod.enum([
+          "service",
+          "breakdown",
+          "installation",
+          "inspection",
+          "follow_up",
+        ]),
+        status: zod.enum([
+          "scheduled",
+          "in_progress",
+          "completed",
+          "cancelled",
+          "requires_follow_up",
+          "awaiting_parts",
+          "invoiced",
+          "follow_up_scheduled",
+        ]),
+        priority: zod.enum(["low", "medium", "high", "urgent"]),
+        scheduled_date: zod.coerce.date(),
+        scheduled_end_date: zod.string().nullish(),
+        scheduled_time: zod.string().nullish(),
+        estimated_duration: zod.number().nullish(),
+        description: zod.string().nullish(),
+        is_active: zod.boolean(),
+        fuel_category: zod
+          .union([
+            zod.literal("gas"),
+            zod.literal("oil"),
+            zod.literal("heat_pump"),
+            zod.literal("general"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        is_in_progress: zod.boolean().nullish(),
+        is_awaiting_parts: zod.boolean().nullish(),
+        arrival_time: zod.string().nullish(),
+        departure_time: zod.string().nullish(),
+        external_invoice_id: zod.string().nullish(),
+        external_invoice_provider: zod.string().nullish(),
+        external_invoice_sent_at: zod.string().nullish(),
+        created_at: zod.coerce.date(),
+        updated_at: zod.coerce.date(),
+      })
+      .describe(
+        "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+      )
+      .and(
+        zod.object({
+          notes: zod.string().nullish(),
+          latitude: zod.number().nullish(),
+          longitude: zod.number().nullish(),
+          property_postcode: zod.string().nullish(),
+          property_latitude: zod.number().nullish(),
+          property_longitude: zod.number().nullish(),
+          customer_name: zod.string().nullish(),
+          property_address: zod.string().nullish(),
+          technician_name: zod.string().nullish(),
+          job_type_name: zod.string().nullish(),
+          work_completed: zod
+            .string()
+            .nullish()
+            .describe(
+              "Work completed summary from the job's service record, if any.",
+            ),
+          parts_used: zod
+            .array(
+              zod.object({
+                id: zod.string().uuid(),
+                job_id: zod.string().uuid(),
+                part_name: zod.string(),
+                quantity: zod.number(),
+                serial_number: zod.string().nullish(),
+                unit_price: zod.number().nullish(),
+                status: zod
+                  .union([
+                    zod.literal("fitted"),
+                    zod.literal("to_order"),
+                    zod.literal(null),
+                  ])
+                  .nullish(),
+              }),
+            )
+            .optional(),
+        }),
+      ),
+  ),
+  pagination: zod.object({
+    page: zod.number(),
+    limit: zod.number(),
+    total: zod.number(),
+    totalPages: zod.number(),
+  }),
+});
 
 /**
  * @summary Create a job
  */
+export const createJobBodyJobTypeIdExclusiveMin = 0;
+export const createJobBodyJobTypeIdMultipleOf = 1;
+
 export const CreateJobBody = zod.object({
   customer_id: zod.string().uuid(),
   property_id: zod.string().uuid(),
@@ -1040,8 +1551,21 @@ export const CreateJobBody = zod.object({
     "inspection",
     "follow_up",
   ]),
-  job_type_id: zod.number().int().positive().optional(),
-  fuel_category: zod.enum(["gas", "oil", "heat_pump", "general"]).nullish(),
+  job_type_id: zod
+    .number()
+    .gt(createJobBodyJobTypeIdExclusiveMin)
+    .multipleOf(createJobBodyJobTypeIdMultipleOf)
+    .optional()
+    .describe("Optional ID of a custom job type defined for this tenant"),
+  fuel_category: zod
+    .union([
+      zod.literal("gas"),
+      zod.literal("oil"),
+      zod.literal("heat_pump"),
+      zod.literal("general"),
+      zod.literal(null),
+    ])
+    .nullish(),
   priority: zod.enum(["low", "medium", "high", "urgent"]).optional(),
   scheduled_date: zod.coerce.date(),
   scheduled_end_date: zod.string().nullish(),
@@ -1072,7 +1596,6 @@ export const GetJobResponse = zod
       "inspection",
       "follow_up",
     ]),
-    fuel_category: zod.enum(["gas", "oil", "heat_pump", "general"]).nullish(),
     status: zod.enum([
       "scheduled",
       "in_progress",
@@ -1083,35 +1606,53 @@ export const GetJobResponse = zod
       "invoiced",
       "follow_up_scheduled",
     ]),
-    is_in_progress: zod.boolean().nullish(),
-    is_awaiting_parts: zod.boolean().nullish(),
     priority: zod.enum(["low", "medium", "high", "urgent"]),
     scheduled_date: zod.coerce.date(),
     scheduled_end_date: zod.string().nullish(),
     scheduled_time: zod.string().nullish(),
     estimated_duration: zod.number().nullish(),
     description: zod.string().nullish(),
+    is_active: zod.boolean(),
+    fuel_category: zod
+      .union([
+        zod.literal("gas"),
+        zod.literal("oil"),
+        zod.literal("heat_pump"),
+        zod.literal("general"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    is_in_progress: zod.boolean().nullish(),
+    is_awaiting_parts: zod.boolean().nullish(),
     arrival_time: zod.string().nullish(),
     departure_time: zod.string().nullish(),
-    customer_confirmation_status: zod
-      .enum(["pending", "confirmed", "change_requested"])
-      .nullish(),
-    customer_confirmed_at: zod.string().nullish(),
-    customer_change_requested_at: zod.string().nullish(),
-    is_active: zod.boolean(),
     external_invoice_id: zod.string().nullish(),
     external_invoice_provider: zod.string().nullish(),
     external_invoice_sent_at: zod.string().nullish(),
-    from_quote_id: zod.string().uuid().nullish(),
     created_at: zod.coerce.date(),
     updated_at: zod.coerce.date(),
   })
+  .describe(
+    "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+  )
   .and(
     zod.object({
+      customer_confirmation_status: zod
+        .union([
+          zod.literal("pending"),
+          zod.literal("confirmed"),
+          zod.literal("change_requested"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      customer_confirmed_at: zod.string().nullish(),
+      customer_change_requested_at: zod.string().nullish(),
+      from_quote_id: zod.string().uuid().nullish(),
       customer: zod
         .object({
           id: zod.string().uuid(),
           title: zod.string().nullish(),
+          business_name: zod.string().nullish(),
           first_name: zod.string(),
           last_name: zod.string(),
           email: zod.string().nullish(),
@@ -1126,6 +1667,8 @@ export const GetJobResponse = zod
           is_active: zod.boolean(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
+          latitude: zod.number().nullish(),
+          longitude: zod.number().nullish(),
         })
         .optional(),
       property: zod
@@ -1139,15 +1682,24 @@ export const GetJobResponse = zod
           postcode: zod.string(),
           property_type: zod.string().nullish(),
           occupancy_type: zod.string().nullish(),
+          tenant_name: zod.string().nullish(),
+          tenant_email: zod.string().nullish(),
+          tenant_phone: zod.string().nullish(),
+          tenant_contacts: zod
+            .array(
+              zod.object({
+                name: zod.string().optional(),
+                email: zod.string().optional(),
+                phone: zod.string().optional(),
+              }),
+            )
+            .nullish(),
           access_notes: zod.string().nullish(),
           parking_notes: zod.string().nullish(),
           boiler_location: zod.string().nullish(),
           flue_location: zod.string().nullish(),
           tank_location: zod.string().nullish(),
           notes: zod.string().nullish(),
-          tenant_name: zod.string().nullish(),
-          tenant_email: zod.string().nullish(),
-          tenant_phone: zod.string().nullish(),
           is_active: zod.boolean(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
@@ -1171,7 +1723,14 @@ export const GetJobResponse = zod
           warranty_expiry: zod.coerce.date().nullish(),
           burner_make: zod.string().nullish(),
           burner_model: zod.string().nullish(),
-          burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+          burner_stage: zod
+            .union([
+              zod.literal("single"),
+              zod.literal("two"),
+              zod.literal("fully_modulating"),
+              zod.literal(null),
+            ])
+            .nullish(),
           nozzle_size: zod.string().nullish(),
           pump_pressure: zod.string().nullish(),
           controls: zod.string().nullish(),
@@ -1189,7 +1748,14 @@ export const GetJobResponse = zod
           id: zod.string().uuid(),
           email: zod.string(),
           full_name: zod.string(),
-          role: zod.enum(["admin", "office_staff", "technician", "super_admin"]),
+          role: zod.enum([
+            "admin",
+            "office_staff",
+            "technician",
+            "super_admin",
+            "bookkeeper",
+            "accountant",
+          ]),
           phone: zod.string().nullish(),
           is_active: zod.boolean(),
           created_at: zod.coerce.date(),
@@ -1200,7 +1766,9 @@ export const GetJobResponse = zod
         .object({
           id: zod.string().uuid(),
           job_id: zod.string().uuid(),
+          appliance_id: zod.string().uuid().nullish(),
           technician_id: zod.string().uuid(),
+          modulation_readings: zod.string().nullish(),
           arrival_time: zod.coerce.date().nullish(),
           departure_time: zod.coerce.date().nullish(),
           visual_inspection: zod.string().nullish(),
@@ -1219,42 +1787,6 @@ export const GetJobResponse = zod
           nozzle_replaced: zod.boolean().optional(),
           nozzle_size_fitted: zod.string().nullish(),
           oil_pressure: zod.string().nullish(),
-          appliance_make: zod.string().nullish(),
-          appliance_manufacturer_date: zod.string().nullish(),
-          appliance_model: zod.string().nullish(),
-          appliance_serial: zod.string().nullish(),
-          appliance_type: zod.string().nullish(),
-          appliance_output: zod.string().nullish(),
-          appliance_location_within_property: zod.string().nullish(),
-          burner_make_model: zod.string().nullish(),
-          fuel_supply_type_details: zod.string().nullish(),
-          burner_oring: zod.string().nullish(),
-          heat_exchanger_cleaned_tb: zod.boolean().optional(),
-          heat_exchanger_turbulators: zod.string().nullish(),
-          blast_nozzle_size: zod.string().nullish(),
-          blast_nozzle_replaced: zod.boolean().optional(),
-          blast_electrode_settings_checked: zod.boolean().optional(),
-          blast_electrode_settings_text: zod.string().nullish(),
-          blast_oring_replaced: zod.boolean().optional(),
-          electronics_controlbox: zod.string().nullish(),
-          capacitor_value: zod.string().nullish(),
-          capacitor_actual_reading: zod.string().nullish(),
-          motor_text: zod.string().nullish(),
-          solenoid_notes: zod.string().nullish(),
-          control_panel_notes: zod.string().nullish(),
-          prv_notes: zod.string().nullish(),
-          oil_hoses_notes: zod.string().nullish(),
-          combustion_chamber_baffles: zod.string().nullish(),
-          rope_seal_gasket_comments: zod.string().nullish(),
-          condensate_cleaned_tb: zod.boolean().optional(),
-          condensate_condition: zod.string().nullish(),
-          oil_pump_pressure: zod.string().nullish(),
-          solenoid_checked: zod.boolean().optional(),
-          electrodes_condition: zod.string().nullish(),
-          electrode_settings: zod.string().nullish(),
-          air_setting: zod.string().nullish(),
-          blast_tube_condition: zod.string().nullish(),
-          overall_condition_remarks: zod.string().nullish(),
           electrodes_checked: zod.boolean().optional(),
           electrodes_replaced: zod.boolean().optional(),
           filter_checked: zod.boolean().optional(),
@@ -1311,6 +1843,42 @@ export const GetJobResponse = zod
           pilot_checked: zod.boolean().optional(),
           ignition_checked: zod.boolean().optional(),
           gas_pressure_checked: zod.boolean().optional(),
+          appliance_make: zod.string().nullish(),
+          appliance_manufacturer_date: zod.string().nullish(),
+          appliance_model: zod.string().nullish(),
+          appliance_serial: zod.string().nullish(),
+          appliance_type: zod.string().nullish(),
+          appliance_output: zod.string().nullish(),
+          appliance_location_within_property: zod.string().nullish(),
+          burner_make_model: zod.string().nullish(),
+          fuel_supply_type_details: zod.string().nullish(),
+          burner_oring: zod.string().nullish(),
+          heat_exchanger_cleaned_tb: zod.boolean().optional(),
+          heat_exchanger_turbulators: zod.string().nullish(),
+          blast_nozzle_size: zod.string().nullish(),
+          blast_nozzle_replaced: zod.boolean().optional(),
+          blast_electrode_settings_checked: zod.boolean().optional(),
+          blast_electrode_settings_text: zod.string().nullish(),
+          blast_oring_replaced: zod.boolean().optional(),
+          electronics_controlbox: zod.string().nullish(),
+          capacitor_value: zod.string().nullish(),
+          capacitor_actual_reading: zod.string().nullish(),
+          motor_text: zod.string().nullish(),
+          solenoid_notes: zod.string().nullish(),
+          control_panel_notes: zod.string().nullish(),
+          prv_notes: zod.string().nullish(),
+          oil_hoses_notes: zod.string().nullish(),
+          combustion_chamber_baffles: zod.string().nullish(),
+          rope_seal_gasket_comments: zod.string().nullish(),
+          condensate_cleaned_tb: zod.boolean().optional(),
+          condensate_condition: zod.string().nullish(),
+          oil_pump_pressure: zod.string().nullish(),
+          solenoid_checked: zod.boolean().optional(),
+          electrodes_condition: zod.string().nullish(),
+          electrode_settings: zod.string().nullish(),
+          air_setting: zod.string().nullish(),
+          blast_tube_condition: zod.string().nullish(),
+          overall_condition_remarks: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
@@ -1362,6 +1930,9 @@ export const GetJobResponse = zod
             description: zod.string().nullish(),
             created_at: zod.coerce.date(),
             signed_url: zod.string().nullish(),
+            thumbnail_storage_path: zod.string().nullish(),
+            thumbnail_signed_url: zod.string().nullish(),
+            note_id: zod.string().uuid().nullish(),
           }),
         )
         .optional(),
@@ -1397,7 +1968,6 @@ export const UpdateJobBody = zod.object({
   job_type: zod
     .enum(["service", "breakdown", "installation", "inspection", "follow_up"])
     .optional(),
-  fuel_category: zod.enum(["gas", "oil", "heat_pump", "general"]).nullish(),
   status: zod
     .enum([
       "scheduled",
@@ -1410,8 +1980,6 @@ export const UpdateJobBody = zod.object({
       "follow_up_scheduled",
     ])
     .optional(),
-  is_in_progress: zod.boolean().optional(),
-  is_awaiting_parts: zod.boolean().optional(),
   priority: zod.enum(["low", "medium", "high", "urgent"]).optional(),
   scheduled_date: zod.coerce.date().optional(),
   scheduled_end_date: zod.string().nullish(),
@@ -1419,55 +1987,440 @@ export const UpdateJobBody = zod.object({
   estimated_duration: zod.number().nullish(),
   description: zod.string().nullish(),
   notes: zod.string().nullish(),
+  fuel_category: zod
+    .union([
+      zod.literal("gas"),
+      zod.literal("oil"),
+      zod.literal("heat_pump"),
+      zod.literal("general"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  is_in_progress: zod.boolean().optional(),
+  is_awaiting_parts: zod.boolean().optional(),
   arrival_time: zod.string().nullish(),
   departure_time: zod.string().nullish(),
 });
 
-export const UpdateJobResponse = zod.object({
-  id: zod.string().uuid(),
-  customer_id: zod.string().uuid(),
-  property_id: zod.string().uuid(),
-  appliance_id: zod.string().uuid().nullish(),
-  assigned_technician_id: zod.string().uuid().nullish(),
-  job_type: zod.enum([
-    "service",
-    "breakdown",
-    "installation",
-    "inspection",
-    "follow_up",
-  ]),
-  fuel_category: zod.enum(["gas", "oil", "heat_pump", "general"]).nullish(),
-  status: zod.enum([
-    "scheduled",
-    "in_progress",
-    "completed",
-    "cancelled",
-    "requires_follow_up",
-    "awaiting_parts",
-    "invoiced",
-    "follow_up_scheduled",
-  ]),
-  is_in_progress: zod.boolean().nullish(),
-  is_awaiting_parts: zod.boolean().nullish(),
-  priority: zod.enum(["low", "medium", "high", "urgent"]),
-  scheduled_date: zod.coerce.date(),
-  scheduled_end_date: zod.string().nullish(),
-  scheduled_time: zod.string().nullish(),
-  estimated_duration: zod.number().nullish(),
-  description: zod.string().nullish(),
-  notes: zod.string().nullish(),
-  arrival_time: zod.string().nullish(),
-  departure_time: zod.string().nullish(),
-  is_active: zod.boolean(),
-  created_at: zod.coerce.date(),
-  updated_at: zod.coerce.date(),
-});
+export const UpdateJobResponse = zod
+  .object({
+    id: zod.string().uuid(),
+    customer_id: zod.string().uuid(),
+    property_id: zod.string().uuid(),
+    appliance_id: zod.string().uuid().nullish(),
+    assigned_technician_id: zod.string().uuid().nullish(),
+    job_type: zod.enum([
+      "service",
+      "breakdown",
+      "installation",
+      "inspection",
+      "follow_up",
+    ]),
+    status: zod.enum([
+      "scheduled",
+      "in_progress",
+      "completed",
+      "cancelled",
+      "requires_follow_up",
+      "awaiting_parts",
+      "invoiced",
+      "follow_up_scheduled",
+    ]),
+    priority: zod.enum(["low", "medium", "high", "urgent"]),
+    scheduled_date: zod.coerce.date(),
+    scheduled_end_date: zod.string().nullish(),
+    scheduled_time: zod.string().nullish(),
+    estimated_duration: zod.number().nullish(),
+    description: zod.string().nullish(),
+    is_active: zod.boolean(),
+    fuel_category: zod
+      .union([
+        zod.literal("gas"),
+        zod.literal("oil"),
+        zod.literal("heat_pump"),
+        zod.literal("general"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    is_in_progress: zod.boolean().nullish(),
+    is_awaiting_parts: zod.boolean().nullish(),
+    arrival_time: zod.string().nullish(),
+    departure_time: zod.string().nullish(),
+    external_invoice_id: zod.string().nullish(),
+    external_invoice_provider: zod.string().nullish(),
+    external_invoice_sent_at: zod.string().nullish(),
+    created_at: zod.coerce.date(),
+    updated_at: zod.coerce.date(),
+  })
+  .describe(
+    "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+  )
+  .and(
+    zod.object({
+      notes: zod.string().nullish(),
+    }),
+  );
 
 /**
  * @summary Soft-delete job
  */
 export const DeleteJobParams = zod.object({
   id: zod.coerce.string().uuid(),
+});
+
+/**
+ * Creates a draft invoice using the job's current charges. If a draft already exists, its charges are refreshed in place. When reuse_existing is true and no draft exists, the newest already-issued invoice is returned unchanged. The job and invoice are scoped to the authenticated tenant.
+
+ * @summary Create or refresh a draft invoice from a completed or invoiced job
+ */
+export const CreateJobInternalInvoiceParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const CreateJobInternalInvoiceBody = zod.object({
+  reuse_existing: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Reuse an already-issued invoice rather than only refreshing an existing draft.",
+    ),
+});
+
+export const CreateJobInternalInvoiceResponse = zod.object({
+  id: zod.string().uuid(),
+  invoice_number: zod.string(),
+  refreshed: zod
+    .boolean()
+    .optional()
+    .describe("True when an existing draft was refreshed from the job."),
+  reused: zod
+    .boolean()
+    .optional()
+    .describe("True when an existing issued invoice was returned unchanged."),
+});
+
+/**
+ * Creates a draft only; it does not send anything to the customer. Set type to quote to create a quote. At least one of job_id or customer_id is required; if both are supplied, job_id determines the customer. property_id may only be supplied with customer_id. Only reference records belonging to the authenticated tenant.
+
+ * @summary Create a draft invoice or quote
+ */
+export const createInvoiceOrQuoteBodyThreeTypeDefault = `invoice`;
+export const createInvoiceOrQuoteBodyThreeEstimatedDurationValueExclusiveMin = 0;
+
+export const CreateInvoiceOrQuoteBody = zod
+  .union([zod.unknown(), zod.unknown()])
+  .and(
+    zod.object({
+      job_id: zod.string().uuid().optional(),
+      customer_id: zod.string().uuid().optional(),
+      property_id: zod.string().uuid().optional(),
+      type: zod
+        .enum(["invoice", "quote"])
+        .default(createInvoiceOrQuoteBodyThreeTypeDefault),
+      line_items: zod
+        .array(
+          zod.object({
+            description: zod.string(),
+            quantity: zod.number(),
+            unit_price: zod.number(),
+            item_type: zod.string().optional(),
+            sort_order: zod.number().optional(),
+            serial_number: zod.string().nullish(),
+            status: zod.string().nullish(),
+            arrival_time: zod.string().nullish(),
+            departure_time: zod.string().nullish(),
+            hourly_rate: zod.number().nullish(),
+            callout_fee: zod.number().nullish(),
+            callout_rate_id: zod.string().uuid().nullish(),
+            notes: zod.string().nullish(),
+            catalogue_item_id: zod.string().uuid().nullish(),
+          }),
+        )
+        .optional(),
+      issue_date: zod.coerce.date().optional(),
+      due_date: zod.coerce.date().optional(),
+      expiry_date: zod.coerce.date().optional(),
+      notes: zod.string().optional(),
+      customer_notes: zod.string().optional(),
+      works_order: zod.string().optional(),
+      estimated_duration_value: zod
+        .number()
+        .gt(createInvoiceOrQuoteBodyThreeEstimatedDurationValueExclusiveMin)
+        .nullish(),
+      estimated_duration_unit: zod
+        .union([zod.literal("hours"), zod.literal("days"), zod.literal(null)])
+        .nullish(),
+      vat_rate: zod.number().optional(),
+      discount_type: zod
+        .union([
+          zod.literal("percentage"),
+          zod.literal("fixed"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      discount_value: zod.number().optional(),
+    }),
+  )
+  .describe(
+    "Supply job_id or customer_id. Discounts are only supported when type is invoice.",
+  );
+
+/**
+ * @summary Get an invoice or quote
+ */
+export const GetInvoiceOrQuoteParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetInvoiceOrQuoteResponse = zod.object({
+  id: zod.string().uuid(),
+  tenant_id: zod.string().uuid().optional(),
+  job_id: zod.string().uuid().nullish(),
+  property_id: zod.string().uuid().nullish(),
+  customer_id: zod.string().uuid(),
+  type: zod.enum(["invoice", "quote"]),
+  status: zod.string(),
+  invoice_number: zod.string(),
+  issue_date: zod.coerce.date(),
+  due_date: zod.coerce.date().nullish(),
+  expiry_date: zod.coerce.date().nullish(),
+  currency: zod.string().optional(),
+  subtotal: zod.number().optional(),
+  vat_rate: zod.number().optional(),
+  vat_amount: zod.number().optional(),
+  total: zod.number(),
+  notes: zod.string().nullish(),
+  customer_notes: zod.string().nullish(),
+  line_items: zod
+    .array(
+      zod
+        .object({
+          description: zod.string(),
+          quantity: zod.number(),
+          unit_price: zod.number(),
+          item_type: zod.string().optional(),
+          sort_order: zod.number().optional(),
+          serial_number: zod.string().nullish(),
+          status: zod.string().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          hourly_rate: zod.number().nullish(),
+          callout_fee: zod.number().nullish(),
+          callout_rate_id: zod.string().uuid().nullish(),
+          notes: zod.string().nullish(),
+          catalogue_item_id: zod.string().uuid().nullish(),
+        })
+        .and(
+          zod.object({
+            id: zod.string().uuid(),
+            invoice_id: zod.string().uuid(),
+            tenant_id: zod.string().uuid(),
+            total: zod.number(),
+          }),
+        ),
+    )
+    .optional(),
+  payments: zod
+    .array(
+      zod.object({
+        id: zod.string().uuid(),
+        invoice_id: zod.string().uuid(),
+        tenant_id: zod.string().uuid(),
+        amount: zod.number(),
+        payment_date: zod.coerce.date(),
+        payment_method: zod.string().nullish(),
+        payment_reference: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+  customer: zod
+    .object({
+      business_name: zod.string().nullish(),
+      first_name: zod.string().optional(),
+      last_name: zod.string().optional(),
+      email: zod.string().email().nullish(),
+      phone: zod.string().nullish(),
+      mobile: zod.string().nullish(),
+      address_line1: zod.string().nullish(),
+      city: zod.string().nullish(),
+      postcode: zod.string().nullish(),
+    })
+    .nullish(),
+  property: zod
+    .object({
+      id: zod.string().uuid().optional(),
+      address_line1: zod.string().nullish(),
+      address_line2: zod.string().nullish(),
+      city: zod.string().nullish(),
+      county: zod.string().nullish(),
+      postcode: zod.string().nullish(),
+    })
+    .nullish(),
+  job: zod
+    .object({
+      description: zod.string().nullish(),
+      scheduled_date: zod.coerce.date().nullish(),
+      job_type: zod.string().nullish(),
+      property_id: zod.string().uuid().nullish(),
+      property_address: zod
+        .object({
+          address_line1: zod.string().nullish(),
+          city: zod.string().nullish(),
+          postcode: zod.string().nullish(),
+        })
+        .nullish(),
+    })
+    .nullish(),
+  created_at: zod.coerce.date().optional(),
+  updated_at: zod.coerce.date().optional(),
+});
+
+/**
+ * Creates a job only when the quote is accepted and belongs to the authenticated tenant. Scheduling conflicts require an explicit authorized decision before allow_job_clash may be set to true.
+
+ * @summary Create a scheduled job from an accepted quote
+ */
+export const CreateJobFromAcceptedQuoteParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const createJobFromAcceptedQuoteBodyScheduledTimeRegExp = new RegExp(
+  "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+);
+
+export const CreateJobFromAcceptedQuoteBody = zod.object({
+  property_id: zod.string().uuid(),
+  scheduled_date: zod.coerce.date(),
+  scheduled_time: zod
+    .string()
+    .regex(createJobFromAcceptedQuoteBodyScheduledTimeRegExp)
+    .optional(),
+  service_catalogue_id: zod.string().uuid().optional(),
+  assigned_technician_id: zod.string().uuid().optional(),
+  description: zod.string().optional(),
+  allow_job_clash: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Must only be true after an authorized user approves proceeding despite the scheduling conflict.",
+    ),
+});
+
+/**
+ * Returns available UTC slot start and end times for the authenticated tenant.
+ * @summary Get available booking slots
+ */
+
+export const GetBookingAvailabilityQueryParams = zod.object({
+  from: zod.coerce.date().describe("First date to check, inclusive."),
+  to: zod.coerce.date().describe("Last date to check, inclusive."),
+  service_id: zod.coerce
+    .string()
+    .uuid()
+    .optional()
+    .describe("Optional booking service or service-catalogue identifier."),
+  service_catalogue_id: zod.coerce
+    .string()
+    .uuid()
+    .optional()
+    .describe("Optional service-catalogue identifier."),
+  duration_minutes: zod.coerce
+    .number()
+    .min(1)
+    .optional()
+    .describe(
+      "Fallback duration used when no configured service duration is available.",
+    ),
+});
+
+export const GetBookingAvailabilityResponseItem = zod.object({
+  start: zod.coerce.date(),
+  end: zod.coerce.date(),
+});
+export const GetBookingAvailabilityResponse = zod.array(
+  GetBookingAvailabilityResponseItem,
+);
+
+/**
+ * @summary List job types for the authenticated tenant
+ */
+export const ListJobTypesQueryParams = zod.object({
+  includeInactive: zod.coerce.string().optional(),
+});
+
+export const ListJobTypesResponseItem = zod.object({
+  id: zod.number(),
+  tenant_id: zod.string().uuid(),
+  name: zod.string(),
+  slug: zod.string(),
+  category: zod.enum([
+    "service",
+    "breakdown",
+    "installation",
+    "inspection",
+    "follow_up",
+  ]),
+  color: zod.string(),
+  default_duration_minutes: zod.number().nullish(),
+  is_active: zod.boolean(),
+  is_default: zod.boolean(),
+  sort_order: zod.number(),
+  created_at: zod.coerce.date(),
+});
+export const ListJobTypesResponse = zod.array(ListJobTypesResponseItem);
+
+/**
+ * @summary Create a custom job type
+ */
+export const CreateJobTypeBody = zod.object({
+  name: zod.string(),
+  category: zod.enum([
+    "service",
+    "breakdown",
+    "installation",
+    "inspection",
+    "follow_up",
+  ]),
+  color: zod.string().optional(),
+  default_duration_minutes: zod.number().optional(),
+});
+
+/**
+ * @summary Update a job type
+ */
+export const UpdateJobTypeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateJobTypeBody = zod.object({
+  name: zod.string().optional(),
+  category: zod
+    .enum(["service", "breakdown", "installation", "inspection", "follow_up"])
+    .optional(),
+  color: zod.string().optional(),
+  default_duration_minutes: zod.number().nullish(),
+  is_active: zod.boolean().optional(),
+  sort_order: zod.number().optional(),
+});
+
+export const UpdateJobTypeResponse = zod.object({
+  id: zod.number(),
+  tenant_id: zod.string().uuid(),
+  name: zod.string(),
+  slug: zod.string(),
+  category: zod.enum([
+    "service",
+    "breakdown",
+    "installation",
+    "inspection",
+    "follow_up",
+  ]),
+  color: zod.string(),
+  default_duration_minutes: zod.number().nullish(),
+  is_active: zod.boolean(),
+  is_default: zod.boolean(),
+  sort_order: zod.number(),
+  created_at: zod.coerce.date(),
 });
 
 /**
@@ -1496,42 +2449,6 @@ export const CreateServiceRecordBody = zod.object({
   nozzle_replaced: zod.boolean().optional(),
   nozzle_size_fitted: zod.string().optional(),
   oil_pressure: zod.string().optional(),
-  appliance_make: zod.string().optional(),
-  appliance_manufacturer_date: zod.string().optional(),
-  appliance_model: zod.string().optional(),
-  appliance_serial: zod.string().optional(),
-  appliance_type: zod.string().optional(),
-  appliance_output: zod.string().optional(),
-  appliance_location_within_property: zod.string().optional(),
-  burner_make_model: zod.string().optional(),
-  fuel_supply_type_details: zod.string().optional(),
-  burner_oring: zod.string().optional(),
-  heat_exchanger_cleaned_tb: zod.boolean().optional(),
-  heat_exchanger_turbulators: zod.string().optional(),
-  blast_nozzle_size: zod.string().optional(),
-  blast_nozzle_replaced: zod.boolean().optional(),
-  blast_electrode_settings_checked: zod.boolean().optional(),
-  blast_electrode_settings_text: zod.string().optional(),
-  blast_oring_replaced: zod.boolean().optional(),
-  electronics_controlbox: zod.string().optional(),
-  capacitor_value: zod.string().optional(),
-  capacitor_actual_reading: zod.string().optional(),
-  motor_text: zod.string().optional(),
-  solenoid_notes: zod.string().optional(),
-  control_panel_notes: zod.string().optional(),
-  prv_notes: zod.string().optional(),
-  oil_hoses_notes: zod.string().optional(),
-  combustion_chamber_baffles: zod.string().optional(),
-  rope_seal_gasket_comments: zod.string().optional(),
-  condensate_cleaned_tb: zod.boolean().optional(),
-  condensate_condition: zod.string().optional(),
-  oil_pump_pressure: zod.string().optional(),
-  solenoid_checked: zod.boolean().optional(),
-  electrodes_condition: zod.string().optional(),
-  electrode_settings: zod.string().optional(),
-  air_setting: zod.string().optional(),
-  blast_tube_condition: zod.string().optional(),
-  overall_condition_remarks: zod.string().optional(),
   electrodes_checked: zod.boolean().optional(),
   electrodes_replaced: zod.boolean().optional(),
   filter_checked: zod.boolean().optional(),
@@ -1587,6 +2504,42 @@ export const CreateServiceRecordBody = zod.object({
   pilot_checked: zod.boolean().optional(),
   ignition_checked: zod.boolean().optional(),
   gas_pressure_checked: zod.boolean().optional(),
+  appliance_make: zod.string().optional(),
+  appliance_manufacturer_date: zod.string().optional(),
+  appliance_model: zod.string().optional(),
+  appliance_serial: zod.string().optional(),
+  appliance_type: zod.string().optional(),
+  appliance_output: zod.string().optional(),
+  appliance_location_within_property: zod.string().optional(),
+  burner_make_model: zod.string().optional(),
+  fuel_supply_type_details: zod.string().optional(),
+  burner_oring: zod.string().optional(),
+  heat_exchanger_cleaned_tb: zod.boolean().optional(),
+  heat_exchanger_turbulators: zod.string().optional(),
+  blast_nozzle_size: zod.string().optional(),
+  blast_nozzle_replaced: zod.boolean().optional(),
+  blast_electrode_settings_checked: zod.boolean().optional(),
+  blast_electrode_settings_text: zod.string().optional(),
+  blast_oring_replaced: zod.boolean().optional(),
+  electronics_controlbox: zod.string().optional(),
+  capacitor_value: zod.string().optional(),
+  capacitor_actual_reading: zod.string().optional(),
+  motor_text: zod.string().optional(),
+  solenoid_notes: zod.string().optional(),
+  control_panel_notes: zod.string().optional(),
+  prv_notes: zod.string().optional(),
+  oil_hoses_notes: zod.string().optional(),
+  combustion_chamber_baffles: zod.string().optional(),
+  rope_seal_gasket_comments: zod.string().optional(),
+  condensate_cleaned_tb: zod.boolean().optional(),
+  condensate_condition: zod.string().optional(),
+  oil_pump_pressure: zod.string().optional(),
+  solenoid_checked: zod.boolean().optional(),
+  electrodes_condition: zod.string().optional(),
+  electrode_settings: zod.string().optional(),
+  air_setting: zod.string().optional(),
+  blast_tube_condition: zod.string().optional(),
+  overall_condition_remarks: zod.string().optional(),
 });
 
 /**
@@ -1620,42 +2573,6 @@ export const GetServiceRecordResponse = zod.object({
   nozzle_replaced: zod.boolean().optional(),
   nozzle_size_fitted: zod.string().nullish(),
   oil_pressure: zod.string().nullish(),
-  appliance_make: zod.string().nullish(),
-  appliance_manufacturer_date: zod.string().nullish(),
-  appliance_model: zod.string().nullish(),
-  appliance_serial: zod.string().nullish(),
-  appliance_type: zod.string().nullish(),
-  appliance_output: zod.string().nullish(),
-  appliance_location_within_property: zod.string().nullish(),
-  burner_make_model: zod.string().nullish(),
-  fuel_supply_type_details: zod.string().nullish(),
-  burner_oring: zod.string().nullish(),
-  heat_exchanger_cleaned_tb: zod.boolean().optional(),
-  heat_exchanger_turbulators: zod.string().nullish(),
-  blast_nozzle_size: zod.string().nullish(),
-  blast_nozzle_replaced: zod.boolean().optional(),
-  blast_electrode_settings_checked: zod.boolean().optional(),
-  blast_electrode_settings_text: zod.string().nullish(),
-  blast_oring_replaced: zod.boolean().optional(),
-  electronics_controlbox: zod.string().nullish(),
-  capacitor_value: zod.string().nullish(),
-  capacitor_actual_reading: zod.string().nullish(),
-  motor_text: zod.string().nullish(),
-  solenoid_notes: zod.string().nullish(),
-  control_panel_notes: zod.string().nullish(),
-  prv_notes: zod.string().nullish(),
-  oil_hoses_notes: zod.string().nullish(),
-  combustion_chamber_baffles: zod.string().nullish(),
-  rope_seal_gasket_comments: zod.string().nullish(),
-  condensate_cleaned_tb: zod.boolean().optional(),
-  condensate_condition: zod.string().nullish(),
-  oil_pump_pressure: zod.string().nullish(),
-  solenoid_checked: zod.boolean().optional(),
-  electrodes_condition: zod.string().nullish(),
-  electrode_settings: zod.string().nullish(),
-  air_setting: zod.string().nullish(),
-  blast_tube_condition: zod.string().nullish(),
-  overall_condition_remarks: zod.string().nullish(),
   electrodes_checked: zod.boolean().optional(),
   electrodes_replaced: zod.boolean().optional(),
   filter_checked: zod.boolean().optional(),
@@ -1712,6 +2629,42 @@ export const GetServiceRecordResponse = zod.object({
   pilot_checked: zod.boolean().optional(),
   ignition_checked: zod.boolean().optional(),
   gas_pressure_checked: zod.boolean().optional(),
+  appliance_make: zod.string().nullish(),
+  appliance_manufacturer_date: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_output: zod.string().nullish(),
+  appliance_location_within_property: zod.string().nullish(),
+  burner_make_model: zod.string().nullish(),
+  fuel_supply_type_details: zod.string().nullish(),
+  burner_oring: zod.string().nullish(),
+  heat_exchanger_cleaned_tb: zod.boolean().optional(),
+  heat_exchanger_turbulators: zod.string().nullish(),
+  blast_nozzle_size: zod.string().nullish(),
+  blast_nozzle_replaced: zod.boolean().optional(),
+  blast_electrode_settings_checked: zod.boolean().optional(),
+  blast_electrode_settings_text: zod.string().nullish(),
+  blast_oring_replaced: zod.boolean().optional(),
+  electronics_controlbox: zod.string().nullish(),
+  capacitor_value: zod.string().nullish(),
+  capacitor_actual_reading: zod.string().nullish(),
+  motor_text: zod.string().nullish(),
+  solenoid_notes: zod.string().nullish(),
+  control_panel_notes: zod.string().nullish(),
+  prv_notes: zod.string().nullish(),
+  oil_hoses_notes: zod.string().nullish(),
+  combustion_chamber_baffles: zod.string().nullish(),
+  rope_seal_gasket_comments: zod.string().nullish(),
+  condensate_cleaned_tb: zod.boolean().optional(),
+  condensate_condition: zod.string().nullish(),
+  oil_pump_pressure: zod.string().nullish(),
+  solenoid_checked: zod.boolean().optional(),
+  electrodes_condition: zod.string().nullish(),
+  electrode_settings: zod.string().nullish(),
+  air_setting: zod.string().nullish(),
+  blast_tube_condition: zod.string().nullish(),
+  overall_condition_remarks: zod.string().nullish(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
 });
@@ -1743,42 +2696,6 @@ export const UpdateServiceRecordBody = zod.object({
   nozzle_replaced: zod.boolean().optional(),
   nozzle_size_fitted: zod.string().nullish(),
   oil_pressure: zod.string().nullish(),
-  appliance_make: zod.string().nullish(),
-  appliance_manufacturer_date: zod.string().nullish(),
-  appliance_model: zod.string().nullish(),
-  appliance_serial: zod.string().nullish(),
-  appliance_type: zod.string().nullish(),
-  appliance_output: zod.string().nullish(),
-  appliance_location_within_property: zod.string().nullish(),
-  burner_make_model: zod.string().nullish(),
-  fuel_supply_type_details: zod.string().nullish(),
-  burner_oring: zod.string().nullish(),
-  heat_exchanger_cleaned_tb: zod.boolean().optional(),
-  heat_exchanger_turbulators: zod.string().nullish(),
-  blast_nozzle_size: zod.string().nullish(),
-  blast_nozzle_replaced: zod.boolean().optional(),
-  blast_electrode_settings_checked: zod.boolean().optional(),
-  blast_electrode_settings_text: zod.string().nullish(),
-  blast_oring_replaced: zod.boolean().optional(),
-  electronics_controlbox: zod.string().nullish(),
-  capacitor_value: zod.string().nullish(),
-  capacitor_actual_reading: zod.string().nullish(),
-  motor_text: zod.string().nullish(),
-  solenoid_notes: zod.string().nullish(),
-  control_panel_notes: zod.string().nullish(),
-  prv_notes: zod.string().nullish(),
-  oil_hoses_notes: zod.string().nullish(),
-  combustion_chamber_baffles: zod.string().nullish(),
-  rope_seal_gasket_comments: zod.string().nullish(),
-  condensate_cleaned_tb: zod.boolean().optional(),
-  condensate_condition: zod.string().nullish(),
-  oil_pump_pressure: zod.string().nullish(),
-  solenoid_checked: zod.boolean().optional(),
-  electrodes_condition: zod.string().nullish(),
-  electrode_settings: zod.string().nullish(),
-  air_setting: zod.string().nullish(),
-  blast_tube_condition: zod.string().nullish(),
-  overall_condition_remarks: zod.string().nullish(),
   electrodes_checked: zod.boolean().optional(),
   electrodes_replaced: zod.boolean().optional(),
   filter_checked: zod.boolean().optional(),
@@ -1835,6 +2752,42 @@ export const UpdateServiceRecordBody = zod.object({
   pilot_checked: zod.boolean().optional(),
   ignition_checked: zod.boolean().optional(),
   gas_pressure_checked: zod.boolean().optional(),
+  appliance_make: zod.string().nullish(),
+  appliance_manufacturer_date: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_output: zod.string().nullish(),
+  appliance_location_within_property: zod.string().nullish(),
+  burner_make_model: zod.string().nullish(),
+  fuel_supply_type_details: zod.string().nullish(),
+  burner_oring: zod.string().nullish(),
+  heat_exchanger_cleaned_tb: zod.boolean().optional(),
+  heat_exchanger_turbulators: zod.string().nullish(),
+  blast_nozzle_size: zod.string().nullish(),
+  blast_nozzle_replaced: zod.boolean().optional(),
+  blast_electrode_settings_checked: zod.boolean().optional(),
+  blast_electrode_settings_text: zod.string().nullish(),
+  blast_oring_replaced: zod.boolean().optional(),
+  electronics_controlbox: zod.string().nullish(),
+  capacitor_value: zod.string().nullish(),
+  capacitor_actual_reading: zod.string().nullish(),
+  motor_text: zod.string().nullish(),
+  solenoid_notes: zod.string().nullish(),
+  control_panel_notes: zod.string().nullish(),
+  prv_notes: zod.string().nullish(),
+  oil_hoses_notes: zod.string().nullish(),
+  combustion_chamber_baffles: zod.string().nullish(),
+  rope_seal_gasket_comments: zod.string().nullish(),
+  condensate_cleaned_tb: zod.boolean().optional(),
+  condensate_condition: zod.string().nullish(),
+  oil_pump_pressure: zod.string().nullish(),
+  solenoid_checked: zod.boolean().optional(),
+  electrodes_condition: zod.string().nullish(),
+  electrode_settings: zod.string().nullish(),
+  air_setting: zod.string().nullish(),
+  blast_tube_condition: zod.string().nullish(),
+  overall_condition_remarks: zod.string().nullish(),
 });
 
 export const UpdateServiceRecordResponse = zod.object({
@@ -1842,6 +2795,7 @@ export const UpdateServiceRecordResponse = zod.object({
   job_id: zod.string().uuid(),
   appliance_id: zod.string().uuid().nullish(),
   technician_id: zod.string().uuid(),
+  modulation_readings: zod.string().nullish(),
   arrival_time: zod.coerce.date().nullish(),
   departure_time: zod.coerce.date().nullish(),
   visual_inspection: zod.string().nullish(),
@@ -1860,42 +2814,6 @@ export const UpdateServiceRecordResponse = zod.object({
   nozzle_replaced: zod.boolean().optional(),
   nozzle_size_fitted: zod.string().nullish(),
   oil_pressure: zod.string().nullish(),
-  appliance_make: zod.string().nullish(),
-  appliance_manufacturer_date: zod.string().nullish(),
-  appliance_model: zod.string().nullish(),
-  appliance_serial: zod.string().nullish(),
-  appliance_type: zod.string().nullish(),
-  appliance_output: zod.string().nullish(),
-  appliance_location_within_property: zod.string().nullish(),
-  burner_make_model: zod.string().nullish(),
-  fuel_supply_type_details: zod.string().nullish(),
-  burner_oring: zod.string().nullish(),
-  heat_exchanger_cleaned_tb: zod.boolean().optional(),
-  heat_exchanger_turbulators: zod.string().nullish(),
-  blast_nozzle_size: zod.string().nullish(),
-  blast_nozzle_replaced: zod.boolean().optional(),
-  blast_electrode_settings_checked: zod.boolean().optional(),
-  blast_electrode_settings_text: zod.string().nullish(),
-  blast_oring_replaced: zod.boolean().optional(),
-  electronics_controlbox: zod.string().nullish(),
-  capacitor_value: zod.string().nullish(),
-  capacitor_actual_reading: zod.string().nullish(),
-  motor_text: zod.string().nullish(),
-  solenoid_notes: zod.string().nullish(),
-  control_panel_notes: zod.string().nullish(),
-  prv_notes: zod.string().nullish(),
-  oil_hoses_notes: zod.string().nullish(),
-  combustion_chamber_baffles: zod.string().nullish(),
-  rope_seal_gasket_comments: zod.string().nullish(),
-  condensate_cleaned_tb: zod.boolean().optional(),
-  condensate_condition: zod.string().nullish(),
-  oil_pump_pressure: zod.string().nullish(),
-  solenoid_checked: zod.boolean().optional(),
-  electrodes_condition: zod.string().nullish(),
-  electrode_settings: zod.string().nullish(),
-  air_setting: zod.string().nullish(),
-  blast_tube_condition: zod.string().nullish(),
-  overall_condition_remarks: zod.string().nullish(),
   electrodes_checked: zod.boolean().optional(),
   electrodes_replaced: zod.boolean().optional(),
   filter_checked: zod.boolean().optional(),
@@ -1952,6 +2870,42 @@ export const UpdateServiceRecordResponse = zod.object({
   pilot_checked: zod.boolean().optional(),
   ignition_checked: zod.boolean().optional(),
   gas_pressure_checked: zod.boolean().optional(),
+  appliance_make: zod.string().nullish(),
+  appliance_manufacturer_date: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_output: zod.string().nullish(),
+  appliance_location_within_property: zod.string().nullish(),
+  burner_make_model: zod.string().nullish(),
+  fuel_supply_type_details: zod.string().nullish(),
+  burner_oring: zod.string().nullish(),
+  heat_exchanger_cleaned_tb: zod.boolean().optional(),
+  heat_exchanger_turbulators: zod.string().nullish(),
+  blast_nozzle_size: zod.string().nullish(),
+  blast_nozzle_replaced: zod.boolean().optional(),
+  blast_electrode_settings_checked: zod.boolean().optional(),
+  blast_electrode_settings_text: zod.string().nullish(),
+  blast_oring_replaced: zod.boolean().optional(),
+  electronics_controlbox: zod.string().nullish(),
+  capacitor_value: zod.string().nullish(),
+  capacitor_actual_reading: zod.string().nullish(),
+  motor_text: zod.string().nullish(),
+  solenoid_notes: zod.string().nullish(),
+  control_panel_notes: zod.string().nullish(),
+  prv_notes: zod.string().nullish(),
+  oil_hoses_notes: zod.string().nullish(),
+  combustion_chamber_baffles: zod.string().nullish(),
+  rope_seal_gasket_comments: zod.string().nullish(),
+  condensate_cleaned_tb: zod.boolean().optional(),
+  condensate_condition: zod.string().nullish(),
+  oil_pump_pressure: zod.string().nullish(),
+  solenoid_checked: zod.boolean().optional(),
+  electrodes_condition: zod.string().nullish(),
+  electrode_settings: zod.string().nullish(),
+  air_setting: zod.string().nullish(),
+  blast_tube_condition: zod.string().nullish(),
+  overall_condition_remarks: zod.string().nullish(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
 });
@@ -1968,6 +2922,7 @@ export const GetServiceRecordByJobResponse = zod.object({
   job_id: zod.string().uuid(),
   appliance_id: zod.string().uuid().nullish(),
   technician_id: zod.string().uuid(),
+  modulation_readings: zod.string().nullish(),
   arrival_time: zod.coerce.date().nullish(),
   departure_time: zod.coerce.date().nullish(),
   visual_inspection: zod.string().nullish(),
@@ -2042,6 +2997,42 @@ export const GetServiceRecordByJobResponse = zod.object({
   pilot_checked: zod.boolean().optional(),
   ignition_checked: zod.boolean().optional(),
   gas_pressure_checked: zod.boolean().optional(),
+  appliance_make: zod.string().nullish(),
+  appliance_manufacturer_date: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_output: zod.string().nullish(),
+  appliance_location_within_property: zod.string().nullish(),
+  burner_make_model: zod.string().nullish(),
+  fuel_supply_type_details: zod.string().nullish(),
+  burner_oring: zod.string().nullish(),
+  heat_exchanger_cleaned_tb: zod.boolean().optional(),
+  heat_exchanger_turbulators: zod.string().nullish(),
+  blast_nozzle_size: zod.string().nullish(),
+  blast_nozzle_replaced: zod.boolean().optional(),
+  blast_electrode_settings_checked: zod.boolean().optional(),
+  blast_electrode_settings_text: zod.string().nullish(),
+  blast_oring_replaced: zod.boolean().optional(),
+  electronics_controlbox: zod.string().nullish(),
+  capacitor_value: zod.string().nullish(),
+  capacitor_actual_reading: zod.string().nullish(),
+  motor_text: zod.string().nullish(),
+  solenoid_notes: zod.string().nullish(),
+  control_panel_notes: zod.string().nullish(),
+  prv_notes: zod.string().nullish(),
+  oil_hoses_notes: zod.string().nullish(),
+  combustion_chamber_baffles: zod.string().nullish(),
+  rope_seal_gasket_comments: zod.string().nullish(),
+  condensate_cleaned_tb: zod.boolean().optional(),
+  condensate_condition: zod.string().nullish(),
+  oil_pump_pressure: zod.string().nullish(),
+  solenoid_checked: zod.boolean().optional(),
+  electrodes_condition: zod.string().nullish(),
+  electrode_settings: zod.string().nullish(),
+  air_setting: zod.string().nullish(),
+  blast_tube_condition: zod.string().nullish(),
+  overall_condition_remarks: zod.string().nullish(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
 });
@@ -2886,6 +3877,18 @@ export const UpdateBurnerSetupRecordResponse = zod.object({
   id: zod.string().uuid(),
   job_id: zod.string().uuid(),
   technician_id: zod.string().uuid(),
+  appliance_make: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_location: zod.string().nullish(),
+  fuel_supply_type: zod.string().nullish(),
+  burner_stage: zod.string().nullish(),
+  modulation_readings: zod.string().nullish(),
+  appliance_installation_date: zod.string().nullish(),
+  appliance_warranty_expiry: zod.string().nullish(),
+  appliance_next_service_due: zod.string().nullish(),
+  appliance_notes: zod.string().nullish(),
   burner_manufacturer: zod.string().nullish(),
   burner_model: zod.string().nullish(),
   burner_serial_number: zod.string().nullish(),
@@ -2902,6 +3905,14 @@ export const UpdateBurnerSetupRecordResponse = zod.object({
   combustion_co: zod.string().nullish(),
   combustion_smoke: zod.string().nullish(),
   combustion_efficiency: zod.string().nullish(),
+  stage_two_nozzle_size: zod.string().nullish(),
+  stage_two_pump_pressure: zod.string().nullish(),
+  stage_two_air_damper_setting: zod.string().nullish(),
+  stage_two_head_setting: zod.string().nullish(),
+  stage_two_combustion_co2: zod.string().nullish(),
+  stage_two_combustion_co: zod.string().nullish(),
+  stage_two_combustion_smoke: zod.string().nullish(),
+  stage_two_combustion_efficiency: zod.string().nullish(),
   additional_notes: zod.string().nullish(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
@@ -2918,6 +3929,18 @@ export const GetBurnerSetupRecordByJobResponse = zod.object({
   id: zod.string().uuid(),
   job_id: zod.string().uuid(),
   technician_id: zod.string().uuid(),
+  appliance_make: zod.string().nullish(),
+  appliance_model: zod.string().nullish(),
+  appliance_serial: zod.string().nullish(),
+  appliance_type: zod.string().nullish(),
+  appliance_location: zod.string().nullish(),
+  fuel_supply_type: zod.string().nullish(),
+  burner_stage: zod.string().nullish(),
+  modulation_readings: zod.string().nullish(),
+  appliance_installation_date: zod.string().nullish(),
+  appliance_warranty_expiry: zod.string().nullish(),
+  appliance_next_service_due: zod.string().nullish(),
+  appliance_notes: zod.string().nullish(),
   burner_manufacturer: zod.string().nullish(),
   burner_model: zod.string().nullish(),
   burner_serial_number: zod.string().nullish(),
@@ -2934,6 +3957,14 @@ export const GetBurnerSetupRecordByJobResponse = zod.object({
   combustion_co: zod.string().nullish(),
   combustion_smoke: zod.string().nullish(),
   combustion_efficiency: zod.string().nullish(),
+  stage_two_nozzle_size: zod.string().nullish(),
+  stage_two_pump_pressure: zod.string().nullish(),
+  stage_two_air_damper_setting: zod.string().nullish(),
+  stage_two_head_setting: zod.string().nullish(),
+  stage_two_combustion_co2: zod.string().nullish(),
+  stage_two_combustion_co: zod.string().nullish(),
+  stage_two_combustion_smoke: zod.string().nullish(),
+  stage_two_combustion_efficiency: zod.string().nullish(),
   additional_notes: zod.string().nullish(),
   created_at: zod.coerce.date(),
   updated_at: zod.coerce.date(),
@@ -3312,6 +4343,349 @@ export const CreateJobNoteBody = zod.object({
 });
 
 /**
+ * @summary List time entries for a job
+ */
+export const ListJobTimeEntriesParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const ListJobTimeEntriesResponseItem = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  tenant_id: zod.string().uuid(),
+  arrival_time: zod.coerce.date(),
+  departure_time: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  created_by: zod.string().uuid().nullish(),
+  created_by_name: zod.string().nullish(),
+  hourly_rate: zod.number().nullish(),
+  callout_fee: zod.number().nullish(),
+  created_at: zod.coerce.date(),
+});
+export const ListJobTimeEntriesResponse = zod.array(
+  ListJobTimeEntriesResponseItem,
+);
+
+/**
+ * @summary Create a job time entry
+ */
+export const CreateJobTimeEntryParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const CreateJobTimeEntryBody = zod.object({
+  arrival_time: zod.string(),
+  departure_time: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  hourly_rate: zod.number().nullish(),
+  callout_fee: zod.number().nullish(),
+});
+
+/**
+ * @summary Update a job time entry
+ */
+export const UpdateJobTimeEntryParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+  entryId: zod.coerce.string().uuid(),
+});
+
+export const UpdateJobTimeEntryBody = zod.object({
+  arrival_time: zod.string().optional(),
+  departure_time: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  hourly_rate: zod.number().nullish(),
+  callout_fee: zod.number().nullish(),
+});
+
+export const UpdateJobTimeEntryResponse = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  tenant_id: zod.string().uuid(),
+  arrival_time: zod.coerce.date(),
+  departure_time: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  created_by: zod.string().uuid().nullish(),
+  created_by_name: zod.string().nullish(),
+  hourly_rate: zod.number().nullish(),
+  callout_fee: zod.number().nullish(),
+  created_at: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a job time entry
+ */
+export const DeleteJobTimeEntryParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+  entryId: zod.coerce.string().uuid(),
+});
+
+/**
+ * @summary Get the heat pump service record for a job
+ */
+export const GetHeatPumpServiceRecordByJobParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const GetHeatPumpServiceRecordByJobResponse = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  service_date: zod.string().nullish(),
+  next_service_due: zod.string().nullish(),
+  outdoor_unit_condition: zod.string().nullish(),
+  indoor_unit_condition: zod.string().nullish(),
+  controls_checked: zod.boolean().optional(),
+  filter_condition: zod.string().nullish(),
+  dhw_cylinder_checked: zod.boolean().optional(),
+  dhw_cylinder_temp: zod.string().nullish(),
+  prv_checked: zod.boolean().optional(),
+  expansion_vessel_charge: zod.string().nullish(),
+  glycol: zod.boolean().optional(),
+  glycol_temp_rating: zod.string().nullish(),
+  anti_freeze_valves: zod.boolean().optional(),
+  inhibitor: zod.boolean().optional(),
+  fungicide: zod.boolean().optional(),
+  evaporator_cleaned: zod.boolean().optional(),
+  y_strainer_cleaned: zod.boolean().optional(),
+  defects_found: zod.boolean().optional(),
+  defects_details: zod.string().nullish(),
+  advisories: zod.string().nullish(),
+  appliance_safe: zod.boolean().optional(),
+  follow_up_required: zod.boolean().optional(),
+  follow_up_notes: zod.string().nullish(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  additional_notes: zod.string().nullish(),
+  created_at: zod.coerce.date(),
+  updated_at: zod.coerce.date(),
+});
+
+/**
+ * @summary Create a heat pump service record
+ */
+export const CreateHeatPumpServiceRecordParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const CreateHeatPumpServiceRecordBody = zod.object({
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  service_date: zod.string().optional(),
+  next_service_due: zod.string().optional(),
+  outdoor_unit_condition: zod.string().optional(),
+  indoor_unit_condition: zod.string().optional(),
+  controls_checked: zod.boolean().optional(),
+  filter_condition: zod.string().optional(),
+  dhw_cylinder_checked: zod.boolean().optional(),
+  dhw_cylinder_temp: zod.string().optional(),
+  prv_checked: zod.boolean().optional(),
+  expansion_vessel_charge: zod.string().optional(),
+  glycol: zod.boolean().optional(),
+  glycol_temp_rating: zod.string().optional(),
+  anti_freeze_valves: zod.boolean().optional(),
+  inhibitor: zod.boolean().optional(),
+  fungicide: zod.boolean().optional(),
+  evaporator_cleaned: zod.boolean().optional(),
+  y_strainer_cleaned: zod.boolean().optional(),
+  defects_found: zod.boolean().optional(),
+  defects_details: zod.string().optional(),
+  advisories: zod.string().optional(),
+  appliance_safe: zod.boolean().optional(),
+  follow_up_required: zod.boolean().optional(),
+  follow_up_notes: zod.string().optional(),
+  customer_name_signed: zod.string().optional(),
+  technician_name_signed: zod.string().optional(),
+  additional_notes: zod.string().optional(),
+});
+
+/**
+ * @summary Update a heat pump service record
+ */
+export const UpdateHeatPumpServiceRecordParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const UpdateHeatPumpServiceRecordBody = zod.object({
+  service_date: zod.string().nullish(),
+  next_service_due: zod.string().nullish(),
+  outdoor_unit_condition: zod.string().nullish(),
+  indoor_unit_condition: zod.string().nullish(),
+  controls_checked: zod.boolean().optional(),
+  filter_condition: zod.string().nullish(),
+  dhw_cylinder_checked: zod.boolean().optional(),
+  dhw_cylinder_temp: zod.string().nullish(),
+  prv_checked: zod.boolean().optional(),
+  expansion_vessel_charge: zod.string().nullish(),
+  glycol: zod.boolean().optional(),
+  glycol_temp_rating: zod.string().nullish(),
+  anti_freeze_valves: zod.boolean().optional(),
+  inhibitor: zod.boolean().optional(),
+  fungicide: zod.boolean().optional(),
+  evaporator_cleaned: zod.boolean().optional(),
+  y_strainer_cleaned: zod.boolean().optional(),
+  defects_found: zod.boolean().optional(),
+  defects_details: zod.string().nullish(),
+  advisories: zod.string().nullish(),
+  appliance_safe: zod.boolean().optional(),
+  follow_up_required: zod.boolean().optional(),
+  follow_up_notes: zod.string().nullish(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  additional_notes: zod.string().nullish(),
+});
+
+export const UpdateHeatPumpServiceRecordResponse = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  service_date: zod.string().nullish(),
+  next_service_due: zod.string().nullish(),
+  outdoor_unit_condition: zod.string().nullish(),
+  indoor_unit_condition: zod.string().nullish(),
+  controls_checked: zod.boolean().optional(),
+  filter_condition: zod.string().nullish(),
+  dhw_cylinder_checked: zod.boolean().optional(),
+  dhw_cylinder_temp: zod.string().nullish(),
+  prv_checked: zod.boolean().optional(),
+  expansion_vessel_charge: zod.string().nullish(),
+  glycol: zod.boolean().optional(),
+  glycol_temp_rating: zod.string().nullish(),
+  anti_freeze_valves: zod.boolean().optional(),
+  inhibitor: zod.boolean().optional(),
+  fungicide: zod.boolean().optional(),
+  evaporator_cleaned: zod.boolean().optional(),
+  y_strainer_cleaned: zod.boolean().optional(),
+  defects_found: zod.boolean().optional(),
+  defects_details: zod.string().nullish(),
+  advisories: zod.string().nullish(),
+  appliance_safe: zod.boolean().optional(),
+  follow_up_required: zod.boolean().optional(),
+  follow_up_notes: zod.string().nullish(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  additional_notes: zod.string().nullish(),
+  created_at: zod.coerce.date(),
+  updated_at: zod.coerce.date(),
+});
+
+/**
+ * @summary Get the heat pump commissioning record for a job
+ */
+export const GetHeatPumpCommissioningRecordByJobParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const GetHeatPumpCommissioningRecordByJobResponse = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  heat_loss_kwh: zod.string().nullish(),
+  design_flow_temp: zod.string().nullish(),
+  refrigerant_type: zod.string().nullish(),
+  refrigerant_charge_weight: zod.string().nullish(),
+  commissioning_pressure_high: zod.string().nullish(),
+  commissioning_pressure_low: zod.string().nullish(),
+  measured_cop: zod.string().nullish(),
+  expansion_vessel_checked: zod.boolean().optional(),
+  safety_devices_checked: zod.boolean().optional(),
+  controls_commissioned: zod.boolean().optional(),
+  buffer_tank_checked: zod.boolean().optional(),
+  cylinder_checked: zod.boolean().optional(),
+  system_flushed: zod.boolean().optional(),
+  inhibitor_added: zod.boolean().optional(),
+  customer_instructions_given: zod.boolean().optional(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  created_at: zod.coerce.date(),
+  updated_at: zod.coerce.date(),
+});
+
+/**
+ * @summary Create a heat pump commissioning record
+ */
+export const CreateHeatPumpCommissioningRecordParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const CreateHeatPumpCommissioningRecordBody = zod.object({
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  heat_loss_kwh: zod.string().optional(),
+  design_flow_temp: zod.string().optional(),
+  refrigerant_type: zod.string().optional(),
+  refrigerant_charge_weight: zod.string().optional(),
+  commissioning_pressure_high: zod.string().optional(),
+  commissioning_pressure_low: zod.string().optional(),
+  measured_cop: zod.string().optional(),
+  expansion_vessel_checked: zod.boolean().optional(),
+  safety_devices_checked: zod.boolean().optional(),
+  controls_commissioned: zod.boolean().optional(),
+  buffer_tank_checked: zod.boolean().optional(),
+  cylinder_checked: zod.boolean().optional(),
+  system_flushed: zod.boolean().optional(),
+  inhibitor_added: zod.boolean().optional(),
+  customer_instructions_given: zod.boolean().optional(),
+  customer_name_signed: zod.string().optional(),
+  technician_name_signed: zod.string().optional(),
+  notes: zod.string().optional(),
+});
+
+/**
+ * @summary Update a heat pump commissioning record
+ */
+export const UpdateHeatPumpCommissioningRecordParams = zod.object({
+  jobId: zod.coerce.string().uuid(),
+});
+
+export const UpdateHeatPumpCommissioningRecordBody = zod.object({
+  heat_loss_kwh: zod.string().nullish(),
+  design_flow_temp: zod.string().nullish(),
+  refrigerant_type: zod.string().nullish(),
+  refrigerant_charge_weight: zod.string().nullish(),
+  commissioning_pressure_high: zod.string().nullish(),
+  commissioning_pressure_low: zod.string().nullish(),
+  measured_cop: zod.string().nullish(),
+  expansion_vessel_checked: zod.boolean().optional(),
+  safety_devices_checked: zod.boolean().optional(),
+  controls_commissioned: zod.boolean().optional(),
+  buffer_tank_checked: zod.boolean().optional(),
+  cylinder_checked: zod.boolean().optional(),
+  system_flushed: zod.boolean().optional(),
+  inhibitor_added: zod.boolean().optional(),
+  customer_instructions_given: zod.boolean().optional(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateHeatPumpCommissioningRecordResponse = zod.object({
+  id: zod.string().uuid(),
+  job_id: zod.string().uuid(),
+  technician_id: zod.string().uuid(),
+  heat_loss_kwh: zod.string().nullish(),
+  design_flow_temp: zod.string().nullish(),
+  refrigerant_type: zod.string().nullish(),
+  refrigerant_charge_weight: zod.string().nullish(),
+  commissioning_pressure_high: zod.string().nullish(),
+  commissioning_pressure_low: zod.string().nullish(),
+  measured_cop: zod.string().nullish(),
+  expansion_vessel_checked: zod.boolean().optional(),
+  safety_devices_checked: zod.boolean().optional(),
+  controls_commissioned: zod.boolean().optional(),
+  buffer_tank_checked: zod.boolean().optional(),
+  cylinder_checked: zod.boolean().optional(),
+  system_flushed: zod.boolean().optional(),
+  inhibitor_added: zod.boolean().optional(),
+  customer_instructions_given: zod.boolean().optional(),
+  customer_name_signed: zod.string().nullish(),
+  technician_name_signed: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  created_at: zod.coerce.date(),
+  updated_at: zod.coerce.date(),
+});
+
+/**
  * @summary List file attachments
  */
 export const ListFilesQueryParams = zod.object({
@@ -3325,15 +4699,15 @@ export const ListFilesResponseItem = zod.object({
   file_type: zod.string(),
   file_size: zod.number().nullish(),
   storage_path: zod.string(),
-  thumbnail_storage_path: zod.string().nullish(),
   entity_type: zod.string(),
   entity_id: zod.string().uuid(),
-  note_id: zod.string().uuid().nullish(),
   uploaded_by: zod.string().uuid().nullish(),
   description: zod.string().nullish(),
   created_at: zod.coerce.date(),
   signed_url: zod.string().nullish(),
+  thumbnail_storage_path: zod.string().nullish(),
   thumbnail_signed_url: zod.string().nullish(),
+  note_id: zod.string().uuid().nullish(),
 });
 export const ListFilesResponse = zod.array(ListFilesResponseItem);
 
@@ -3341,7 +4715,7 @@ export const ListFilesResponse = zod.array(ListFilesResponseItem);
  * @summary Upload a file
  */
 export const UploadFileBody = zod.object({
-  file: zod.any(),
+  file: zod.instanceof(File),
   entity_type: zod.string(),
   entity_id: zod.string().uuid(),
   description: zod.string().optional(),
@@ -3397,9 +4771,16 @@ export const GetJobSignaturesResponse = zod.array(GetJobSignaturesResponseItem);
 /**
  * @summary Global search
  */
+export const globalSearchQueryCustomerOffsetMin = 0;
+export const globalSearchQueryCustomerOffsetMultipleOf = 1;
+
 export const GlobalSearchQueryParams = zod.object({
   q: zod.coerce.string(),
-  customer_offset: zod.coerce.number().int().min(0).optional(),
+  customer_offset: zod.coerce
+    .number()
+    .min(globalSearchQueryCustomerOffsetMin)
+    .multipleOf(globalSearchQueryCustomerOffsetMultipleOf)
+    .optional(),
 });
 
 export const GlobalSearchResponse = zod.object({
@@ -3408,6 +4789,7 @@ export const GlobalSearchResponse = zod.object({
       zod.object({
         id: zod.string().uuid(),
         title: zod.string().nullish(),
+        business_name: zod.string().nullish(),
         first_name: zod.string(),
         last_name: zod.string(),
         email: zod.string().nullish(),
@@ -3422,6 +4804,8 @@ export const GlobalSearchResponse = zod.object({
         is_active: zod.boolean(),
         created_at: zod.coerce.date(),
         updated_at: zod.coerce.date(),
+        latitude: zod.number().nullish(),
+        longitude: zod.number().nullish(),
       }),
     )
     .optional(),
@@ -3438,6 +4822,18 @@ export const GlobalSearchResponse = zod.object({
         postcode: zod.string(),
         property_type: zod.string().nullish(),
         occupancy_type: zod.string().nullish(),
+        tenant_name: zod.string().nullish(),
+        tenant_email: zod.string().nullish(),
+        tenant_phone: zod.string().nullish(),
+        tenant_contacts: zod
+          .array(
+            zod.object({
+              name: zod.string().optional(),
+              email: zod.string().optional(),
+              phone: zod.string().optional(),
+            }),
+          )
+          .nullish(),
         access_notes: zod.string().nullish(),
         parking_notes: zod.string().nullish(),
         boiler_location: zod.string().nullish(),
@@ -3448,6 +4844,8 @@ export const GlobalSearchResponse = zod.object({
         created_at: zod.coerce.date(),
         updated_at: zod.coerce.date(),
         customer_name: zod.string().nullish(),
+        latitude: zod.number().nullish(),
+        longitude: zod.number().nullish(),
       }),
     )
     .optional(),
@@ -3462,11 +4860,19 @@ export const GlobalSearchResponse = zod.object({
         boiler_type: zod.string().nullish(),
         fuel_type: zod.string().nullish(),
         system_type: zod.string().nullish(),
+        location: zod.string().nullish(),
         installation_date: zod.coerce.date().nullish(),
         warranty_expiry: zod.coerce.date().nullish(),
         burner_make: zod.string().nullish(),
         burner_model: zod.string().nullish(),
-        burner_stage: zod.enum(["single", "two", "fully_modulating"]).nullish(),
+        burner_stage: zod
+          .union([
+            zod.literal("single"),
+            zod.literal("two"),
+            zod.literal("fully_modulating"),
+            zod.literal(null),
+          ])
+          .nullish(),
         nozzle_size: zod.string().nullish(),
         pump_pressure: zod.string().nullish(),
         controls: zod.string().nullish(),
@@ -3508,19 +4914,70 @@ export const GlobalSearchResponse = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
@@ -3603,19 +5060,70 @@ export const GetCompletedByTechnicianResponseItem = zod.object({
           ]),
           priority: zod.enum(["low", "medium", "high", "urgent"]),
           scheduled_date: zod.coerce.date(),
+          scheduled_end_date: zod.string().nullish(),
           scheduled_time: zod.string().nullish(),
           estimated_duration: zod.number().nullish(),
           description: zod.string().nullish(),
-          notes: zod.string().nullish(),
           is_active: zod.boolean(),
+          fuel_category: zod
+            .union([
+              zod.literal("gas"),
+              zod.literal("oil"),
+              zod.literal("heat_pump"),
+              zod.literal("general"),
+              zod.literal(null),
+            ])
+            .nullish(),
+          is_in_progress: zod.boolean().nullish(),
+          is_awaiting_parts: zod.boolean().nullish(),
+          arrival_time: zod.string().nullish(),
+          departure_time: zod.string().nullish(),
+          external_invoice_id: zod.string().nullish(),
+          external_invoice_provider: zod.string().nullish(),
+          external_invoice_sent_at: zod.string().nullish(),
           created_at: zod.coerce.date(),
           updated_at: zod.coerce.date(),
         })
+        .describe(
+          "Job fields shared by every job response. JobDetail returns notes as a list, so the text notes field lives on Job.",
+        )
         .and(
           zod.object({
+            notes: zod.string().nullish(),
+            latitude: zod.number().nullish(),
+            longitude: zod.number().nullish(),
+            property_postcode: zod.string().nullish(),
+            property_latitude: zod.number().nullish(),
+            property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
+            job_type_name: zod.string().nullish(),
+            work_completed: zod
+              .string()
+              .nullish()
+              .describe(
+                "Work completed summary from the job's service record, if any.",
+              ),
+            parts_used: zod
+              .array(
+                zod.object({
+                  id: zod.string().uuid(),
+                  job_id: zod.string().uuid(),
+                  part_name: zod.string(),
+                  quantity: zod.number(),
+                  serial_number: zod.string().nullish(),
+                  unit_price: zod.number().nullish(),
+                  status: zod
+                    .union([
+                      zod.literal("fitted"),
+                      zod.literal("to_order"),
+                      zod.literal(null),
+                    ])
+                    .nullish(),
+                }),
+              )
+              .optional(),
           }),
         ),
     )
@@ -3624,237 +5132,3 @@ export const GetCompletedByTechnicianResponseItem = zod.object({
 export const GetCompletedByTechnicianResponse = zod.array(
   GetCompletedByTechnicianResponseItem,
 );
-
-// ─── Heat Pump Service Records ────────────────────────────────────────────────
-
-export const HeatPumpServiceRecordBase = zod.object({
-  id: zod.string().uuid(),
-  job_id: zod.string().uuid(),
-  technician_id: zod.string().uuid(),
-  service_date: zod.string().nullish(),
-  next_service_due: zod.string().nullish(),
-  outdoor_unit_condition: zod.string().nullish(),
-  indoor_unit_condition: zod.string().nullish(),
-  controls_checked: zod.boolean().optional(),
-  filter_condition: zod.string().nullish(),
-  dhw_cylinder_checked: zod.boolean().optional(),
-  dhw_cylinder_temp: zod.string().nullish(),
-  prv_checked: zod.boolean().optional(),
-  expansion_vessel_charge: zod.string().nullish(),
-  glycol: zod.boolean().optional(),
-  glycol_temp_rating: zod.string().nullish(),
-  anti_freeze_valves: zod.boolean().optional(),
-  inhibitor: zod.boolean().optional(),
-  fungicide: zod.boolean().optional(),
-  evaporator_cleaned: zod.boolean().optional(),
-  y_strainer_cleaned: zod.boolean().optional(),
-  defects_found: zod.boolean().optional(),
-  defects_details: zod.string().nullish(),
-  advisories: zod.string().nullish(),
-  appliance_safe: zod.boolean().optional(),
-  follow_up_required: zod.boolean().optional(),
-  follow_up_notes: zod.string().nullish(),
-  customer_name_signed: zod.string().nullish(),
-  technician_name_signed: zod.string().nullish(),
-  additional_notes: zod.string().nullish(),
-  created_at: zod.coerce.date(),
-  updated_at: zod.coerce.date(),
-});
-
-export const GetHeatPumpServiceRecordResponse = HeatPumpServiceRecordBase;
-export const GetHeatPumpServiceRecordByJobResponse = HeatPumpServiceRecordBase;
-export const UpdateHeatPumpServiceRecordResponse = HeatPumpServiceRecordBase;
-
-export const GetHeatPumpServiceRecordParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const GetHeatPumpServiceRecordByJobParams = zod.object({
-  jobId: zod.coerce.string().uuid(),
-});
-
-export const CreateHeatPumpServiceRecordBody = zod.object({
-  job_id: zod.string().uuid(),
-  technician_id: zod.string().uuid(),
-  service_date: zod.string().optional(),
-  next_service_due: zod.string().optional(),
-  outdoor_unit_condition: zod.string().optional(),
-  indoor_unit_condition: zod.string().optional(),
-  controls_checked: zod.boolean().optional(),
-  filter_condition: zod.string().optional(),
-  dhw_cylinder_checked: zod.boolean().optional(),
-  dhw_cylinder_temp: zod.string().optional(),
-  prv_checked: zod.boolean().optional(),
-  expansion_vessel_charge: zod.string().optional(),
-  glycol: zod.boolean().optional(),
-  glycol_temp_rating: zod.string().optional(),
-  anti_freeze_valves: zod.boolean().optional(),
-  inhibitor: zod.boolean().optional(),
-  fungicide: zod.boolean().optional(),
-  evaporator_cleaned: zod.boolean().optional(),
-  y_strainer_cleaned: zod.boolean().optional(),
-  defects_found: zod.boolean().optional(),
-  defects_details: zod.string().optional(),
-  advisories: zod.string().optional(),
-  appliance_safe: zod.boolean().optional(),
-  follow_up_required: zod.boolean().optional(),
-  follow_up_notes: zod.string().optional(),
-  customer_name_signed: zod.string().optional(),
-  technician_name_signed: zod.string().optional(),
-  additional_notes: zod.string().optional(),
-});
-
-export const UpdateHeatPumpServiceRecordParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const UpdateHeatPumpServiceRecordBody = zod.object({
-  service_date: zod.string().nullish(),
-  next_service_due: zod.string().nullish(),
-  outdoor_unit_condition: zod.string().nullish(),
-  indoor_unit_condition: zod.string().nullish(),
-  controls_checked: zod.boolean().optional(),
-  filter_condition: zod.string().nullish(),
-  dhw_cylinder_checked: zod.boolean().optional(),
-  dhw_cylinder_temp: zod.string().nullish(),
-  prv_checked: zod.boolean().optional(),
-  expansion_vessel_charge: zod.string().nullish(),
-  glycol: zod.boolean().optional(),
-  glycol_temp_rating: zod.string().nullish(),
-  anti_freeze_valves: zod.boolean().optional(),
-  inhibitor: zod.boolean().optional(),
-  fungicide: zod.boolean().optional(),
-  evaporator_cleaned: zod.boolean().optional(),
-  y_strainer_cleaned: zod.boolean().optional(),
-  defects_found: zod.boolean().optional(),
-  defects_details: zod.string().nullish(),
-  advisories: zod.string().nullish(),
-  appliance_safe: zod.boolean().optional(),
-  follow_up_required: zod.boolean().optional(),
-  follow_up_notes: zod.string().nullish(),
-  customer_name_signed: zod.string().nullish(),
-  technician_name_signed: zod.string().nullish(),
-  additional_notes: zod.string().nullish(),
-});
-
-// ─── Heat Pump Commissioning Records ─────────────────────────────────────────
-
-export const HeatPumpCommissioningRecordBase = zod.object({
-  id: zod.string().uuid(),
-  job_id: zod.string().uuid(),
-  technician_id: zod.string().uuid(),
-  heat_loss_kwh: zod.string().nullish(),
-  design_flow_temp: zod.string().nullish(),
-  refrigerant_type: zod.string().nullish(),
-  refrigerant_charge_weight: zod.string().nullish(),
-  commissioning_pressure_high: zod.string().nullish(),
-  commissioning_pressure_low: zod.string().nullish(),
-  measured_cop: zod.string().nullish(),
-  expansion_vessel_checked: zod.boolean().optional(),
-  safety_devices_checked: zod.boolean().optional(),
-  controls_commissioned: zod.boolean().optional(),
-  buffer_tank_checked: zod.boolean().optional(),
-  cylinder_checked: zod.boolean().optional(),
-  system_flushed: zod.boolean().optional(),
-  inhibitor_added: zod.boolean().optional(),
-  customer_instructions_given: zod.boolean().optional(),
-  customer_name_signed: zod.string().nullish(),
-  technician_name_signed: zod.string().nullish(),
-  notes: zod.string().nullish(),
-  created_at: zod.coerce.date(),
-  updated_at: zod.coerce.date(),
-});
-
-export const GetHeatPumpCommissioningRecordResponse = HeatPumpCommissioningRecordBase;
-export const GetHeatPumpCommissioningRecordByJobResponse = HeatPumpCommissioningRecordBase;
-export const UpdateHeatPumpCommissioningRecordResponse = HeatPumpCommissioningRecordBase;
-
-export const GetHeatPumpCommissioningRecordParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const GetHeatPumpCommissioningRecordByJobParams = zod.object({
-  jobId: zod.coerce.string().uuid(),
-});
-
-export const CreateHeatPumpCommissioningRecordBody = zod.object({
-  job_id: zod.string().uuid(),
-  technician_id: zod.string().uuid(),
-  heat_loss_kwh: zod.string().optional(),
-  design_flow_temp: zod.string().optional(),
-  refrigerant_type: zod.string().optional(),
-  refrigerant_charge_weight: zod.string().optional(),
-  commissioning_pressure_high: zod.string().optional(),
-  commissioning_pressure_low: zod.string().optional(),
-  measured_cop: zod.string().optional(),
-  expansion_vessel_checked: zod.boolean().optional(),
-  safety_devices_checked: zod.boolean().optional(),
-  controls_commissioned: zod.boolean().optional(),
-  buffer_tank_checked: zod.boolean().optional(),
-  cylinder_checked: zod.boolean().optional(),
-  system_flushed: zod.boolean().optional(),
-  inhibitor_added: zod.boolean().optional(),
-  customer_instructions_given: zod.boolean().optional(),
-  customer_name_signed: zod.string().optional(),
-  technician_name_signed: zod.string().optional(),
-  notes: zod.string().optional(),
-});
-
-export const UpdateHeatPumpCommissioningRecordParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const UpdateHeatPumpCommissioningRecordBody = zod.object({
-  heat_loss_kwh: zod.string().nullish(),
-  design_flow_temp: zod.string().nullish(),
-  refrigerant_type: zod.string().nullish(),
-  refrigerant_charge_weight: zod.string().nullish(),
-  commissioning_pressure_high: zod.string().nullish(),
-  commissioning_pressure_low: zod.string().nullish(),
-  measured_cop: zod.string().nullish(),
-  expansion_vessel_checked: zod.boolean().optional(),
-  safety_devices_checked: zod.boolean().optional(),
-  controls_commissioned: zod.boolean().optional(),
-  buffer_tank_checked: zod.boolean().optional(),
-  cylinder_checked: zod.boolean().optional(),
-  system_flushed: zod.boolean().optional(),
-  inhibitor_added: zod.boolean().optional(),
-  customer_instructions_given: zod.boolean().optional(),
-  customer_name_signed: zod.string().nullish(),
-  technician_name_signed: zod.string().nullish(),
-  notes: zod.string().nullish(),
-});
-
-/**
- * @summary Job time entries
- */
-export const JobTimeEntryResponseItem = zod.object({
-  id: zod.string().uuid(),
-  job_id: zod.string().uuid(),
-  arrival_time: zod.coerce.date(),
-  departure_time: zod.coerce.date().nullish(),
-  notes: zod.string().nullish(),
-  hourly_rate: zod.coerce.number().nullish(),
-  callout_fee: zod.coerce.number().nullish(),
-  created_by: zod.string().uuid().nullish(),
-  created_by_name: zod.string().nullish(),
-  tenant_id: zod.string().uuid(),
-  created_at: zod.coerce.date(),
-});
-export const JobTimeEntriesResponse = zod.array(JobTimeEntryResponseItem);
-
-export const CreateJobTimeEntryBody = zod.object({
-  arrival_time: zod.string(),
-  departure_time: zod.string().nullish(),
-  notes: zod.string().nullish(),
-  hourly_rate: zod.coerce.number().nullish(),
-  callout_fee: zod.coerce.number().nullish(),
-});
-
-export const UpdateJobTimeEntryBody = zod.object({
-  arrival_time: zod.string().optional(),
-  departure_time: zod.string().nullish(),
-  notes: zod.string().nullish(),
-  hourly_rate: zod.coerce.number().nullish(),
-  callout_fee: zod.coerce.number().nullish(),
-});

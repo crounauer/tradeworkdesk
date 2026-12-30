@@ -4,7 +4,6 @@ import { requireAuth, requireTenant, requirePlanFeature, requireRole, type Authe
 import {
   CreateHeatPumpCommissioningRecordBody,
   UpdateHeatPumpCommissioningRecordBody,
-  GetHeatPumpCommissioningRecordResponse,
   GetHeatPumpCommissioningRecordByJobParams,
   GetHeatPumpCommissioningRecordByJobResponse,
   UpdateHeatPumpCommissioningRecordResponse,
@@ -46,7 +45,7 @@ router.post("/jobs/:jobId/heat-pump-commissioning", requireAuth, requireTenant, 
   const { data, error } = await supabaseAdmin
     .from("heat_pump_commissioning_records").insert({ ...parsed.data, tenant_id: req.tenantId }).select().single();
   if (error) { res.status(500).json({ error: error.message }); return; }
-  res.status(201).json(GetHeatPumpCommissioningRecordResponse.parse(data));
+  res.status(201).json(GetHeatPumpCommissioningRecordByJobResponse.parse(data));
 });
 
 router.patch("/jobs/:jobId/heat-pump-commissioning", requireAuth, requireTenant, requirePlanFeature("heat_pump_forms"), async (req: AuthenticatedRequest, res): Promise<void> => {

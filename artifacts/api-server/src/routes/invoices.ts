@@ -152,6 +152,10 @@ const protect = [
   requireTenantInvoicing,
 ];
 
+const createInternalInvoiceRequestSchema = z.object({
+  reuse_existing: z.boolean().optional(),
+});
+
 async function insertTenantAuditLog(opts: {
   tenantId: string;
   actorId?: string;
@@ -2322,6 +2326,12 @@ router.post("/invoices/:id/create-job", ...protect, async (req: AuthenticatedReq
 // Creates a draft invoice from the job, including linked quote/converted-invoice lines when present.
 // Continuing a draft refreshes its job charges; issued invoices are only reused.
 router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const parsedBody = createInternalInvoiceRequestSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
   const jobId = toSingleParam(req.params.id);
 
   const { data: jobRow } = await supabaseAdmin
@@ -2336,7 +2346,7 @@ router.post("/jobs/:id/create-internal-invoice", ...protect, async (req: Authent
     res.status(400).json({ error: "Only completed or invoiced jobs can be invoiced" }); return;
   }
 
-  if (req.body?.reuse_existing === true) {
+  if (parsedBody.data.reuse_existing === true) {
     const { data: existingInvoices, error: existingError } = await supabaseAdmin
       .from("invoices")
       .select("id, invoice_number, status")
