@@ -15,6 +15,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogTrigger,
   DialogFooter,
   DialogClose,
@@ -2575,6 +2576,8 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
 function AccountsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [xHandleDialogOpen, setXHandleDialogOpen] = useState(false);
+  const [expectedXHandle, setExpectedXHandle] = useState("");
 
   const { data: accounts, isLoading, isError, error, refetch } = useQuery<SocialAccountSettings[]>({
     queryKey: ["social-accounts"],
@@ -2647,9 +2650,7 @@ function AccountsTab() {
   });
 
   const startXOAuthWithExpectedHandle = () => {
-    const raw = window.prompt("Enter the X handle to verify before connecting (example: @yourbusiness)", "");
-    if (raw === null) return;
-    const expectedHandle = raw.trim();
+    const expectedHandle = expectedXHandle.trim();
     if (!expectedHandle) {
       toast({ title: "Handle required", description: "Enter the X handle to prevent connecting the wrong account.", variant: "destructive" });
       return;
@@ -2706,11 +2707,56 @@ function AccountsTab() {
 
   return (
     <div className="space-y-4">
+      <Dialog
+        open={xHandleDialogOpen}
+        onOpenChange={(open) => {
+          setXHandleDialogOpen(open);
+          if (!open) setExpectedXHandle("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Verify your X account</DialogTitle>
+            <DialogDescription>
+              Enter the handle you expect to connect. We'll check it after you authorize X to help prevent linking the wrong account.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              startXOAuthWithExpectedHandle();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="expected-x-handle">X handle</Label>
+              <Input
+                id="expected-x-handle"
+                autoCapitalize="none"
+                autoComplete="off"
+                placeholder="@yourbusiness"
+                value={expectedXHandle}
+                onChange={(event) => setExpectedXHandle(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setXHandleDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={startXOAuthMutation.isPending}>
+                {startXOAuthMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Continue to X
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <div className="flex flex-wrap justify-end gap-2">
         {!isLoading && !isError && !hasAccount("x") && (
           <Button
             variant="default"
-            onClick={startXOAuthWithExpectedHandle}
+            onClick={() => setXHandleDialogOpen(true)}
             disabled={startXOAuthMutation.isPending}
           >
             {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
