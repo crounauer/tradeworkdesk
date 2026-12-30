@@ -66,6 +66,7 @@ export async function sendInvoiceDocumentEmail(opts: {
   acceptQuoteUrl?: string | null;
   portalUrl?: string | null;
   hasPaymentProvider?: boolean;
+  payInvoiceUrl?: string | null;
   extraCc?: string[] | null;
 }): Promise<void> {
 
@@ -225,7 +226,13 @@ export async function sendInvoiceDocumentEmail(opts: {
         <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#334155;">Want to view your quotes, jobs and invoices?</p>
         <a href="${escHtml(opts.portalUrl)}" style="color:#006b57;font-weight:700;text-decoration:none;">Open Customer Portal</a>
       </div>` : ""}
-      ${!isQuote && opts.portalUrl ? opts.hasPaymentProvider ? `
+      ${!isQuote && opts.payInvoiceUrl ? `
+      <div style="background:#eef8f4;border:1px solid #b9ebd5;border-radius:10px;padding:20px 24px;margin:20px 0;">
+        <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online (quickest)</p>
+        <p style="margin:0 0 16px;font-size:13px;color:#334155;">Pay ${escHtml(formattedTotal)} securely by card. No account or login needed.</p>
+        ${renderEmailButton(opts.payInvoiceUrl, "Pay by Card")}
+        ${opts.portalUrl ? `<p style="margin:12px 0 0;font-size:13px;"><a href="${escHtml(opts.portalUrl)}" style="color:#006b57;font-weight:700;text-decoration:none;">Open Customer Portal</a></p>` : ""}
+      </div>` : !isQuote && opts.portalUrl ? opts.hasPaymentProvider ? `
       <div style="background:#eef8f4;border:1px solid #b9ebd5;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online (quickest)</p>
         <p style="margin:0 0 16px;font-size:13px;color:#334155;">Log in to your customer portal to pay by card or bank transfer.</p>
@@ -451,6 +458,7 @@ export async function sendInvoiceReminderEmail(opts: {
   pdfBuffer?: Buffer | null;
   company?: EmailCompanyDetails;
   portalUrl?: string | null;
+  payInvoiceUrl?: string | null;
   extraCc?: string[] | null;
 }): Promise<void> {
   const toEmail = String(opts.to || "").trim().toLowerCase();
@@ -527,10 +535,12 @@ export async function sendInvoiceReminderEmail(opts: {
         <p style="margin:0 0 4px;"><strong>Balance due:</strong> ${escHtml(formattedBalance)}</p>
         <p style="margin:0;"><strong>Due date:</strong> ${escHtml(opts.dueDate || "Due on receipt")}</p>
       </div>
-      ${opts.portalUrl ? `
+      ${opts.payInvoiceUrl || opts.portalUrl ? `
       <div style="background:#eef8f4;border:1px solid #b9ebd5;border-radius:10px;padding:20px 24px;margin:20px 0;">
         <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#1e40af;">Pay Online</p>
-        ${renderEmailButton(opts.portalUrl, "Pay Online Now")}
+        ${opts.payInvoiceUrl
+          ? `<p style="margin:0 0 16px;font-size:13px;color:#334155;">Pay securely by card. No account or login needed.</p>${renderEmailButton(opts.payInvoiceUrl, "Pay by Card")}`
+          : renderEmailButton(opts.portalUrl!, "Pay Online Now")}
       </div>` : ""}
       <p>If you have already made this payment, please disregard this email.</p>
       <hr class="divider"/>

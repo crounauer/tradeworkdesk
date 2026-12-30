@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import crypto from "crypto";
+import type Stripe from "stripe";
 import { Resend } from "resend";
 import { getStripe } from "../lib/stripe";
 import { supabaseAdmin } from "../lib/supabase";
@@ -7,11 +8,13 @@ import {
   notifyEmailDeliveryFailure,
   sendInvoiceEmail,
   sendPaymentFailedEmail,
+  sendSimpleNotification,
   updateTenantEmailAuditLifecycleByMessageId,
 } from "../lib/email";
 import { sendPaymentReceiptEmail } from "../lib/invoice-email";
 import { generateInvoicePdf } from "../lib/invoice-pdf";
 import { recordInvoicePayment } from "../lib/invoice-payments";
+import { invoiceBalancePence } from "../lib/invoice-checkout";
 import { paidReceipt, verifiedMerchant } from "../lib/addon-payments";
 import { notifyUsersForEvent } from "../lib/push-events";
 import { syncSeats } from "./billing";
@@ -591,6 +594,81 @@ router.post(
   }
 );
 
+async function recordInvoiceCheckout(session: Stripe.Checkout.Session, accountId: string | undefined): Promise<void> {
+  const invoiceId = session.metadata?.invoice_id;
+  const tenantId = session.metadata?.tenant_id;
+  if (!invoiceId || !tenantId || session.payment_status !== "paid") return;
+
+  // Connected accounts control their own session metadata, so the tenant ID in
+  // it is only trusted when the event came from that tenant's Stripe account.
+  const { data: tenant, error: tenantError } = await supabaseAdmin.from("tenants")
+    .select("stripe_connect_account_id").eq("id", tenantId).maybeSingle();
+  if (tenantError) throw new Error(`Failed to load tenant: ${tenantError.message}`);
+  if (!accountId || tenant?.stripe_connect_account_id !== accountId) {
+    console.error(`[webhook-connect] Ignored session ${session.id}: account ${accountId} does not belong to tenant ${tenantId}`);
+    return;
+  }
+
+  const [{ data: invoice, error: invoiceError }, { data: recorded, error: recordedError }] = await Promise.all([
+    supabaseAdmin.from("invoices")
+      .select("id, type, status, invoice_number, total, paid_amount, currency")
+      .eq("id", invoiceId).eq("tenant_id", tenantId).maybeSingle(),
+    supabaseAdmin.from("invoice_payments").select("id")
+      .eq("invoice_id", invoiceId).eq("tenant_id", tenantId).eq("payment_reference", session.id).limit(1),
+  ]);
+  if (invoiceError || recordedError) throw new Error(`Failed to load invoice: ${(invoiceError ?? recordedError)!.message}`);
+  if (!invoice || invoice.type !== "invoice") {
+    console.error(`[webhook-connect] Paid session ${session.id} has no matching invoice ${invoiceId}`);
+    return;
+  }
+  if (recorded?.length) return;
+  if (session.currency !== String(invoice.currency || "gbp").toLowerCase()) {
+    console.error(`[webhook-connect] Paid session ${session.id} currency does not match invoice ${invoiceId}`);
+    return;
+  }
+
+  const receivedPence = session.amount_total ?? 0;
+  const closed = ["paid", "cancelled", "declined", "converted"].includes(invoice.status);
+  const owedPence = closed ? 0 : invoiceBalancePence(invoice);
+  const appliedPence = Math.min(receivedPence, owedPence);
+
+  if (appliedPence > 0) {
+    await recordInvoicePayment({
+      invoiceId,
+      tenantId,
+      amount: appliedPence / 100,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      paymentMethod: "card",
+      paymentReference: session.id,
+    });
+    console.log(`[webhook-connect] Recorded card payment for invoice ${invoiceId}`);
+    void sendReceiptForInvoice(invoiceId, tenantId, appliedPence / 100, "card");
+  }
+  if (receivedPence > appliedPence) {
+    await notifyExcessCardPayment(tenantId, String(invoice.invoice_number), session, receivedPence - appliedPence);
+  }
+}
+
+/** Tells the tenant about card money that could not be applied to the invoice, so they can refund it. */
+async function notifyExcessCardPayment(tenantId: string, invoiceNumber: string, session: Stripe.Checkout.Session, excessPence: number): Promise<void> {
+  console.error(`[webhook-connect] Session ${session.id} exceeds the balance of invoice ${invoiceNumber} by ${excessPence}`);
+  try {
+    const { data: company } = await supabaseAdmin.from("company_settings").select("email, name, trading_name")
+      .eq("tenant_id", tenantId).eq("singleton_id", "default").maybeSingle();
+    if (!company?.email) return;
+    const excess = new Intl.NumberFormat("en-GB", { style: "currency", currency: session.currency || "gbp" }).format(excessPence / 100);
+    const paymentId = typeof session.payment_intent === "string" ? session.payment_intent : session.id;
+    await sendSimpleNotification(
+      company.email,
+      `Card overpayment on invoice ${invoiceNumber}`,
+      `A customer paid ${excess} more than was due on invoice ${invoiceNumber}. This can happen if the invoice was changed, cancelled or paid another way while they were checking out.\n\nThe extra amount is in your Stripe account but is not recorded against the invoice. You may need to refund it in Stripe.\n\nStripe payment: ${paymentId}`,
+      { tenantId, emailType: "card_overpayment", companyDetails: company, idempotencyKey: `card-overpayment-${session.id}` },
+    );
+  } catch (error) {
+    console.error("[webhook-connect] Overpayment notification failed:", (error as Error).message);
+  }
+}
+
 // ── POST /webhooks/stripe-connect ────────────────────────────────────────────
 // Handles events from connected accounts (e.g. customer invoice payments).
 // Stripe sends these with a Stripe-Account header identifying the tenant account.
@@ -602,7 +680,7 @@ router.post(
     const webhookSecret = await getPlatformSetting("stripe_connect_webhook_secret", "STRIPE_CONNECT_WEBHOOK_SECRET").catch(() => null);
 
     if (!webhookSecret) {
-      // Not configured — silently ignore rather than erroring
+      console.error("[webhook-connect] Event ignored: stripe_connect_webhook_secret is not configured");
       res.json({ received: true });
       return;
     }
@@ -620,47 +698,8 @@ router.post(
     }
 
     try {
-      // Handle checkout.session.completed for invoice payments
       if (event.type === "checkout.session.completed") {
-        const session = event.data.object as {
-          id: string;
-          metadata?: { invoice_id?: string; tenant_id?: string };
-          payment_status?: string;
-          amount_total?: number | null;
-          currency?: string | null;
-        };
-
-        const invoiceId = session.metadata?.invoice_id;
-        const tenantId = session.metadata?.tenant_id;
-
-        if (invoiceId && tenantId && session.payment_status === "paid") {
-          const nowIso = new Date().toISOString();
-
-          const { data: inv } = await supabaseAdmin
-            .from("invoices")
-            .select("id, status, total, currency")
-            .eq("id", invoiceId)
-            .eq("tenant_id", tenantId)
-            .maybeSingle();
-
-          if (inv && !["paid", "cancelled"].includes((inv as any).status)) {
-            const stripeTotal = session.amount_total != null
-              ? session.amount_total / 100
-              : Number((inv as any).total);
-
-            await recordInvoicePayment({
-              invoiceId,
-              tenantId,
-              amount: stripeTotal,
-              paymentDate: nowIso.slice(0, 10),
-              paymentMethod: "card",
-              paymentReference: session.id || null,
-            });
-
-            console.log(`[webhook-connect] Invoice ${invoiceId} marked paid via Stripe Connect`);
-            void sendReceiptForInvoice(invoiceId, tenantId, stripeTotal, "card");
-          }
-        }
+        await recordInvoiceCheckout(event.data.object, event.account);
       }
 
       res.json({ received: true });

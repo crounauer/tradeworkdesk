@@ -8,7 +8,7 @@ import { getQuoteAdditionalText } from "../lib/quote-terms";
 import { sendSimpleNotification } from "../lib/email";
 import crypto from "crypto";
 import { getPlatformSetting } from "../lib/geocode";
-import { getStripe } from "../lib/stripe";
+import { createInvoiceCheckout, getCardPaymentAccount, invoiceBalancePence } from "../lib/invoice-checkout";
 import { isCompanyAccountEmailForAnyTenant } from "../lib/customer-email-policy";
 
 const router: IRouter = Router();
@@ -806,7 +806,7 @@ router.get("/portal/dashboard", requireCustomerAuth, async (req: CustomerPortalR
       .single(),
     supabaseAdmin
       .from("tenants")
-      .select("company_name, stripe_connect_account_id, stripe_connect_charges_enabled")
+      .select("company_name")
       .eq("id", req.tenantId!)
       .single(),
     supabaseAdmin
@@ -816,6 +816,11 @@ router.get("/portal/dashboard", requireCustomerAuth, async (req: CustomerPortalR
       .eq("singleton_id", "default")
       .maybeSingle(),
   ]);
+
+  const cardPaymentAccount = await getCardPaymentAccount(req.tenantId!).catch((err: Error) => {
+    console.error("[portal] Failed to check card payments:", err.message);
+    return null;
+  });
 
   const upcomingJobs = (jobsRes.data || []).filter((j: any) =>
     j.status === "scheduled" || j.status === "in_progress"
@@ -828,7 +833,7 @@ router.get("/portal/dashboard", requireCustomerAuth, async (req: CustomerPortalR
   res.json({
     customer: customerRes.data,
     company_name: tenantRes.data?.company_name || null,
-    stripe_connect_enabled: !!(tenantRes.data as any)?.stripe_connect_account_id && !!(tenantRes.data as any)?.stripe_connect_charges_enabled,
+    stripe_connect_enabled: !!cardPaymentAccount,
     stripe_payments_enabled: (settingsRes.data as any)?.stripe_payments_enabled !== false,
     gocardless_payments_enabled: (settingsRes.data as any)?.gocardless_payments_enabled !== false,
     payment_link_url: (settingsRes.data as any)?.payment_link_url || null,
@@ -856,7 +861,7 @@ router.get("/portal/invoices", requireCustomerAuth, async (req: CustomerPortalRe
   const [{ data, error }, { data: settings }] = await Promise.all([
     supabaseAdmin
     .from("invoices")
-    .select("id, type, invoice_number, status, issue_date, due_date, expiry_date, subtotal, vat_rate, vat_amount, total, currency, customer_notes, stripe_payment_link_url, gocardless_payment_link_url")
+    .select("id, type, invoice_number, status, issue_date, due_date, expiry_date, subtotal, vat_rate, vat_amount, total, paid_amount, currency, customer_notes, stripe_payment_link_url, gocardless_payment_link_url")
     .eq("customer_id", req.customerId!)
     .eq("tenant_id", req.tenantId!)
     .in("status", ["sent", "paid", "overdue", "accepted", "declined", "converted"])
@@ -1026,7 +1031,7 @@ router.post("/portal/invoices/:id/stripe-checkout", requireCustomerAuth, async (
 
   const { data: invoice, error } = await supabaseAdmin
     .from("invoices")
-    .select("id, type, status, invoice_number, total, currency, customer_id, tenant_id")
+    .select("id, type, status, invoice_number, total, paid_amount, currency, customer_id, tenant_id, stripe_checkout_session_id")
     .eq("id", id)
     .eq("customer_id", req.customerId!)
     .eq("tenant_id", req.tenantId!)
@@ -1036,62 +1041,26 @@ router.post("/portal/invoices/:id/stripe-checkout", requireCustomerAuth, async (
 
   if (error || !invoice) { res.status(404).json({ error: "Invoice not found or not payable" }); return; }
 
-  const stripe = await getStripe(false);
-  if (!stripe) { res.status(503).json({ error: "Stripe not configured" }); return; }
+  if (invoiceBalancePence(invoice) <= 0) { res.status(409).json({ error: "This invoice has no balance to pay" }); return; }
 
-  const { data: tenantRow } = await supabaseAdmin
-    .from("tenants")
-    .select("stripe_connect_account_id, stripe_connect_charges_enabled")
-    .eq("id", req.tenantId!)
-    .single();
-
-  const connectAccountId = (tenantRow as any)?.stripe_connect_account_id as string | null;
-  const chargesEnabled = !!(tenantRow as any)?.stripe_connect_charges_enabled;
-  if (!connectAccountId || !chargesEnabled) { res.status(503).json({ error: "Stripe Connect not configured" }); return; }
-
-  const { data: settingsForCheckout } = await supabaseAdmin
-    .from("company_settings")
-    .select("stripe_payments_enabled")
-    .eq("tenant_id", req.tenantId!)
-    .eq("singleton_id", "default")
-    .maybeSingle();
-  if ((settingsForCheckout as any)?.stripe_payments_enabled === false) {
-    res.status(403).json({ error: "Card payments are currently disabled" }); return;
-  }
-
-  const amountCents = Math.round(Number(invoice.total) * 100);
-  const currency = ((invoice.currency as string) || "gbp").toLowerCase();
   const portalUrl = `${process.env.APP_URL || "https://tradeworkdesk.co.uk"}/portal/invoices`;
 
   try {
-    const session = await stripe.checkout.sessions.create(
-      {
-        mode: "payment",
-        payment_method_types: ["card"],
-        line_items: [{
-          price_data: {
-            currency,
-            unit_amount: amountCents,
-            product_data: { name: `Invoice ${invoice.invoice_number as string}` },
-          },
-          quantity: 1,
-        }],
-        metadata: { invoice_id: id, tenant_id: req.tenantId! },
-        customer_email: req.customerEmail,
-        success_url: `${portalUrl}?payment_success=1`,
-        cancel_url: portalUrl,
-      },
-      { stripeAccount: connectAccountId },
-    );
+    const accountId = await getCardPaymentAccount(req.tenantId!);
+    if (!accountId) { res.status(503).json({ error: "Card payments are currently unavailable" }); return; }
 
-    // Persist fresh URL so next load picks it up
-    await supabaseAdmin
-      .from("invoices")
-      .update({ stripe_payment_link_url: session.url, stripe_checkout_session_id: session.id, updated_at: new Date().toISOString() } as Record<string, unknown>)
-      .eq("id", id)
-      .eq("tenant_id", req.tenantId!);
-
-    res.json({ url: session.url });
+    const checkout = await createInvoiceCheckout({
+      invoice,
+      accountId,
+      customerEmail: req.customerEmail,
+      successUrl: `${portalUrl}?payment_success=1`,
+      cancelUrl: portalUrl,
+    });
+    if (checkout.status === "processing") {
+      res.status(409).json({ error: "Your payment has been received and is being confirmed. You do not need to pay again." });
+      return;
+    }
+    res.json({ url: checkout.url });
   } catch (err) {
     console.error("[portal] Stripe checkout creation failed:", (err as Error).message);
     res.status(500).json({ error: "Failed to create payment session" });

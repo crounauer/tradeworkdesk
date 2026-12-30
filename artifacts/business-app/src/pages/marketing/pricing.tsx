@@ -286,6 +286,11 @@ export default function PricingPage() {
             </div>
           </section>
 
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
+            <h3 className="font-semibold text-slate-900">We never take a cut of your customer payments.</h3>
+            <p className="mt-2 text-sm text-slate-600">You only pay Stripe's standard card fees.</p>
+          </div>
+
           {/* Per-seat explainer */}
           {bundlePlan && <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
             <h3 className="font-semibold text-slate-900 mb-3">Growing team?</h3>

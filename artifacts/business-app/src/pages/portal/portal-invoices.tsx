@@ -18,6 +18,7 @@ type PortalInvoice = {
   vat_rate: number;
   vat_amount: number;
   total: number;
+  paid_amount?: number | null;
   currency: string;
   customer_notes: string | null;
   stripe_payment_link_url?: string | null;
@@ -318,7 +319,14 @@ function InvoiceRow({
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-          <p className="font-semibold text-slate-900">{formatCurrency(Number(inv.total), inv.currency)}</p>
+          <div className="text-right">
+            <p className="font-semibold text-slate-900">{formatCurrency(Number(inv.total), inv.currency)}</p>
+            {isPayable && Number(inv.paid_amount ?? 0) > 0 && (
+              <p className="text-xs text-slate-500">
+                {formatCurrency(Math.max(0, Number(inv.total) - Number(inv.paid_amount)), inv.currency)} still to pay
+              </p>
+            )}
+          </div>
           {isPayable && !readOnlyMode && stripeConnectEnabled && onStripeCheckout && (
             <Button
               size="sm"

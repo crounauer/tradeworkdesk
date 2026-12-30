@@ -13,6 +13,7 @@ import { getSentry } from "./lib/sentry";
 import { withRequestContext } from "./lib/request-context";
 import { serveDatabaseReadiness } from "./lib/database-readiness";
 import { varyByAccount } from "./middlewares/vary-by-account";
+import { captureWebhookRawBody } from "./lib/webhook-raw-body";
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -124,11 +125,7 @@ app.use(
 
 app.use(express.json({
   limit: "10mb",
-  verify: (req: Request & { rawBody?: Buffer }, _res, buffer) => {
-    if (req.originalUrl.split("?")[0] === "/api/webhooks/resend-inbound") {
-      req.rawBody = Buffer.from(buffer);
-    }
-  },
+  verify: captureWebhookRawBody,
 }));
 app.use(express.urlencoded({ extended: true }));
 

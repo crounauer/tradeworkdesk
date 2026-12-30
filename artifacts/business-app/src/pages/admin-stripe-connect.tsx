@@ -139,7 +139,7 @@ export default function AdminStripeConnect() {
 
             {status.charges_enabled && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                Ready to accept payments. When you send an invoice, a personalised "Pay Now" link will be automatically added for the customer.
+                Ready to accept payments. When you send an invoice, a secure "Pay by Card" button is added to the email. Customers don't need to log in.
               </div>
             )}
 

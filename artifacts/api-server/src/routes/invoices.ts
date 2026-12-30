@@ -7,7 +7,8 @@ import { buildPdfData, getCompanySettings, getCustomerDisplayName, normalizePosi
 import { sendInvoiceDocumentEmail, sendInvoiceReminderEmail, sendPaymentReceiptEmail } from "../lib/invoice-email";
 import { isCcAdminRequested, sendSimpleNotification } from "../lib/email";
 import { buildInvoiceData } from "./jobs";
-import { requireStripe } from "../lib/stripe";
+import { createInvoiceCheckout, getCardPaymentAccount, invoiceBalancePence, invoicePayUrl } from "../lib/invoice-checkout";
+import { verifyInvoicePayToken } from "../lib/invoice-pay-token";
 import { gcRequest, GC_API_BASE } from "./gocardless";
 import { decryptToken } from "../lib/accounting/crypto";
 import { getPayPalAccessToken, PP_BASE } from "./paypal-payments";
@@ -142,6 +143,77 @@ function sendQuoteActionPage(
   </main>
 </body></html>`);
 }
+
+router.get("/public/invoices/pay", invoiceLinkLimiter, async (req, res): Promise<void> => {
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  const claims = verifyInvoicePayToken(req.query.token);
+  if (!claims) {
+    sendQuoteActionPage(res, 400, "Invalid or expired link", "Please contact the company for a new payment link.");
+    return;
+  }
+
+  const [{ data: invoice, error }, { data: company }] = await Promise.all([
+    supabaseAdmin.from("invoices")
+      .select("id, tenant_id, status, invoice_number, total, paid_amount, currency, stripe_checkout_session_id")
+      .eq("id", claims.invoiceId).eq("tenant_id", claims.tenantId).eq("type", "invoice").maybeSingle(),
+    supabaseAdmin.from("company_settings")
+      .select("name, trading_name, logo_url, primary_color")
+      .eq("tenant_id", claims.tenantId).eq("singleton_id", "default").maybeSingle(),
+  ]);
+  const branding = {
+    companyName: company?.name || company?.trading_name,
+    logoUrl: company?.logo_url,
+    primaryColor: company?.primary_color,
+  };
+  if (error) {
+    console.error("[invoice-pay] Invoice lookup failed:", error.message);
+    sendQuoteActionPage(res, 503, "Unable to load invoice", "Please try again in a few minutes.", branding);
+    return;
+  }
+  if (!invoice) {
+    sendQuoteActionPage(res, 404, "Invoice not found", "Please contact the company for assistance.", branding);
+    return;
+  }
+  if (req.query.result === "success") {
+    sendQuoteActionPage(res, 200, "Thank you", `Your payment for invoice ${invoice.invoice_number} has been submitted. A receipt will be emailed once it is confirmed.`, branding);
+    return;
+  }
+  if (invoice.status === "paid") {
+    sendQuoteActionPage(res, 200, "Invoice already paid", `Invoice ${invoice.invoice_number} has been paid. Nothing more is due.`, branding);
+    return;
+  }
+  if (!["sent", "overdue"].includes(invoice.status) || invoiceBalancePence(invoice) <= 0) {
+    sendQuoteActionPage(res, 409, "Invoice not payable", "This invoice can no longer be paid online. Please contact the company.", branding);
+    return;
+  }
+  if (req.query.result === "cancelled") {
+    sendQuoteActionPage(res, 200, "Payment not completed", "You have not been charged. Use the link in your email when you are ready to pay.", branding);
+    return;
+  }
+
+  try {
+    const accountId = await getCardPaymentAccount(claims.tenantId);
+    if (!accountId) {
+      sendQuoteActionPage(res, 503, "Card payment unavailable", "Please contact the company to arrange payment.", branding);
+      return;
+    }
+    const returnUrl = `${(process.env.APP_URL || "https://tradeworkdesk.co.uk").replace(/\/+$/, "")}/api/public/invoices/pay?token=${encodeURIComponent(String(req.query.token))}`;
+    const checkout = await createInvoiceCheckout({
+      invoice,
+      accountId,
+      successUrl: `${returnUrl}&result=success`,
+      cancelUrl: `${returnUrl}&result=cancelled`,
+    });
+    if (checkout.status === "processing") {
+      sendQuoteActionPage(res, 200, "Payment being confirmed", "We have received your payment and are confirming it. You do not need to pay again.", branding);
+      return;
+    }
+    res.redirect(303, checkout.url);
+  } catch (err) {
+    console.error("[invoice-pay] Checkout creation failed:", (err as Error).message);
+    sendQuoteActionPage(res, 502, "Unable to start payment", "You have not been charged. Please try again or contact the company.", branding);
+  }
+});
 
 // ─── Auth middleware chain shared by all invoice endpoints ───────────────────
 const protect = [
@@ -980,25 +1052,28 @@ router.post("/invoices/:id/send", ...protect, async (req: AuthenticatedRequest, 
 
   // Check whether any payment provider is configured so the email can adapt its wording
   let hasPaymentProvider = false;
+  let payInvoiceUrl: string | null = null;
   if (invoice.type === "invoice") {
     try {
       const { data: tenantRow } = await supabaseAdmin
         .from("tenants")
-        .select("stripe_connect_account_id, stripe_connect_charges_enabled, gocardless_access_token, gocardless_organisation_id, paypal_client_id, paypal_client_secret, truelayer_enabled, truelayer_sort_code, truelayer_account_number")
+        .select("gocardless_access_token, gocardless_organisation_id")
         .eq("id", req.tenantId!)
         .single();
       const t = tenantRow as any;
-      const stripeEnabled = (settings as any)?.stripe_payments_enabled !== false;
       const gcEnabled = (settings as any)?.gocardless_payments_enabled !== false;
-      const stripeProviderReady = stripeEnabled && !!(t?.stripe_connect_account_id && t?.stripe_connect_charges_enabled);
+      const stripeProviderReady = invoiceBalancePence({ total: invoice.total, paid_amount: invoice.paid_amount }) > 0
+        && !!(await getCardPaymentAccount(req.tenantId!));
+      if (stripeProviderReady) payInvoiceUrl = invoicePayUrl(req.tenantId!, String(invoice.id));
       const gcProviderReady = gcEnabled && !!(t?.gocardless_access_token && t?.gocardless_organisation_id);
       hasPaymentProvider = stripeProviderReady || gcProviderReady;
       console.log("[invoices/send] hasPaymentProvider:", hasPaymentProvider, {
         stripe: stripeProviderReady,
         gc: gcProviderReady,
       });
-    } catch {
-      // Non-fatal — default to false
+    } catch (err) {
+      // Non-fatal — send the invoice without an online payment option
+      console.error("[invoices/send] Failed to check payment providers:", (err as Error).message);
     }
   }
 
@@ -1037,6 +1112,7 @@ router.post("/invoices/:id/send", ...protect, async (req: AuthenticatedRequest, 
       bankDetails: showBankDetails ? ((settings?.invoice_bank_details as string | null) || null) : null,
       pdfBuffer,
       hasPaymentProvider,
+      payInvoiceUrl,
       acceptQuoteUrl: isQuote
         ? `${(process.env.APP_URL || "https://tradeworkdesk.co.uk").replace(/\/+$/, "")}/api/public/quotes/accept?token=${encodeURIComponent(createQuoteAcceptToken(req.tenantId!, String(invoice.id)))}&return=1`
         : null,
@@ -1113,77 +1189,9 @@ router.post("/invoices/:id/send", ...protect, async (req: AuthenticatedRequest, 
     }
   }
 
-  // ── Create Stripe Checkout Session if tenant has Connect account ────────
-  // Only for invoices (not quotes) with a positive balance
+  // Create provider payment links for invoices (not quotes) with a positive total.
+  // Stripe sessions expire within 24 hours, so those are created when the customer pays.
   if (invoice.type === "invoice" && Number(invoice.total) > 0) {
-    try {
-      const stripe = requireStripe(false);
-      const { data: tenantRow } = await supabaseAdmin
-        .from("tenants")
-        .select("stripe_connect_account_id, stripe_connect_charges_enabled")
-        .eq("id", req.tenantId!)
-        .single();
-      const connectAccountId = (tenantRow as any)?.stripe_connect_account_id as string | null;
-      const chargesEnabled = !!(tenantRow as any)?.stripe_connect_charges_enabled;
-
-      if (stripe && connectAccountId && chargesEnabled && (settings as any)?.stripe_payments_enabled !== false) {
-        const amountCents = Math.round(Number(invoice.total) * 100);
-        const currency = ((invoice.currency as string) || "gbp").toLowerCase();
-        const invoiceLabel = `Invoice ${invoice.invoice_number as string}`;
-        const customerName = customer
-          ? getCustomerDisplayName(customer, "Customer")
-          : "Customer";
-        const portalUrl = `${process.env.APP_URL || "https://tradeworkdesk.co.uk"}/portal/invoices`;
-
-        const lineItems = [
-          {
-            price_data: {
-              currency,
-              unit_amount: amountCents,
-              product_data: { name: `${invoiceLabel} — ${customerName}` },
-            },
-            quantity: 1,
-          },
-        ];
-
-        const session = await stripe.checkout.sessions.create(
-          {
-            mode: "payment",
-            payment_method_types: ["card"],
-            line_items: [{
-              price_data: {
-                currency,
-                unit_amount: amountCents,
-                product_data: { name: `${invoiceLabel} — ${customerName}` },
-              },
-              quantity: 1,
-            }],
-            metadata: {
-              invoice_id: toSingleParam(req.params.id),
-              tenant_id: req.tenantId!,
-            },
-            customer_email: toEmail,
-            success_url: `${portalUrl}?payment_success=1`,
-            cancel_url: `${portalUrl}`,
-          },
-          { stripeAccount: connectAccountId }
-        );
-
-        await supabaseAdmin
-          .from("invoices")
-          .update({
-            stripe_payment_link_url: session.url,
-            stripe_checkout_session_id: session.id,
-            updated_at: new Date().toISOString(),
-          } as Record<string, unknown>)
-          .eq("id", req.params.id)
-          .eq("tenant_id", req.tenantId!);
-      }
-    } catch (err) {
-      // Non-fatal — log but don't fail the send
-      console.error("[invoices] Failed to create Stripe Checkout Session:", (err as Error).message);
-    }
-
     // ── GoCardless Billing Request ───────────────────────────────────────────
     try {
       const { data: gcTenant } = await supabaseAdmin
@@ -1463,6 +1471,15 @@ router.post("/invoices/:id/send-reminder", ...protect, async (req: Authenticated
     hasRegisteredPortalAccess = false;
   }
 
+  let payInvoiceUrl: string | null = null;
+  try {
+    if (balanceDue > 0 && await getCardPaymentAccount(req.tenantId!)) {
+      payInvoiceUrl = invoicePayUrl(req.tenantId!, String(invoice.id));
+    }
+  } catch (err) {
+    console.error("[invoices/send-reminder] Failed to check card payments:", (err as Error).message);
+  }
+
   try {
     await sendInvoiceReminderEmail({
       tenantId: req.tenantId!,
@@ -1472,6 +1489,7 @@ router.post("/invoices/:id/send-reminder", ...protect, async (req: Authenticated
       balanceDue,
       currency: (invoice.currency as string) || settings?.currency || "GBP",
       dueDate: invoice.due_date ? String(invoice.due_date) : null,
+      payInvoiceUrl,
       portalUrl: hasRegisteredPortalAccess
         ? `${process.env.APP_URL || "https://tradeworkdesk.co.uk"}/portal/invoices`
         : null,

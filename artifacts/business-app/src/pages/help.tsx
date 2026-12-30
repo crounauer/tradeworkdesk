@@ -229,7 +229,7 @@ const sections: HelpSection[] = [
       },
       {
         q: "How does online payment work?",
-        a: "Once you have connected Stripe (card payments) or GoCardless (direct debit) in Admin → Company Settings → Finance → Payments, a Pay Now button appears on the invoice email and in the customer portal. When the customer pays, the invoice is automatically marked as paid.",
+        a: "Once you have connected Stripe (card payments) or GoCardless (direct debit) in Admin → Company Settings → Finance → Payments, customers can pay from the customer portal. With Stripe, invoice and reminder emails also include a secure Pay by Card button that works without a portal login. When the customer pays, the invoice is automatically marked as paid.",
       },
       {
         q: "Where are plans, add-ons and credits managed now?",
@@ -295,7 +295,7 @@ const sections: HelpSection[] = [
     items: [
       {
         q: "How do I accept card payments from customers?",
-        a: "Go to Admin → Company Settings → Finance → Payments and choose Manage Stripe Connection. This walks you through creating a Stripe account (or linking an existing one). Once connected, a Pay by Card button appears on all invoices you send.",
+        a: "Go to Admin → Company Settings → Finance → Payments and choose Manage Stripe Connection. This walks you through creating a Stripe account (or linking an existing one). Once connected, a Pay by Card button appears on all invoice emails you send. Customers don't need an account to use it, and they are charged only the balance still due.",
       },
       {
         q: "How do I set up Direct Debit (GoCardless)?",
