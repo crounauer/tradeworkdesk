@@ -724,6 +724,181 @@ async function markSocialSuggestionsHandled(
   if (error) throw new Error(`Failed to update social suggestions: ${error.message}`);
 }
 
+type AutoPostMode = "immediate" | "scheduled";
+
+type AutoPostAccount = {
+  id: string;
+  platform: string;
+  is_active: boolean;
+  auto_post: boolean;
+  auto_post_requires_approval: boolean;
+  auto_post_mode: AutoPostMode;
+};
+
+type SavedSocialSuggestion = {
+  id: string;
+  suggestion_index: number;
+  entity_type: string;
+  entity_id: string;
+  platform: string;
+  content: string;
+  image_url: string | null;
+};
+
+type AutoPostSummary = {
+  queuedImmediately: number;
+  scheduled: number;
+  awaitingApproval: number;
+  skipped: number;
+  handledSuggestionIds: string[];
+  error?: string;
+};
+
+async function queueAutoPostSuggestions({
+  suggestions,
+  generatedSuggestions,
+  accounts,
+  isPlatformScope,
+  tenantId,
+  userId,
+  canPublish,
+  canSchedule,
+  initialScheduledFor,
+  intervalMinutes,
+}: {
+  suggestions: SavedSocialSuggestion[];
+  generatedSuggestions: Array<{
+    platform: string;
+    content: string;
+    imageUrl?: string;
+    entityType: string;
+    entityId: string;
+  }>;
+  accounts: AutoPostAccount[];
+  isPlatformScope: boolean;
+  tenantId?: string;
+  userId?: string;
+  canPublish: boolean;
+  canSchedule: boolean;
+  initialScheduledFor?: Date;
+  intervalMinutes?: number;
+}): Promise<AutoPostSummary> {
+  const summary: AutoPostSummary = {
+    queuedImmediately: 0,
+    scheduled: 0,
+    awaitingApproval: 0,
+    skipped: 0,
+    handledSuggestionIds: [],
+  };
+  type AutoPostQueueEntry = {
+    saved: SavedSocialSuggestion;
+    generated: (typeof generatedSuggestions)[number];
+    account: AutoPostAccount;
+    scheduledFor: Date;
+  };
+  const scheduledEntries: AutoPostQueueEntry[] = [];
+  const immediateEntries: AutoPostQueueEntry[] = [];
+  const now = new Date();
+
+  for (const saved of suggestions) {
+    const activeAutoPostAccounts = accounts.filter((account) =>
+      account.platform === saved.platform && account.is_active && account.auto_post,
+    );
+    if (activeAutoPostAccounts.length === 0) continue;
+    if (activeAutoPostAccounts.length > 1) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    const account = activeAutoPostAccounts[0];
+    if (account.auto_post_requires_approval) {
+      summary.awaitingApproval += 1;
+      continue;
+    }
+
+    const generated = generatedSuggestions[saved.suggestion_index];
+    if (!generated || (saved.platform === "instagram" && !saved.image_url)) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    if (account.auto_post_mode === "scheduled") {
+      if (!canSchedule) {
+        summary.skipped += 1;
+        continue;
+      }
+      if (!initialScheduledFor || intervalMinutes === undefined) {
+        throw new Error("Auto-post schedule settings are missing");
+      }
+      scheduledEntries.push({
+        saved,
+        generated,
+        account,
+        scheduledFor: new Date(initialScheduledFor.getTime() + scheduledEntries.length * intervalMinutes * 60 * 1000),
+      });
+    } else {
+      if (!canPublish) {
+        summary.skipped += 1;
+        continue;
+      }
+      immediateEntries.push({ saved, generated, account, scheduledFor: now });
+    }
+  }
+
+  const entries = [...immediateEntries, ...scheduledEntries];
+  if (entries.length === 0) return summary;
+
+  const defaultLinkUrl = !isPlatformScope && tenantId
+    ? await resolveDefaultBusinessLinkUrl(tenantId)
+    : null;
+  const campaign = isPlatformScope
+    ? `business-tradeworkdesk-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`
+    : await buildDefaultCampaign(tenantId!, "business");
+  const rows = entries.map(({ saved, generated, account, scheduledFor }) => {
+    const row: Record<string, unknown> = {
+      created_by_user_id: userId || null,
+      account_id: account.id,
+      platform: saved.platform,
+      content: normalizeContentForPlatform(saved.platform, generated.content),
+      image_url: saved.image_url,
+      video_url: null,
+      link_url: defaultLinkUrl,
+      post_type: "business",
+      website_page_id: null,
+      website_page_url: null,
+      final_link_url: defaultLinkUrl,
+      utm_source: saved.platform,
+      utm_medium: "social",
+      utm_campaign: campaign,
+      utm_content: null,
+      scheduled_for: scheduledFor.toISOString(),
+      status: "scheduled",
+      entity_type: normalizeSocialEntityType(saved.entity_type),
+      entity_id: saved.entity_id,
+    };
+
+    if (!isPlatformScope) row.tenant_id = tenantId;
+    return row;
+  });
+
+  const { error } = await supabaseAdmin
+    .from(isPlatformScope ? "platform_social_posts" : "social_posts")
+    .insert(rows);
+  if (error) throw new Error(`Failed to queue auto-posts: ${error.message}`);
+
+  summary.queuedImmediately = immediateEntries.length;
+  summary.scheduled = scheduledEntries.length;
+  summary.handledSuggestionIds = entries.map(({ saved }) => saved.id);
+  try {
+    await markSocialSuggestionsHandled(summary.handledSuggestionIds, isPlatformScope, tenantId, "scheduled");
+  } catch (error) {
+    console.error("[social] Auto-posts queued but suggestions could not be marked handled:", error);
+    summary.error = "Posts were queued, but some suggestions may still appear for review.";
+  }
+
+  return summary;
+}
+
 const router: IRouter = Router();
 
 router.post(
@@ -2441,7 +2616,7 @@ router.get(
 
     let query = supabaseAdmin
       .from(isPlatformScope ? "platform_social_accounts" : "social_accounts")
-      .select("id, platform, page_id, page_name, instagram_business_id, profile_name, expires_at, is_active, auto_post, created_at")
+      .select("id, platform, page_id, page_name, instagram_business_id, profile_name, expires_at, is_active, auto_post, auto_post_requires_approval, auto_post_mode, created_at")
       .order("created_at", { ascending: false });
 
     if (!isPlatformScope) {
@@ -2611,7 +2786,7 @@ router.post(
     const { data, error } = await supabaseAdmin
       .from(isPlatformScope ? "platform_social_accounts" : "social_accounts")
       .insert(isPlatformScope ? payload : { ...payload, tenant_id: tenantId })
-      .select("id, platform, profile_name, page_id, page_name, instagram_business_id, is_active, auto_post, created_at")
+      .select("id, platform, profile_name, page_id, page_name, instagram_business_id, is_active, auto_post, auto_post_requires_approval, auto_post_mode, created_at")
       .single();
 
     if (error) {
@@ -2652,6 +2827,8 @@ router.patch(
     const {
       isActive,
       autoPost,
+      autoPostRequiresApproval,
+      autoPostMode,
       profileName,
       pageId,
       pageName,
@@ -2684,6 +2861,20 @@ router.patch(
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (isActive !== undefined) updates.is_active = isActive;
     if (autoPost !== undefined) updates.auto_post = autoPost;
+    if (autoPostRequiresApproval !== undefined) {
+      if (typeof autoPostRequiresApproval !== "boolean") {
+        res.status(400).json({ error: "autoPostRequiresApproval must be a boolean" });
+        return;
+      }
+      updates.auto_post_requires_approval = autoPostRequiresApproval;
+    }
+    if (autoPostMode !== undefined) {
+      if (autoPostMode !== "immediate" && autoPostMode !== "scheduled") {
+        res.status(400).json({ error: "autoPostMode must be immediate or scheduled" });
+        return;
+      }
+      updates.auto_post_mode = autoPostMode;
+    }
     if (profileName !== undefined) {
       const trimmed = String(profileName).trim();
       if (!trimmed) {
@@ -3473,6 +3664,49 @@ router.post(
         return;
       }
 
+      let accountQuery = supabaseAdmin
+        .from(isPlatformScope ? "platform_social_accounts" : "social_accounts")
+        .select("id, platform, is_active, auto_post, auto_post_requires_approval, auto_post_mode");
+      if (!isPlatformScope) {
+        accountQuery = accountQuery.eq("tenant_id", tenantId!);
+      }
+
+      const { data: accountRows, error: accountError } = await accountQuery;
+      if (accountError) {
+        res.status(500).json({ error: "Failed to load auto-post settings" });
+        return;
+      }
+      const autoPostAccounts = (accountRows || []) as AutoPostAccount[];
+      const activeAutoPostAccounts = autoPostAccounts.filter((account) => account.is_active && account.auto_post);
+      const canPublish = hasFacebookPermission(req, "facebook_post_publish");
+      const canSchedule = hasFacebookPermission(req, "facebook_post_schedule");
+      const needsAutoPostSchedule = activeAutoPostAccounts.some((account) =>
+        !account.auto_post_requires_approval
+        && account.auto_post_mode === "scheduled"
+        && canSchedule,
+      );
+      let autoPostStart: Date | undefined;
+      let autoPostIntervalMinutes: number | undefined;
+      if (needsAutoPostSchedule) {
+        const schedule = req.body?.autoPostSchedule;
+        const initialScheduledFor = new Date(String(schedule?.initialScheduledFor || ""));
+        const intervalMinutes = Number(schedule?.intervalMinutes);
+        if (
+          !schedule
+          || Number.isNaN(initialScheduledFor.getTime())
+          || initialScheduledFor.getTime() <= Date.now()
+          || !Number.isInteger(intervalMinutes)
+          || intervalMinutes < 1
+        ) {
+          res.status(400).json({
+            error: "A future auto-post start time and positive interval are required for scheduled auto-posting.",
+          });
+          return;
+        }
+        autoPostStart = initialScheduledFor;
+        autoPostIntervalMinutes = intervalMinutes;
+      }
+
       if (!isPlatformScope) {
         const aiHelper = await resolveAiHelperAccess(false, tenantId);
         const currentCredits = await resolveAiHelperCredits(false, tenantId);
@@ -3595,7 +3829,14 @@ router.post(
       const requestedPlatforms = Array.isArray(req.body?.platforms)
         ? req.body.platforms.map((platform: unknown) => String(platform || "").trim()).filter(isSupportedPlatform)
         : [];
-      const platforms = requestedPlatforms.length > 0 ? requestedPlatforms : ["x", "facebook", "instagram"];
+      const platforms = requestedPlatforms.length > 0
+        ? requestedPlatforms
+        : Array.from(new Set([
+          "x",
+          "facebook",
+          "instagram",
+          ...activeAutoPostAccounts.map((account) => account.platform).filter(isSupportedPlatform),
+        ]));
       const suggestions = await generatePostSuggestions(items, platforms, {
         tenantId: isPlatformScope ? undefined : tenantId,
         userId: req.userId || undefined,
@@ -3668,6 +3909,7 @@ router.post(
 
       let savedSuggestions: Array<{
         id: string;
+        suggestion_index: number;
         entity_type: string;
         entity_id: string;
         platform: string;
@@ -3680,7 +3922,7 @@ router.post(
         const { data, error } = await supabaseAdmin
           .from("social_suggestions")
           .insert(rowsToInsert)
-          .select("id, entity_type, entity_id, platform, content, image_url, credits_used, credit_value_gbp");
+          .select("id, suggestion_index, entity_type, entity_id, platform, content, image_url, credits_used, credit_value_gbp");
 
         if (error || !data) {
           throw new Error(`Failed to save generated suggestions: ${error?.message || "No rows returned"}`);
@@ -3722,8 +3964,35 @@ router.post(
       }
 
       reservedCredits = 0;
+      let autoPostSummary: AutoPostSummary = {
+        queuedImmediately: 0,
+        scheduled: 0,
+        awaitingApproval: 0,
+        skipped: 0,
+        handledSuggestionIds: [],
+      };
+      try {
+        autoPostSummary = await queueAutoPostSuggestions({
+          suggestions: savedSuggestions,
+          generatedSuggestions: suggestionsWithAssets,
+          accounts: autoPostAccounts,
+          isPlatformScope,
+          tenantId,
+          userId: req.userId,
+          canPublish,
+          canSchedule,
+          initialScheduledFor: autoPostStart,
+          intervalMinutes: autoPostIntervalMinutes,
+        });
+      } catch (autoPostError) {
+        console.error("[social] Failed to queue auto-post suggestions:", autoPostError);
+        autoPostSummary.error = "Suggestions were saved, but automatic posts could not be queued.";
+      }
+
+      const autoHandledIds = new Set(autoPostSummary.handledSuggestionIds);
+      const suggestionsForReview = savedSuggestions.filter((suggestion) => !autoHandledIds.has(suggestion.id));
       res.json({
-        suggestions: savedSuggestions.map((suggestion) => ({
+        suggestions: suggestionsForReview.map((suggestion) => ({
           id: suggestion.id,
           entityType: suggestion.entity_type,
           entityId: suggestion.entity_id,
@@ -3735,6 +4004,13 @@ router.post(
             ? {}
             : { creditValueGbp: Number(suggestion.credit_value_gbp) }),
         })),
+        autoPost: {
+          queuedImmediately: autoPostSummary.queuedImmediately,
+          scheduled: autoPostSummary.scheduled,
+          awaitingApproval: autoPostSummary.awaitingApproval,
+          skipped: autoPostSummary.skipped,
+          ...(autoPostSummary.error ? { error: autoPostSummary.error } : {}),
+        },
         credits: {
           ...credits,
           generationCost: isPlatformScope ? 0 : AI_HELPER_CONTENT_CREDIT_COST,

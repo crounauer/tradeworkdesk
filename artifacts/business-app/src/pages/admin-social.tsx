@@ -294,6 +294,23 @@ type SocialSuggestionCredits = Pick<
 type SocialSuggestionsResponse = {
   suggestions: SocialSuggestion[];
   credits: SocialSuggestionCredits;
+  autoPost?: {
+    queuedImmediately: number;
+    scheduled: number;
+    awaitingApproval: number;
+    skipped: number;
+    error?: string;
+  };
+};
+
+type SocialAccountSettings = {
+  id: string;
+  platform: string;
+  profile_name: string;
+  is_active: boolean;
+  auto_post: boolean;
+  auto_post_requires_approval: boolean;
+  auto_post_mode: "immediate" | "scheduled";
 };
 
 type WebsitePageOption = {
@@ -1405,6 +1422,8 @@ function EditAccountDialog({
   const [pageName, setPageName] = useState("");
   const [instagramBusinessId, setInstagramBusinessId] = useState("");
   const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [autoPostRequiresApproval, setAutoPostRequiresApproval] = useState(true);
+  const [autoPostMode, setAutoPostMode] = useState<"immediate" | "scheduled">("immediate");
   const [testedXHandle, setTestedXHandle] = useState("");
   const { toast } = useToast();
 
@@ -1418,6 +1437,8 @@ function EditAccountDialog({
     setPageName(String(account.page_name || ""));
     setInstagramBusinessId(String(account.instagram_business_id || ""));
     setCredentials({});
+    setAutoPostRequiresApproval(account.auto_post_requires_approval !== false);
+    setAutoPostMode(account.auto_post_mode === "scheduled" ? "scheduled" : "immediate");
     setTestedXHandle("");
   };
 
@@ -1457,6 +1478,8 @@ function EditAccountDialog({
           pageId: pageId || null,
           pageName: pageName || null,
           instagramBusinessId: instagramBusinessId || null,
+          autoPostRequiresApproval,
+          autoPostMode,
           credentials: hasAllCredentialValues ? credentials : undefined,
         }),
       });
@@ -1557,6 +1580,49 @@ function EditAccountDialog({
               onChange={(e) => setProfileName(e.target.value)}
               placeholder="@username or page name"
             />
+          </div>
+
+          <div className="space-y-3 rounded-md border p-3">
+            <div>
+              <p className="text-sm font-semibold">Auto-post settings</p>
+              <p className="text-xs text-muted-foreground">
+                These settings apply to generated suggestions when Auto-post is enabled for this account.
+              </p>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Label htmlFor={`auto-post-approval-${String(account.id)}`}>Require approval before posting</Label>
+                <p id={`auto-post-approval-help-${String(account.id)}`} className="text-xs text-muted-foreground">
+                  When enabled, generated suggestions wait for a user to publish or schedule them.
+                </p>
+              </div>
+              <Switch
+                id={`auto-post-approval-${String(account.id)}`}
+                checked={autoPostRequiresApproval}
+                aria-describedby={`auto-post-approval-help-${String(account.id)}`}
+                onCheckedChange={setAutoPostRequiresApproval}
+              />
+            </div>
+            <div>
+              <Label htmlFor={`auto-post-mode-${String(account.id)}`}>Publish timing</Label>
+              <Select
+                value={autoPostMode}
+                onValueChange={(value) => {
+                  if (value === "immediate" || value === "scheduled") setAutoPostMode(value);
+                }}
+              >
+                <SelectTrigger id={`auto-post-mode-${String(account.id)}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="immediate">Publish immediately</SelectItem>
+                  <SelectItem value="scheduled">Schedule as a batch</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Scheduled batches use the first date/time and interval set in Suggestions.
+              </p>
+            </div>
           </div>
 
           {(platform === "facebook" || platform === "instagram" || platform === "google_business") && (
@@ -2101,12 +2167,31 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
     queryKey: ["social-suggestions"],
     queryFn: () => apiFetch("/admin/social/suggestions"),
   });
+  const {
+    data: accounts = [],
+    isLoading: accountsLoading,
+    isError: accountsError,
+    refetch: refetchAccounts,
+  } = useQuery<SocialAccountSettings[]>({
+    queryKey: ["social-accounts"],
+    queryFn: () => apiFetch("/admin/social/accounts"),
+  });
+  const needsAutoPostSchedule = accounts.some((account) =>
+    account.is_active
+    && account.auto_post
+    && !account.auto_post_requires_approval
+    && account.auto_post_mode === "scheduled",
+  );
+  const isBulkIntervalValid = Number.isInteger(Number(bulkInterval)) && Number(bulkInterval) >= 1;
   const suggestions = suggestionsResult?.suggestions;
   const credits = { ...aiHelper, ...suggestionsResult?.credits };
   const generationCost = credits.generationCost ?? 10;
   const creditsRemaining = credits?.creditsRemaining ?? null;
   const canGenerate = aiHelper?.enabled === true
-    && (creditsRemaining === null || creditsRemaining >= generationCost);
+    && (creditsRemaining === null || creditsRemaining >= generationCost)
+    && !accountsLoading
+    && !accountsError
+    && (!needsAutoPostSchedule || (isBulkStartValid && isBulkIntervalValid));
   const generationCostLabel = generationCost > 0 ? ` (${generationCost} credits)` : "";
   const generationValueGbp = credits?.bundleSize && credits.bundlePrice != null
     ? generationCost * credits.bundlePrice / credits.bundleSize
@@ -2122,11 +2207,24 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
     setUsedSuggestions((prev) => new Set([...prev, ...indices]));
 
   const generateMutation = useMutation({
-    mutationFn: () =>
-      apiFetch("/admin/social/suggestions", {
+    mutationFn: () => {
+      const requestBody: {
+        prompt?: string;
+        autoPostSchedule?: { initialScheduledFor: string; intervalMinutes: number };
+      } = {
+        prompt: suggestionPrompt.trim() || undefined,
+      };
+      if (needsAutoPostSchedule) {
+        requestBody.autoPostSchedule = {
+          initialScheduledFor: new Date(bulkStartsAt).toISOString(),
+          intervalMinutes: Number(bulkInterval),
+        };
+      }
+      return apiFetch("/admin/social/suggestions", {
         method: "POST",
-        body: JSON.stringify({ prompt: suggestionPrompt.trim() || undefined }),
-      }) as Promise<SocialSuggestionsResponse>,
+        body: JSON.stringify(requestBody),
+      }) as Promise<SocialSuggestionsResponse>;
+    },
     onSuccess: (result) => {
       queryClient.setQueryData(["social-suggestions"], result);
       queryClient.setQueryData<SocialContextResponse>(["social-context"], (current) =>
@@ -2134,6 +2232,23 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
           ? { ...current, aiHelper: { ...current.aiHelper, ...result.credits } }
           : current,
       );
+      const autoPost = result.autoPost;
+      if (autoPost) {
+        const messages = [
+          autoPost.queuedImmediately > 0 && `${autoPost.queuedImmediately} queued for immediate publishing`,
+          autoPost.scheduled > 0 && `${autoPost.scheduled} scheduled`,
+          autoPost.awaitingApproval > 0 && `${autoPost.awaitingApproval} awaiting your approval`,
+          autoPost.skipped > 0 && `${autoPost.skipped} need review before automatic posting`,
+          autoPost.error,
+        ].filter(Boolean);
+        if (messages.length > 0) {
+          toast({
+            title: "Suggestions generated",
+            description: messages.join(". "),
+            ...(autoPost.error ? { variant: "destructive" as const } : {}),
+          });
+        }
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -2265,6 +2380,59 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
           Target an area, service, audience, or theme. AI will still follow the business facts and privacy rules.
         </p>
       </div>
+
+      {accountsLoading && (
+        <p className="text-sm text-muted-foreground">Loading social account auto-post settings…</p>
+      )}
+      {accountsError && (
+        <Card role="alert">
+          <CardContent className="py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">Could not load auto-post settings. Retry before generating suggestions.</p>
+            <Button variant="outline" onClick={() => void refetchAccounts()}>Retry</Button>
+          </CardContent>
+        </Card>
+      )}
+      {needsAutoPostSchedule && (
+        <Card>
+          <CardContent className="p-4 space-y-3">
+            <div>
+              <p className="font-medium text-sm">Schedule auto-posts from this batch</p>
+              <p className="text-xs text-muted-foreground">
+                Applies to active accounts set to auto-post without approval in scheduled mode. The rest remain for review.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="auto-post-first-time">First post date and time</Label>
+                <Input
+                  id="auto-post-first-time"
+                  type="datetime-local"
+                  min={new Date(Date.now() - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16)}
+                  value={bulkStartsAt}
+                  onChange={(event) => setBulkStartsAt(event.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="auto-post-interval">Interval between posts (minutes)</Label>
+                <Input
+                  id="auto-post-interval"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={bulkInterval}
+                  onChange={(event) => setBulkInterval(event.target.value)}
+                />
+              </div>
+            </div>
+            {!isBulkStartValid && (
+              <p className="text-xs text-destructive">Choose a future first-post date and time.</p>
+            )}
+            {!isBulkIntervalValid && (
+              <p className="text-xs text-destructive">Enter a whole-number interval of at least one minute.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {aiHelper?.enabled && generationCost > 0 && creditsRemaining !== null && (
         <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -2408,7 +2576,7 @@ function AccountsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: accounts, isLoading, isError, error, refetch } = useQuery({
+  const { data: accounts, isLoading, isError, error, refetch } = useQuery<SocialAccountSettings[]>({
     queryKey: ["social-accounts"],
     queryFn: () => apiFetch("/admin/social/accounts"),
   });
@@ -2646,7 +2814,14 @@ function AccountsTab() {
                         id={`auto-post-help-${String(account.id)}`}
                         className="max-w-48 text-[11px] leading-snug text-muted-foreground"
                       >
-                        Automatic posting isn't implemented yet. This only saves a preference; it won't publish new posts. Posts you schedule still publish at their scheduled time when Active is on.
+                        {!account.auto_post
+                          ? "Turn this on to automate generated suggestions for this account."
+                          : account.auto_post_requires_approval !== false
+                            ? "Generated suggestions wait for approval before publishing."
+                            : account.auto_post_mode === "scheduled"
+                              ? "Generated suggestions are scheduled using the batch timing set in Suggestions."
+                              : "Generated suggestions are queued for immediate publishing."}
+                        {" "}Edit this account to change approval and timing.
                       </p>
                     </div>
                     <EditAccountDialog
