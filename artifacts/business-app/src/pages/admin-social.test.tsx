@@ -64,16 +64,14 @@ describe("Instagram suggestions", () => {
     const instagramCheckbox = html.match(/<input[^>]*aria-label="Select Instagram suggestion for bulk scheduling"[^>]*>/)?.[0];
     const facebookCheckbox = html.match(/<input[^>]*aria-label="Select Facebook suggestion for bulk scheduling"[^>]*>/)?.[0];
     const buttons: string[] = html.match(/<button\b[^>]*>.*?<\/button>/gs) || [];
-    const postButtons = buttons
-      .filter((button) => button.includes("Post Now"));
+    const editPublishButtons = buttons.filter((button) => button.includes("Edit &amp; Publish"));
 
     expect(instagramCheckbox).toContain("disabled");
     expect(facebookCheckbox).toBeDefined();
     expect(facebookCheckbox).not.toContain("disabled");
-    expect(html).toContain("Instagram requires a JPEG image. Use Post Now or Schedule to add one.");
-    expect(postButtons).toHaveLength(2);
-    expect(postButtons[0]).toContain('aria-haspopup="dialog"');
-    expect(postButtons[1]).not.toContain('aria-haspopup="dialog"');
+    expect(html).toContain("Instagram requires a JPEG image. Use Edit &amp; Publish or Schedule to add one.");
+    expect(editPublishButtons).toHaveLength(2);
+    expect(editPublishButtons.every((button) => button.includes('aria-haspopup="dialog"'))).toBe(true);
     expect(html).toContain("Free trial: 70");
     expect(html).toContain("Purchased: 20");
     expect(html).toContain("AI credit share: 5.00 credits");

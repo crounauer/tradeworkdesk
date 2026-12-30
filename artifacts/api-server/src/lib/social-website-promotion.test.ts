@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildUtmTaggedUrl } from "./social-website-promotion";
+import { buildUtmTaggedUrl, buildWebsitePageUrl } from "./social-website-promotion";
+
+test("buildWebsitePageUrl uses the domain root for home pages", () => {
+  assert.equal(buildWebsitePageUrl("www.example.com", "home", "home"), "https://www.example.com/");
+  assert.equal(buildWebsitePageUrl("www.example.com", "index"), "https://www.example.com/");
+  assert.equal(buildWebsitePageUrl("www.example.com", "home", "custom"), "https://www.example.com/home");
+});
 
 test("buildUtmTaggedUrl appends expected UTM parameters", () => {
   const result = buildUtmTaggedUrl("https://example.com/services", {

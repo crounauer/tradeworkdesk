@@ -15,6 +15,7 @@ type WebsitePageRow = {
   tenant_id: string;
   website_id: string;
   slug: string;
+  page_type: string | null;
   title: string | null;
   status: string;
 };
@@ -37,12 +38,13 @@ function ensureHttps(urlString: string): string {
   return parsed.toString();
 }
 
-function buildPageUrl(domain: string, slug: string): string {
+export function buildWebsitePageUrl(domain: string, slug: string, pageType?: string | null): string {
   const cleanDomain = String(domain || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
   if (!cleanDomain) throw new Error("No active website domain configured");
 
   const cleanSlug = String(slug || "").trim().replace(/^\/+/, "").replace(/\/+$/, "");
-  const path = cleanSlug.length > 0 ? `/${cleanSlug}` : "";
+  const isLegacyHomeSlug = !pageType && ["home", "index"].includes(cleanSlug.toLowerCase());
+  const path = cleanSlug.length > 0 && pageType !== "home" && !isLegacyHomeSlug ? `/${cleanSlug}` : "";
   return ensureHttps(`https://${cleanDomain}${path}`);
 }
 
@@ -71,7 +73,7 @@ export async function resolvePromotionPageUrl(opts: {
 
   let pageQuery = supabaseAdmin
     .from("website_pages")
-    .select("id, tenant_id, website_id, slug, title, status")
+    .select("id, tenant_id, website_id, slug, page_type, title, status")
     .eq("tenant_id", tenantId)
     .eq("id", websitePageId)
     .limit(1);
@@ -108,7 +110,7 @@ export async function resolvePromotionPageUrl(opts: {
     pageId: page.id,
     title: page.title,
     slug: page.slug,
-    pageUrl: buildPageUrl(domainRow.domain, page.slug),
+    pageUrl: buildWebsitePageUrl(domainRow.domain, page.slug, page.page_type),
   };
 }
 
@@ -116,12 +118,13 @@ export async function listPromotionPages(tenantId: string): Promise<Array<{
   id: string;
   title: string | null;
   slug: string;
+  pageType: string | null;
   status: string;
   pageUrl: string | null;
 }>> {
   const { data: pages } = await supabaseAdmin
     .from("website_pages")
-    .select("id, tenant_id, website_id, slug, title, status")
+    .select("id, tenant_id, website_id, slug, page_type, title, status")
     .eq("tenant_id", tenantId)
     .neq("status", "archived")
     .order("title", { ascending: true });
@@ -151,11 +154,12 @@ export async function listPromotionPages(tenantId: string): Promise<Array<{
 
   return (pages as WebsitePageRow[]).map((p) => {
     const domain = byWebsite.get(p.website_id);
-    const pageUrl = domain ? buildPageUrl(domain, p.slug) : null;
+    const pageUrl = domain ? buildWebsitePageUrl(domain, p.slug, p.page_type) : null;
     return {
       id: p.id,
       title: p.title,
       slug: p.slug,
+      pageType: p.page_type,
       status: p.status,
       pageUrl,
     };

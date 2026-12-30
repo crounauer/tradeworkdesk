@@ -686,10 +686,11 @@ async function resolveDefaultBusinessLinkUrl(tenantId: string): Promise<string |
   const publishedWithUrl = pages.filter((page) => page.status === "published" && !!page.pageUrl);
   if (publishedWithUrl.length === 0) return null;
 
-  const homeLike = publishedWithUrl.find((page) => {
-    const slug = String(page.slug || "").trim().toLowerCase();
-    return slug === "" || slug === "home" || slug === "index";
-  });
+  const homeLike = publishedWithUrl.find((page) => page.pageType === "home")
+    || publishedWithUrl.find((page) => {
+      const slug = String(page.slug || "").trim().toLowerCase();
+      return slug === "" || slug === "home" || slug === "index";
+    });
 
   return homeLike?.pageUrl || publishedWithUrl[0]?.pageUrl || null;
 }

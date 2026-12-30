@@ -450,6 +450,7 @@ interface CreatePostDialogProps {
   initialImageUrl?: string;
   initialLinkUrl?: string;
   initialPostType?: "business" | "website_promotion";
+  dialogTitle?: string;
   triggerButton?: React.ReactNode;
 }
 
@@ -461,6 +462,7 @@ function CreatePostDialog({
   initialImageUrl,
   initialLinkUrl,
   initialPostType,
+  dialogTitle,
   triggerButton,
 }: CreatePostDialogProps) {
   const queryClient = useQueryClient();
@@ -953,7 +955,7 @@ function CreatePostDialog({
       </DialogTrigger>
       <DialogContent className="w-[96vw] max-w-lg lg:max-w-4xl xl:max-w-5xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Social Media Post</DialogTitle>
+          <DialogTitle>{dialogTitle || "Create Social Media Post"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
           <div>
@@ -2495,26 +2497,6 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
     },
   });
 
-  const createFromSuggestion = useMutation({
-    mutationFn: async ({ suggestion }: { suggestion: SocialSuggestion; index: number }) => {
-      return apiFetch("/admin/social/post", {
-        method: "POST",
-        body: JSON.stringify({
-          platform: suggestion.platform,
-          content: suggestion.content,
-        }),
-      });
-    },
-    onSuccess: (_data, { index }) => {
-      markUsed([index]);
-      toast({ title: "Post created" });
-      queryClient.invalidateQueries({ queryKey: ["social-posts"] });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    },
-  });
-
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -2663,38 +2645,27 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground mb-3">
-                      Instagram requires a JPEG image. Use Post Now or Schedule to add one.
+                      Instagram requires a JPEG image. Use Edit &amp; Publish or Schedule to add one.
                     </p>
                   )
                 )}
                 <div className="flex gap-2">
-                  {suggestion.platform === "instagram" ? (
-                    <CreatePostDialog
-                      onCreated={() => {
-                        markUsed([index]);
-                        queryClient.invalidateQueries({ queryKey: ["social-posts"] });
-                      }}
-                      initialContent={suggestion.content}
-                      initialPlatform={suggestion.platform}
-                      initialImageUrl={suggestion.imageUrl}
-                      triggerButton={
-                        <Button size="sm" variant="outline">
-                          <Send className="w-3 h-3 mr-1" />
-                          Post Now
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => createFromSuggestion.mutate({ suggestion, index })}
-                      disabled={createFromSuggestion.isPending}
-                    >
-                      <Send className="w-3 h-3 mr-1" />
-                      Post Now
-                    </Button>
-                  )}
+                  <CreatePostDialog
+                    onCreated={() => {
+                      markUsed([index]);
+                      queryClient.invalidateQueries({ queryKey: ["social-posts"] });
+                    }}
+                    initialContent={suggestion.content}
+                    initialPlatform={suggestion.platform}
+                    initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
+                    dialogTitle="Review and edit suggestion"
+                    triggerButton={
+                      <Button size="sm" variant="outline">
+                        <Pencil className="w-3 h-3 mr-1" />
+                        Edit &amp; Publish
+                      </Button>
+                    }
+                  />
                   <CreatePostDialog
                     onCreated={() => {
                       markUsed([index]);
@@ -2704,6 +2675,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     initialPlatform={suggestion.platform}
                     initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
                     initialScheduled={true}
+                    dialogTitle="Review and edit suggestion"
                     triggerButton={
                       <Button size="sm" variant="outline">
                         <Calendar className="w-3 h-3 mr-1" />
