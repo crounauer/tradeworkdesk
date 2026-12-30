@@ -11,6 +11,7 @@ import { startServiceReminderScheduler } from "./lib/service-reminders";
 import { getSentry } from "./lib/sentry";
 import { withRequestContext } from "./lib/request-context";
 import { serveDatabaseReadiness } from "./lib/database-readiness";
+import { varyByAccount } from "./middlewares/vary-by-account";
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -156,6 +157,8 @@ app.get("/api/test-error", (_req: Request, res: Response, next: NextFunction) =>
 });
 
 app.use(mcpMetadataRouter);
+
+app.use("/api", varyByAccount);
 
 app.use("/api", withRequestContext, (req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();

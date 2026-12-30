@@ -32,7 +32,7 @@
           "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' blob:; script-src-elem 'self' blob:; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://fatkjtkvtebkxgeqtoaj.supabase.co https://images.unsplash.com https://plus.unsplash.com https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org; connect-src 'self' https://www.googletagmanager.com https://fatkjtkvtebkxgeqtoaj.supabase.co wss://fatkjtkvtebkxgeqtoaj.supabase.co https://www.google-analytics.com https://analytics.google.com; frame-src 'self' blob: https://docs.google.com https://tradeworkdesk-renderer.fly.dev https://fatkjtkvtebkxgeqtoaj.supabase.co; worker-src 'self' blob:; media-src 'self' blob: https://fatkjtkvtebkxgeqtoaj.supabase.co; form-action 'self'; upgrade-insecure-requests"
         },
         { "key": "Access-Control-Allow-Origin", "value": "https://www.tradeworkdesk.co.uk" },
-        { "key": "Vary", "value": "Origin" },
+        { "key": "Vary", "value": "Origin, Authorization, X-Superadmin-Tenant-Id" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },

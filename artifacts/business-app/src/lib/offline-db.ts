@@ -100,6 +100,12 @@ export async function getCachedReferenceData<T = unknown>(key: string): Promise<
   return record ? (record.data as T) : null;
 }
 
+/** Removes saved copies of company data. Unsent offline changes are kept so work is not lost. */
+export async function clearOfflineCopies(): Promise<void> {
+  const db = await getOfflineDB();
+  await Promise.all([db.clear("referenceData"), db.clear("cachedJobs")]);
+}
+
 export async function cacheJob(id: string, data: Record<string, unknown>): Promise<void> {
   const db = await getOfflineDB();
   await db.put("cachedJobs", { id, data, updatedAt: Date.now() });

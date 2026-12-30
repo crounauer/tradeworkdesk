@@ -4,6 +4,7 @@ import { User, Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { initDataQueryOptions, useInitData } from "./use-init-data";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { clearOfflineCopies } from "@/lib/offline-db";
 
 type Profile = {
   id: string;
@@ -70,6 +71,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const hasPrefetched = useRef(false);
   const hasAppliedInvite = useRef(false);
+  const lastUserId = useRef<string | null>(null);
 
   // The invite code travels with the confirmation link (emailRedirectTo) so it
   // survives even if the user clicks "Confirm your email" on a different
@@ -118,6 +120,14 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "TOKEN_REFRESHED") return;
+      if (session) {
+        // Another tab can switch account. Reload so nothing loaded for the previous one stays on screen.
+        if (lastUserId.current && lastUserId.current !== session.user.id) {
+          window.location.reload();
+          return;
+        }
+        lastUserId.current = session.user.id;
+      }
       if (event === "INITIAL_SESSION") {
         clearTimeout(sessionTimeout);
         setSession(session);
@@ -194,6 +204,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    await withTimeout(clearOfflineCopies(), 2000).catch((error) => console.error("[auth] Could not clear offline copies", error));
     setAdminSessionCookie(false);
     localStorage.removeItem("superadmin_readonly_tenant_id");
     localStorage.removeItem("superadmin_community_tenant_id");
