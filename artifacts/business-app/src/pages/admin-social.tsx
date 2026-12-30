@@ -1392,303 +1392,6 @@ function CreatePostDialog({
   );
 }
 
-function ConnectAccountDialog({
-  onCreated,
-  initialPlatform = "facebook",
-  triggerLabel = "Connect Account",
-}: {
-  onCreated: () => void;
-  initialPlatform?: string;
-  triggerLabel?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [platform, setPlatform] = useState(initialPlatform);
-  const [profileName, setProfileName] = useState("");
-  const [pageId, setPageId] = useState("");
-  const [pageName, setPageName] = useState("");
-  const [instagramBusinessId, setInstagramBusinessId] = useState("");
-  const [credentials, setCredentials] = useState<Record<string, string>>({});
-  const [testedXHandle, setTestedXHandle] = useState("");
-  const { toast } = useToast();
-
-  const testXCredentialsMutation = useMutation({
-    mutationFn: () =>
-      apiFetch("/admin/social/accounts/test-x-credentials", {
-        method: "POST",
-        body: JSON.stringify({
-          profileName,
-          credentials,
-        }),
-      }) as Promise<{ ok: boolean; profileName: string }>,
-    onSuccess: (result) => {
-      const handle = String(result?.profileName || "").trim();
-      if (handle) {
-        setTestedXHandle(handle);
-        setProfileName(handle);
-      }
-      toast({ title: "X credentials verified", description: handle ? `Connected account: ${handle}` : undefined });
-    },
-    onError: (err: Error) => {
-      setTestedXHandle("");
-      toast({ title: "Credential test failed", description: err.message, variant: "destructive" });
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      return apiFetch("/admin/social/accounts", {
-        method: "POST",
-        body: JSON.stringify({
-          platform,
-          profileName,
-          credentials,
-          pageId: pageId || undefined,
-          pageName: pageName || undefined,
-          instagramBusinessId: instagramBusinessId || undefined,
-        }),
-      });
-    },
-    onSuccess: () => {
-      toast({ title: "Account connected" });
-      setOpen(false);
-      resetForm();
-      onCreated();
-    },
-    onError: (err: Error) => {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    },
-  });
-
-  const resetForm = () => {
-    setPlatform(initialPlatform);
-    setProfileName("");
-    setPageId("");
-    setPageName("");
-    setInstagramBusinessId("");
-    setCredentials({});
-    setTestedXHandle("");
-  };
-
-  const activeExplainer = SOCIAL_ACCOUNT_EXPLAINERS[platform];
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Plus className="w-4 h-4 mr-2" />
-          {triggerLabel}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Connect Social Account</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div>
-            <Label>Platform</Label>
-            <Select value={platform} onValueChange={(v) => { setPlatform(v); setCredentials({}); }}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PLATFORMS.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {activeExplainer && (
-            <div className="rounded-md border bg-muted/40 p-3 space-y-2">
-              <p className="text-sm font-medium">{activeExplainer.title}</p>
-              <p className="text-xs text-muted-foreground">{activeExplainer.intro}</p>
-              <div>
-                <p className="text-xs font-semibold">Before you start</p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground mt-1">
-                  {activeExplainer.checklist.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="text-xs font-semibold">Step-by-step</p>
-                <ol className="list-decimal pl-5 space-y-1 text-xs text-muted-foreground mt-1">
-                  {activeExplainer.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </div>
-              <div>
-                <p className="text-xs font-semibold">What to paste in this form</p>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground mt-1">
-                  {activeExplainer.fieldMapping.map((item) => (
-                    <li key={item.field}>
-                      <span className="font-medium text-foreground">{item.field}:</span> {item.value}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <a
-                href={activeExplainer.docsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              >
-                Official setup docs
-                <ExternalLink className="w-3 h-3" />
-              </a>
-              <div className="pt-1 space-y-1">
-                {activeExplainer.quickLinks.map((link) => (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block text-xs text-primary hover:underline break-all"
-                  >
-                    {link.label}: {link.url}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div>
-            <Label>Profile Name</Label>
-            <Input
-              value={profileName}
-              onChange={(e) => setProfileName(e.target.value)}
-              placeholder="@username or page name"
-            />
-            {platform === "x" && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter the X handle you want this connection to represent, for example @NEEcoheat. This is a display label in TradeWorkDesk.
-              </p>
-            )}
-            {platform === "facebook" && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter the Facebook Page name as shown publicly, for example North East Ecoheat Ltd.
-              </p>
-            )}
-            {platform === "instagram" && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter the Instagram business profile name or @username for easier identification.
-              </p>
-            )}
-            {platform === "google_business" && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter the business profile label you want to see in TradeWorkDesk, for example your Google Business location name.
-              </p>
-            )}
-          </div>
-
-          {(platform === "facebook" || platform === "instagram" || platform === "google_business") && (
-            <>
-              <div>
-                <Label>
-                  {platform === "google_business" ? "Account Name (e.g. accounts/123456)" : "Page ID"}
-                </Label>
-                <Input
-                  value={pageId}
-                  onChange={(e) => setPageId(e.target.value)}
-                  placeholder={platform === "google_business" ? "accounts/123456" : "Facebook Page ID"}
-                />
-                {platform !== "google_business" && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Tip: in Meta Graph API Explorer, query /{"{page-name}"}?fields=id to confirm Page ID.
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label>
-                  {platform === "google_business" ? "Business Name" : "Page Name"}
-                </Label>
-                <Input
-                  value={pageName}
-                  onChange={(e) => setPageName(e.target.value)}
-                  placeholder="Page display name"
-                />
-              </div>
-            </>
-          )}
-
-          {(platform === "instagram" || platform === "google_business") && (
-            <div>
-              <Label>
-                {platform === "google_business" ? "Location ID (e.g. locations/789012)" : "Instagram Business ID"}
-              </Label>
-              <Input
-                value={instagramBusinessId}
-                onChange={(e) => setInstagramBusinessId(e.target.value)}
-                placeholder={platform === "google_business" ? "locations/789012" : "Instagram Business Account ID"}
-              />
-              {platform === "instagram" && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Tip: query /{"{page-id}"}?fields=instagram_business_account in Graph API Explorer.
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <Label className="text-sm font-semibold">Credentials</Label>
-            {platform === "x" && (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">
-                  Use OAuth 1.0a user tokens here. client_id, client_secret, and bearer_token are OAuth 2.0 values and are not used in this manual form.
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => testXCredentialsMutation.mutate()}
-                  disabled={
-                    testXCredentialsMutation.isPending
-                    || !(credentials.appKey || "").trim()
-                    || !(credentials.appSecret || "").trim()
-                    || !(credentials.accessToken || "").trim()
-                    || !(credentials.accessSecret || "").trim()
-                  }
-                >
-                  {testXCredentialsMutation.isPending && <Loader2 className="w-3 h-3 mr-2 animate-spin" />}
-                  Test credentials
-                </Button>
-                {testedXHandle && (
-                  <p className="text-xs text-green-700">Verified account: {testedXHandle}</p>
-                )}
-              </div>
-            )}
-            {(SOCIAL_ACCOUNT_CREDENTIAL_FIELDS[platform] || []).map((field) => (
-              <div key={field.key}>
-                <Label className="text-xs text-muted-foreground">{field.label}</Label>
-                <Input
-                  type={field.key.toLowerCase().includes("secret") ? "password" : "text"}
-                  value={credentials[field.key] || ""}
-                  onChange={(e) => setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  placeholder={field.placeholder || field.label}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button
-            onClick={() => createMutation.mutate()}
-            disabled={createMutation.isPending || !profileName || Object.values(credentials).some((v) => !v)}
-          >
-            {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Connect
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function EditAccountDialog({
   account,
   onUpdated,
@@ -1706,8 +1409,8 @@ function EditAccountDialog({
   const { toast } = useToast();
 
   const platform = String(account.platform || "");
-  const activeExplainer = SOCIAL_ACCOUNT_EXPLAINERS[platform];
-  const credentialFields = SOCIAL_ACCOUNT_CREDENTIAL_FIELDS[platform] || [];
+  const activeExplainer = platform === "x" ? undefined : SOCIAL_ACCOUNT_EXPLAINERS[platform];
+  const credentialFields = platform === "x" ? [] : SOCIAL_ACCOUNT_CREDENTIAL_FIELDS[platform] || [];
 
   const hydrateForm = () => {
     setProfileName(String(account.profile_name || ""));
@@ -1717,29 +1420,6 @@ function EditAccountDialog({
     setCredentials({});
     setTestedXHandle("");
   };
-
-  const testXCredentialsMutation = useMutation({
-    mutationFn: () =>
-      apiFetch("/admin/social/accounts/test-x-credentials", {
-        method: "POST",
-        body: JSON.stringify({
-          profileName,
-          credentials,
-        }),
-      }) as Promise<{ ok: boolean; profileName: string }>,
-    onSuccess: (result) => {
-      const handle = String(result?.profileName || "").trim();
-      if (handle) {
-        setTestedXHandle(handle);
-        setProfileName(handle);
-      }
-      toast({ title: "X credentials verified", description: handle ? `Connected account: ${handle}` : undefined });
-    },
-    onError: (err: Error) => {
-      setTestedXHandle("");
-      toast({ title: "Credential test failed", description: err.message, variant: "destructive" });
-    },
-  });
 
   const testSavedXCredentialsMutation = useMutation({
     mutationFn: () =>
@@ -1763,7 +1443,8 @@ function EditAccountDialog({
   const updateMutation = useMutation({
     mutationFn: async () => {
       const hasAnyCredentialValue = credentialFields.some((field) => (credentials[field.key] || "").trim().length > 0);
-      const hasAllCredentialValues = credentialFields.every((field) => (credentials[field.key] || "").trim().length > 0);
+      const hasAllCredentialValues = credentialFields.length > 0
+        && credentialFields.every((field) => (credentials[field.key] || "").trim().length > 0);
 
       if (hasAnyCredentialValue && !hasAllCredentialValues) {
         throw new Error("To update credentials, fill in every credential field for this platform.");
@@ -1916,59 +1597,46 @@ function EditAccountDialog({
             </div>
           )}
 
-          <div className="space-y-3">
-            <Label className="text-sm font-semibold">Replace Credentials (optional)</Label>
-            <p className="text-xs text-muted-foreground">
-              Leave all credential fields blank to keep existing credentials unchanged.
-            </p>
-            {platform === "x" && (
-              <div className="space-y-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => testSavedXCredentialsMutation.mutate()}
-                  disabled={testSavedXCredentialsMutation.isPending}
-                >
-                  {testSavedXCredentialsMutation.isPending && <Loader2 className="w-3 h-3 mr-2 animate-spin" />}
-                  Test saved credentials
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => testXCredentialsMutation.mutate()}
-                  disabled={
-                    testXCredentialsMutation.isPending
-                    || !(credentials.appKey || "").trim()
-                    || !(credentials.appSecret || "").trim()
-                    || !(credentials.accessToken || "").trim()
-                    || !(credentials.accessSecret || "").trim()
-                  }
-                >
-                  {testXCredentialsMutation.isPending && <Loader2 className="w-3 h-3 mr-2 animate-spin" />}
-                  Test entered credentials
-                </Button>
-                <p className="text-xs text-muted-foreground">For Test entered credentials, fill all 4 credential fields first.</p>
-                {testedXHandle && (
-                  <p className="text-xs text-green-700">Verified account: {testedXHandle}</p>
-                )}
-              </div>
-            )}
-            {credentialFields.map((field) => (
-              <div key={field.key}>
-                <Label className="text-xs text-muted-foreground">{field.label}</Label>
-                <Input
-                  type={field.key.toLowerCase().includes("secret") ? "password" : "text"}
-                  value={credentials[field.key] || ""}
-                  onChange={(e) => setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  placeholder={field.placeholder || field.label}
-                  autoComplete="new-password"
-                  name={`edit-${platform}-${field.key}`}
-                />
-              </div>
-            ))}
-          </div>
+          {platform === "x" ? (
+            <div className="space-y-2 rounded-md border bg-muted/40 p-3">
+              <p className="text-sm">
+                X access is managed through the sign-in connection. To reconnect or change accounts, remove this account and select Connect X (Login).
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => testSavedXCredentialsMutation.mutate()}
+                disabled={testSavedXCredentialsMutation.isPending}
+              >
+                {testSavedXCredentialsMutation.isPending && <Loader2 className="w-3 h-3 mr-2 animate-spin" />}
+                Test saved connection
+              </Button>
+              {testedXHandle && (
+                <p className="text-xs text-green-700">Verified account: {testedXHandle}</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold">Replace Credentials (optional)</Label>
+              <p className="text-xs text-muted-foreground">
+                Leave all credential fields blank to keep existing credentials unchanged.
+              </p>
+              {credentialFields.map((field) => (
+                <div key={field.key}>
+                  <Label className="text-xs text-muted-foreground">{field.label}</Label>
+                  <Input
+                    type={field.key.toLowerCase().includes("secret") ? "password" : "text"}
+                    value={credentials[field.key] || ""}
+                    onChange={(e) => setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    placeholder={field.placeholder || field.label}
+                    autoComplete="new-password"
+                    name={`edit-${platform}-${field.key}`}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <DialogFooter>
@@ -2740,7 +2408,7 @@ function AccountsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: accounts, isLoading } = useQuery({
+  const { data: accounts, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["social-accounts"],
     queryFn: () => apiFetch("/admin/social/accounts"),
   });
@@ -2752,6 +2420,8 @@ function AccountsTab() {
         body: JSON.stringify({ [field]: value }),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["social-accounts"] }),
+    onError: (err: Error) =>
+      toast({ title: "Account update failed", description: err.message, variant: "destructive" }),
   });
 
   const startFacebookOAuthMutation = useMutation({
@@ -2809,7 +2479,7 @@ function AccountsTab() {
   });
 
   const startXOAuthWithExpectedHandle = () => {
-    const raw = window.prompt("Enter the X handle you want to connect (example: @NEEcoheat)", "@NEEcoheat");
+    const raw = window.prompt("Enter the X handle to verify before connecting (example: @yourbusiness)", "");
     if (raw === null) return;
     const expectedHandle = raw.trim();
     if (!expectedHandle) {
@@ -2859,6 +2529,8 @@ function AccountsTab() {
       toast({ title: "Account removed" });
       queryClient.invalidateQueries({ queryKey: ["social-accounts"] });
     },
+    onError: (err: Error) =>
+      toast({ title: "Account removal failed", description: err.message, variant: "destructive" }),
   });
 
   const hasAccount = (platform: string) =>
@@ -2867,24 +2539,17 @@ function AccountsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-end gap-2">
-        {!isLoading && !hasAccount("x") && (
-          <>
-            <ConnectAccountDialog
-              initialPlatform="x"
-              triggerLabel="Connect X Manually (OAuth1)"
-              onCreated={() => queryClient.invalidateQueries({ queryKey: ["social-accounts"] })}
-            />
-            <Button
-              variant="default"
-              onClick={startXOAuthWithExpectedHandle}
-              disabled={startXOAuthMutation.isPending}
-            >
-              {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-              Connect X (Login)
-            </Button>
-          </>
+        {!isLoading && !isError && !hasAccount("x") && (
+          <Button
+            variant="default"
+            onClick={startXOAuthWithExpectedHandle}
+            disabled={startXOAuthMutation.isPending}
+          >
+            {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+            Connect X (Login)
+          </Button>
         )}
-        {!isLoading && !hasAccount("facebook") && (
+        {!isLoading && !isError && !hasAccount("facebook") && (
           <Button
             variant="default"
             onClick={() => startFacebookOAuthMutation.mutate()}
@@ -2894,7 +2559,7 @@ function AccountsTab() {
             Connect Facebook Page
           </Button>
         )}
-        {!isLoading && !hasAccount("instagram") && (
+        {!isLoading && !isError && !hasAccount("instagram") && (
           <Button
             variant="default"
             onClick={() => startInstagramOAuthMutation.mutate()}
@@ -2904,7 +2569,7 @@ function AccountsTab() {
             Connect Instagram via Facebook
           </Button>
         )}
-        {!isLoading && !hasAccount("google_business") && (
+        {!isLoading && !isError && !hasAccount("google_business") && (
           <Button
             variant="default"
             onClick={() => startGoogleBusinessOAuthMutation.mutate()}
@@ -2920,6 +2585,18 @@ function AccountsTab() {
         <div className="flex justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
         </div>
+      ) : isError ? (
+        <Card role="alert">
+          <CardContent className="py-8 text-center">
+            <p className="font-medium">Could not load social accounts</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {error instanceof Error ? error.message : "Try again to check the connected accounts."}
+            </p>
+            <Button className="mt-4" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : !accounts || accounts.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -2953,14 +2630,24 @@ function AccountsTab() {
                         }
                       />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Label className="text-xs text-muted-foreground">Auto-post</Label>
-                      <Switch
-                        checked={account.auto_post as boolean}
-                        onCheckedChange={(v) =>
-                          toggleMutation.mutate({ id: account.id as string, field: "autoPost", value: v })
-                        }
-                      />
+                    <div className="flex flex-col items-start gap-1">
+                      <div className="flex items-center gap-2">
+                        <Label className="text-xs text-muted-foreground">Auto-post</Label>
+                        <Switch
+                          checked={account.auto_post as boolean}
+                          aria-label={`Auto-post for ${String(account.profile_name || "social account")}`}
+                          aria-describedby={`auto-post-help-${String(account.id)}`}
+                          onCheckedChange={(v) =>
+                            toggleMutation.mutate({ id: account.id as string, field: "autoPost", value: v })
+                          }
+                        />
+                      </div>
+                      <p
+                        id={`auto-post-help-${String(account.id)}`}
+                        className="max-w-48 text-[11px] leading-snug text-muted-foreground"
+                      >
+                        Automatic posting isn't implemented yet. This only saves a preference; it won't publish new posts. Posts you schedule still publish at their scheduled time when Active is on.
+                      </p>
                     </div>
                     <EditAccountDialog
                       account={account}

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   imageUrl: "",
   accounts: [] as Array<Record<string, string | boolean>>,
+  accountsError: null as Error | null,
   aiHelper: {
     enabled: true,
     reason: null,
@@ -31,6 +32,8 @@ vi.mock("@tanstack/react-query", () => ({
           ? { scope: "tenant_business", aiHelper: state.aiHelper, websitePromotion: { enabled: false, disabledMessage: null } }
           : undefined,
     isLoading: false,
+    isError: queryKey[0] === "social-accounts" && state.accountsError !== null,
+    error: queryKey[0] === "social-accounts" ? state.accountsError : null,
     refetch: vi.fn(),
   }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -45,6 +48,7 @@ describe("Instagram suggestions", () => {
   afterEach(() => {
     state.imageUrl = "";
     state.accounts = [];
+    state.accountsError = null;
     state.aiHelper = {
       enabled: true,
       reason: null,
@@ -118,6 +122,7 @@ describe("Instagram suggestions", () => {
 describe("social account connections", () => {
   afterEach(() => {
     state.accounts = [];
+    state.accountsError = null;
     vi.unstubAllGlobals();
   });
 
@@ -136,6 +141,8 @@ describe("social account connections", () => {
     expect(html).not.toContain("Connect Facebook Page");
     expect(html).not.toContain("Connect Instagram");
     expect(html).toContain("Connect Google Business");
+    expect(html).toContain("Automatic posting isn&#x27;t implemented yet.");
+    expect(html).toContain("Posts you schedule still publish at their scheduled time when Active is on.");
   });
 
   it("offers one connection flow per platform when no accounts are connected", () => {
@@ -143,11 +150,24 @@ describe("social account connections", () => {
 
     const html = renderToStaticMarkup(<AdminSocial />);
 
-    expect(html).toContain("Connect X Manually (OAuth1)");
     expect(html).toContain("Connect X (Login)");
+    expect(html).not.toContain("Connect X Manually (OAuth1)");
     expect(html).toContain("Connect Facebook Page");
     expect(html).toContain("Connect Instagram via Facebook");
     expect(html).toContain("Connect Google Business");
     expect(html).not.toContain("Connect another");
+  });
+
+  it("shows a retryable error instead of treating account loading failures as empty", () => {
+    state.accountsError = new Error("Platform social accounts are unavailable");
+    vi.stubGlobal("window", { location: { search: "?tab=accounts" } });
+
+    const html = renderToStaticMarkup(<AdminSocial />);
+
+    expect(html).toContain("Could not load social accounts");
+    expect(html).toContain("Platform social accounts are unavailable");
+    expect(html).toContain("Retry");
+    expect(html).not.toContain("No accounts connected");
+    expect(html).not.toContain("Connect X (Login)");
   });
 });
