@@ -2585,32 +2585,6 @@ export default function AdminCompanySettings() {
               />
             </div>
 
-            {/* Invoicing provider */}
-            <div className="space-y-2">
-              <Label className="font-medium">Invoicing System</Label>
-              <p className="text-xs text-muted-foreground">
-                Choose how you manage invoices. Select "Both" if you're moving platforms and want to run systems in parallel.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1">
-                {([
-                  { value: "native", label: "TradeWorkDesk", description: "Create invoices & quotes directly in TWD" },
-                  { value: "external", label: "Accounting Software", description: "Push jobs to Zoho, Xero, QuickBooks etc." },
-                  { value: "both", label: "Both", description: "Use TWD invoicing and accounting software together" },
-                ] as const).map(opt => {
-                  const selected = (watch("invoicing_provider") || "native") === opt.value;
-                  return (
-                    <label
-                      key={opt.value}
-                      className={`flex flex-col gap-1 cursor-pointer rounded-lg border p-3 transition-colors ${selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"}`}
-                    >
-                      <input type="radio" value={opt.value} {...register("invoicing_provider")} className="sr-only" />
-                      <span className="text-sm font-medium">{opt.label}</span>
-                      <span className="text-xs text-muted-foreground">{opt.description}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="invoice_number_prefix">Invoice Number Prefix</Label>
@@ -2720,6 +2694,12 @@ export default function AdminCompanySettings() {
             </div>
           </CardContent>
         </Card>
+        <AccountingIntegrations
+          invoicingProvider={watch("invoicing_provider") || "native"}
+          onInvoicingProviderChange={(provider) => setValue("invoicing_provider", provider, { shouldDirty: true })}
+          onSave={() => { void doSave(true); }}
+          saving={autoSaveStatus === "saving"}
+        />
 
               </TabsContent>
 
@@ -2782,7 +2762,6 @@ export default function AdminCompanySettings() {
                 <GoogleCalendarImportPanel />
               </CardContent>
             </Card>
-            <AccountingIntegrations />
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">

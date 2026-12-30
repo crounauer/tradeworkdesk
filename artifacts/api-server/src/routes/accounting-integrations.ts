@@ -7,11 +7,13 @@ import {
   getProviderForTenant,
   getAvailableProvidersWithStatus,
   getActiveIntegration,
+  getIntegrationByProvider,
   ensureFreshToken,
 } from "../lib/accounting/registry";
 import type { AccountingIntegrationRow } from "../lib/accounting/types";
-import { encryptToken, isEncryptionConfigured } from "../lib/accounting/crypto";
+import { decryptToken, encryptToken, isEncryptionConfigured } from "../lib/accounting/crypto";
 import { buildInvoiceData } from "./jobs";
+import { accountingLineItems } from "../lib/accounting/invoice-lines";
 
 const router: IRouter = Router();
 
@@ -20,15 +22,9 @@ function toSingleParam(value: string | string[] | undefined): string {
   return value || "";
 }
 
-const pendingOAuthStates = new Map<string, { tenantId: string; provider: string; expiresAt: number }>();
-
-const pendingOAuthCleanupTimer = setInterval(() => {
-  const now = Date.now();
-  for (const [key, val] of pendingOAuthStates) {
-    if (val.expiresAt < now) pendingOAuthStates.delete(key);
-  }
-}, 60_000);
-pendingOAuthCleanupTimer.unref();
+function hashOAuthState(state: string): string {
+  return crypto.createHash("sha256").update(state).digest("hex");
+}
 
 router.get(
   "/admin/accounting-integrations",
@@ -139,11 +135,17 @@ router.get(
       }
 
       const state = crypto.randomBytes(32).toString("hex");
-      pendingOAuthStates.set(state, {
-        tenantId: req.tenantId!,
+      const { error: stateError } = await supabaseAdmin.from("accounting_oauth_states").insert({
+        state_hash: hashOAuthState(state),
+        tenant_id: req.tenantId,
+        user_id: req.userId,
         provider: providerKey,
-        expiresAt: Date.now() + 10 * 60 * 1000,
+        expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
       });
+      if (stateError) {
+        res.status(500).json({ error: `Could not create OAuth state: ${stateError.message}` });
+        return;
+      }
 
       const appOrigin = process.env.APP_URL || `https://${req.get("host") || "localhost"}`;
       const redirectUri = `${appOrigin}/api/admin/accounting-integrations/${providerKey}/callback`;
@@ -167,15 +169,17 @@ router.get(
         return;
       }
 
-      const pending = pendingOAuthStates.get(state);
-      if (!pending) {
+      const stateHash = hashOAuthState(state);
+      const { data: pending, error: stateError } = await supabaseAdmin.from("accounting_oauth_states")
+        .delete().eq("state_hash", stateHash)
+        .gt("expires_at", new Date().toISOString())
+        .select("tenant_id, provider").maybeSingle();
+      if (stateError || !pending) {
         res.status(400).send("Invalid or expired OAuth state. Please try connecting again.");
         return;
       }
-
-      pendingOAuthStates.delete(state);
-      const providerKey = pending.provider;
-      const tenantId = pending.tenantId;
+      const providerKey = String(pending.provider);
+      const tenantId = String(pending.tenant_id);
 
       const provider = await getProviderForTenant(providerKey, tenantId);
       if (!provider) {
@@ -187,7 +191,11 @@ router.get(
       const redirectUri = `${appOrigin}/api/admin/accounting-integrations/${providerKey}/callback`;
 
       console.log(`[accounting] OAuth callback for ${providerKey}, tenant ${tenantId}`);
-      const tokens = await provider.exchangeCode(code, redirectUri);
+      const tokens = await provider.exchangeCode(
+        code,
+        redirectUri,
+        typeof req.query.realmId === "string" ? req.query.realmId : undefined,
+      );
       console.log(`[accounting] Token exchange successful, org: ${tokens.organisation_id || "none"}`);
 
       await supabaseAdmin
@@ -226,21 +234,29 @@ router.get(
         res.status(500).send(`Failed to save integration: ${upsertError.message}`);
         return;
       }
+      const { error: settingsError } = await supabaseAdmin.from("company_settings")
+        .update({ invoicing_provider: "external", updated_at: new Date().toISOString() })
+        .eq("tenant_id", tenantId);
+      if (settingsError) {
+        console.error(`[accounting] Failed to select integration for tenant ${tenantId}:`, settingsError);
+      }
+      await supabaseAdmin.from("accounting_oauth_states").delete()
+        .eq("tenant_id", tenantId).lt("expires_at", new Date().toISOString());
       console.log(`[accounting] Integration saved successfully for tenant ${tenantId}`);
 
       const html = `<!DOCTYPE html><html><body>
         <script>
+          var result = { type: 'accounting-integration-connected', provider: ${JSON.stringify(providerKey)} };
+          try { localStorage.setItem('tradeworkdesk-accounting-oauth', JSON.stringify(result)); } catch (e) {}
           if (window.opener) {
-            window.opener.postMessage({ type: 'accounting-integration-connected', provider: '${providerKey}' }, '${appOrigin}');
-            window.close();
-          } else {
-            window.location.href = '/admin/company-settings';
+            try { window.opener.postMessage(result, ${JSON.stringify(appOrigin)}); } catch (e) {}
           }
+          setTimeout(function () { window.close(); }, 300);
         </script>
         <p>Connected successfully! You can close this window.</p>
       </body></html>`;
 
-      res.type("html").send(html);
+      res.set("Cross-Origin-Opener-Policy", "unsafe-none").type("html").send(html);
     } catch (err) {
       const msg = (err as Error).message;
       res.status(500).send(`Connection failed: ${msg}. Please try again.`);
@@ -256,6 +272,17 @@ router.delete(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     try {
       const providerKey = toSingleParam(req.params.provider);
+      const integration = await getIntegrationByProvider(req.tenantId!, providerKey);
+      if (integration?.refresh_token) {
+        const provider = await getProviderForTenant(providerKey, req.tenantId!);
+        if (provider?.revokeToken) {
+          try {
+            await provider.revokeToken(decryptToken(integration.refresh_token));
+          } catch (error) {
+            console.error(`[accounting] Token revocation failed for ${providerKey}:`, error);
+          }
+        }
+      }
 
       const { error } = await supabaseAdmin
         .from("accounting_integrations")
@@ -266,6 +293,15 @@ router.delete(
       if (error) {
         res.status(500).json({ error: error.message });
         return;
+      }
+      if (integration?.is_active) {
+        const { error: settingsError } = await supabaseAdmin.from("company_settings")
+          .update({ invoicing_provider: "native", updated_at: new Date().toISOString() })
+          .eq("tenant_id", req.tenantId!);
+        if (settingsError) {
+          res.status(500).json({ error: `Integration removed, but invoicing selection could not be reset: ${settingsError.message}` });
+          return;
+        }
       }
 
       res.json({ success: true });
@@ -387,6 +423,8 @@ router.post(
   requireTenant,
   requireRole("admin", "office_staff", "bookkeeper", "accountant"),
   async (req: AuthenticatedRequest, res): Promise<void> => {
+    let claimedTenantId: string | null = null;
+    let claimedJobId: string | null = null;
     try {
       const jobId = toSingleParam(req.params.id);
       const tenantId = req.tenantId!;
@@ -408,8 +446,14 @@ router.post(
         return;
       }
 
-      const isResend = !!job.external_invoice_id;
-
+      if (job.external_invoice_id) {
+        res.status(409).json({
+          error: "This job already has an accounting invoice. Use the existing external reference instead of sending it twice.",
+          external_invoice_id: job.external_invoice_id,
+          provider: job.external_invoice_provider,
+        });
+        return;
+      }
       const integration = await getActiveIntegration(tenantId);
       if (!integration) {
         const { data: pendingRow } = await supabaseAdmin
@@ -426,7 +470,7 @@ router.post(
         return;
       }
 
-      const provider = getProvider(integration.provider);
+      const provider = await getProviderForTenant(integration.provider, tenantId);
       if (!provider) {
         res.status(400).json({ error: `Provider ${integration.provider} not available` });
         return;
@@ -439,6 +483,25 @@ router.post(
         res.status(400).json({ error: "Could not build invoice data for this job" });
         return;
       }
+
+      const staleClaim = new Date(Date.now() - 5 * 60_000).toISOString();
+      const { data: claimed, error: claimError } = await supabaseAdmin.from("jobs")
+        .update({ external_invoice_sync_started_at: new Date().toISOString() })
+        .eq("id", jobId)
+        .eq("tenant_id", tenantId)
+        .is("external_invoice_id", null)
+        .or(`external_invoice_sync_started_at.is.null,external_invoice_sync_started_at.lt.${staleClaim}`)
+        .select("id").maybeSingle();
+      if (claimError) {
+        res.status(500).json({ error: `Could not reserve accounting invoice send: ${claimError.message}` });
+        return;
+      }
+      if (!claimed) {
+        res.status(409).json({ error: "This invoice is already being sent or was recently sent. Refresh the job before trying again." });
+        return;
+      }
+      claimedTenantId = tenantId;
+      claimedJobId = jobId;
 
       const contact = await provider.findOrCreateContact(
         accessToken,
@@ -464,27 +527,25 @@ router.post(
       if (invoiceData.attendance_summary) notesParts.push(invoiceData.attendance_summary);
       const notes = notesParts.join("\n\n");
 
-      const invoiceResult = await provider.createInvoice(
-        accessToken,
-        integration.organisation_id || "",
-        {
+      const existingExternal = provider.findInvoiceByNumber
+        ? await provider.findInvoiceByNumber(accessToken, integration.organisation_id || "", invoiceData.invoice_number)
+        : null;
+      const invoiceResult = existingExternal || await provider.createInvoice(
+          accessToken,
+          integration.organisation_id || "",
+          {
           contact_id: contact.id,
           invoice_number: invoiceData.invoice_number,
           date: invoiceData.invoice_date,
           due_date: invoiceData.due_date,
           currency: invoiceData.currency,
-          line_items: invoiceData.lines.map((l) => ({
-            description: l.description,
-            quantity: l.quantity,
-            unit_price: l.unit_price,
-            tax_percentage: invoiceData.vat_rate,
-            item_name: l.item_name ? l.item_name.charAt(0).toUpperCase() + l.item_name.slice(1) : l.item_name,
-          })),
+          line_items: accountingLineItems(invoiceData as unknown as { lines: Array<Record<string, unknown>>; vat_rate: number }),
           reference: invoiceData.job_ref || jobId.substring(0, 8),
           notes,
           payment_terms: invoiceData.payment_terms_days,
-        }
-      );
+        },
+          `twd-job-${jobId}`,
+        );
 
       const sentAt = new Date().toISOString();
       const { error: updateError } = await supabaseAdmin
@@ -493,6 +554,7 @@ router.post(
           external_invoice_id: invoiceResult.external_id,
           external_invoice_provider: integration.provider,
           external_invoice_sent_at: sentAt,
+          external_invoice_sync_started_at: null,
         })
         .eq("id", jobId)
         .eq("tenant_id", tenantId);
@@ -516,6 +578,11 @@ router.post(
         sent_at: sentAt,
       });
     } catch (err) {
+      if (claimedTenantId && claimedJobId) {
+        await supabaseAdmin.from("jobs").update({ external_invoice_sync_started_at: null })
+          .eq("tenant_id", claimedTenantId).eq("id", claimedJobId)
+          .is("external_invoice_id", null);
+      }
       res.status(500).json({ error: (err as Error).message });
     }
   }

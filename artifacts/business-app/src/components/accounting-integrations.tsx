@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Link2, Unlink, ExternalLink, CheckCircle2, Clock, AlertTriangle, Save, Eye, EyeOff, KeyRound, Info, Copy, Check as CheckIcon } from "lucide-react";
-
 interface ProviderInfo {
   key: string;
   displayName: string;
@@ -48,44 +47,34 @@ const PROVIDER_HELP: Record<string, { url: string; label: string }> = {
     url: "https://api-console.zoho.uk/",
     label: "Get your credentials from the Zoho API Console",
   },
+  xero: {
+    url: "https://developer.xero.com/app/manage",
+    label: "Create a Xero OAuth 2.0 web app",
+  },
+  quickbooks: {
+    url: "https://developer.intuit.com/app/developer/dashboard",
+    label: "Create a QuickBooks Online app",
+  },
 };
 
-export function AccountingIntegrations() {
+interface AccountingIntegrationsProps {
+  invoicingProvider: "native" | "external" | "both";
+  onInvoicingProviderChange: (provider: "native" | "external" | "both") => void;
+  onSave: () => void;
+  saving: boolean;
+}
+
+export function AccountingIntegrations({ invoicingProvider, onInvoicingProviderChange, onSave, saving }: AccountingIntegrationsProps) {
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [encryptionConfigured, setEncryptionConfigured] = useState(true);
-  const [credentialForms, setCredentialForms] = useState<Record<string, { clientId: string; clientSecret: string; showSecret: boolean; dc: string }>>(() => {
-    try {
-      const saved = sessionStorage.getItem("acct-cred-forms");
-      if (saved) {
-        const parsed = JSON.parse(saved) as Record<string, { clientId: string; clientSecret: string; dc?: string }>;
-        const result: Record<string, { clientId: string; clientSecret: string; showSecret: boolean; dc: string }> = {};
-        for (const [k, v] of Object.entries(parsed)) {
-          result[k] = { ...v, showSecret: false, dc: v.dc || "uk" };
-        }
-        return result;
-      }
-    } catch { /* ignore */ }
-    return {};
-  });
+  const [credentialForms, setCredentialForms] = useState<Record<string, { clientId: string; clientSecret: string; showSecret: boolean; dc: string }>>({});
   const [savingCredentials, setSavingCredentials] = useState<string | null>(null);
   const [deletingCredentials, setDeletingCredentials] = useState<string | null>(null);
   const [copiedUri, setCopiedUri] = useState(false);
   const [appOrigin, setAppOrigin] = useState(window.location.origin);
   const { toast } = useToast();
-
-  useEffect(() => {
-    const toStore: Record<string, { clientId: string; clientSecret: string; dc: string }> = {};
-    for (const [k, v] of Object.entries(credentialForms)) {
-      toStore[k] = { clientId: v.clientId, clientSecret: v.clientSecret, dc: v.dc };
-    }
-    if (Object.keys(toStore).length > 0) {
-      sessionStorage.setItem("acct-cred-forms", JSON.stringify(toStore));
-    } else {
-      sessionStorage.removeItem("acct-cred-forms");
-    }
-  }, [credentialForms]);
 
   const fetchProviders = useCallback(async () => {
     try {
@@ -109,12 +98,41 @@ export function AccountingIntegrations() {
       if (event.origin !== window.location.origin) return;
       if (event.data?.type === "accounting-integration-connected") {
         toast({ title: "Connected", description: `${event.data.provider} connected successfully` });
+        onInvoicingProviderChange("external");
         fetchProviders();
       }
     };
+    const stored = localStorage.getItem("tradeworkdesk-accounting-oauth");
+    if (stored) {
+      try {
+        const result = JSON.parse(stored) as { provider?: string };
+        localStorage.removeItem("tradeworkdesk-accounting-oauth");
+        toast({ title: "Connected", description: `${result.provider || "Accounting software"} connected successfully` });
+        onInvoicingProviderChange("external");
+        fetchProviders();
+      } catch {
+        localStorage.removeItem("tradeworkdesk-accounting-oauth");
+      }
+    }
     window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, [toast, fetchProviders]);
+    const timer = window.setInterval(() => {
+      const pending = localStorage.getItem("tradeworkdesk-accounting-oauth");
+      if (!pending) return;
+      window.clearInterval(timer);
+      try {
+        const result = JSON.parse(pending) as { provider?: string };
+        toast({ title: "Connected", description: `${result.provider || "Accounting software"} connected successfully` });
+        onInvoicingProviderChange("external");
+        fetchProviders();
+      } finally {
+        localStorage.removeItem("tradeworkdesk-accounting-oauth");
+      }
+    }, 500);
+    return () => {
+      window.removeEventListener("message", handler);
+      window.clearInterval(timer);
+    };
+  }, [toast, fetchProviders, onInvoicingProviderChange]);
 
   const toggleCredentialForm = (providerKey: string) => {
     setCredentialForms((prev) => {
@@ -170,11 +188,18 @@ export function AccountingIntegrations() {
       const height = 700;
       const left = window.screenX + (window.innerWidth - width) / 2;
       const top = window.screenY + (window.innerHeight - height) / 2;
-      window.open(
+      const popup = window.open(
         data.auth_url,
         `connect-${providerKey}`,
         `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no`
       );
+      if (popup) {
+        const poll = window.setInterval(() => {
+          if (!popup.closed) return;
+          window.clearInterval(poll);
+          fetchProviders();
+        }, 1000);
+      }
     } catch (err) {
       toast({ title: "Error", description: (err as Error).message, variant: "destructive" });
     } finally {
@@ -203,6 +228,7 @@ export function AccountingIntegrations() {
       await customFetch(`${import.meta.env.BASE_URL}api/admin/accounting-integrations/${providerKey}`, {
         method: "DELETE",
       });
+      if (invoicingProvider !== "native") onInvoicingProviderChange("native");
       toast({ title: "Disconnected", description: `${displayName} has been disconnected` });
       fetchProviders();
     } catch (err) {
@@ -218,7 +244,7 @@ export function AccountingIntegrations() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Link2 className="w-4 h-4" />
-            Accounting Integrations
+            Invoicing Systems
           </CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-center py-8">
@@ -233,13 +259,41 @@ export function AccountingIntegrations() {
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <Link2 className="w-4 h-4" />
-          Accounting Integrations
+          Invoicing Systems
         </CardTitle>
         <CardDescription>
-          Connect your accounting software to send invoices directly from completed jobs.
+          Choose one invoicing facility: TradeWorkDesk or one connected accounting provider.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        <div className={`flex items-center justify-between gap-4 rounded-lg border p-4 ${invoicingProvider === "native" ? "border-violet-200 bg-violet-50/50" : "border-border"}`}>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+              <span className="text-sm font-bold">TWD</span>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">TradeWorkDesk</span>
+                <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-xs text-violet-700">Built in</span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">Create, send and track invoices and quotes inside TradeWorkDesk.</p>
+            </div>
+          </div>
+          {invoicingProvider === "native" ? (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-700">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Active
+            </span>
+          ) : (
+            <Button size="sm" onClick={() => onInvoicingProviderChange("native")}>
+              Use TradeWorkDesk
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-3 py-1">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs text-muted-foreground">Accounting software</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
         {!encryptionConfigured && (
           <div className="flex items-start gap-3 p-3 rounded-lg border border-amber-200 bg-amber-50">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -294,20 +348,35 @@ export function AccountingIntegrations() {
 
               <div className="flex items-center gap-2">
                 {p.connected ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-destructive hover:text-destructive gap-1.5"
-                    disabled={actionLoading === p.key}
-                    onClick={() => handleDisconnect(p.key, p.displayName)}
-                  >
-                    {actionLoading === p.key ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Unlink className="w-3.5 h-3.5" />
+                  <>
+                    {invoicingProvider === "native" && (
+                      <Button
+                        size="sm"
+                        onClick={() => onInvoicingProviderChange("external")}
+                      >
+                        Use this system
+                      </Button>
                     )}
-                    Disconnect
-                  </Button>
+                    {invoicingProvider !== "native" && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Active
+                      </span>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive hover:text-destructive gap-1.5"
+                      disabled={actionLoading === p.key}
+                      onClick={() => handleDisconnect(p.key, p.displayName)}
+                    >
+                      {actionLoading === p.key ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Unlink className="w-3.5 h-3.5" />
+                      )}
+                      Disconnect
+                    </Button>
+                  </>
                 ) : p.status === "available" ? (
                   <>
                     {!p.has_credentials && (
@@ -429,6 +498,7 @@ export function AccountingIntegrations() {
                     </div>
                   </div>
                 ) : PROVIDER_HELP[p.key] ? (
+                  <div className="space-y-2">
                   <a
                     href={PROVIDER_HELP[p.key].url}
                     target="_blank"
@@ -438,6 +508,10 @@ export function AccountingIntegrations() {
                     <ExternalLink className="w-3 h-3" />
                     {PROVIDER_HELP[p.key].label}
                   </a>
+                  <p className="text-xs text-muted-foreground">
+                    Redirect URI: <code className="break-all rounded bg-muted px-1">{`${appOrigin}/api/admin/accounting-integrations/${p.key}/callback`}</code>
+                  </p>
+                  </div>
                 ) : null}
 
                 <div className="space-y-2">
@@ -511,6 +585,17 @@ export function AccountingIntegrations() {
             )}
           </div>
         ))}
+        <div className="flex justify-end pt-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={saving}
+            onClick={onSave}
+          >
+            {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
+            Save invoicing systems
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
