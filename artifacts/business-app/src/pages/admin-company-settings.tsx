@@ -2242,12 +2242,18 @@ export default function AdminCompanySettings() {
               <ol className="list-decimal list-inside space-y-1 text-xs text-blue-700">
                 <li>Go to the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline font-medium">Google Cloud Console</a></li>
                 <li>Create a project (or select an existing one)</li>
-                <li>Enable the <strong>Google Calendar API</strong> under "APIs &amp; Services"</li>
-                <li>Go to <strong>Credentials</strong> &rarr; <strong>Create Credentials</strong> &rarr; <strong>OAuth 2.0 Client ID</strong></li>
+                <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>OAuth consent screen</strong> and configure the app details and audience</li>
+                <li>Add the users who need access while the app is in testing</li>
+                <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>Library</strong> and enable the <strong>Google Calendar API</strong></li>
+                <li>Open <strong>Credentials</strong> &rarr; <strong>Create Credentials</strong> &rarr; <strong>OAuth client ID</strong></li>
                 <li>Set the application type to <strong>Web application</strong></li>
                 <li>Add <code className="bg-blue-100 px-1 rounded">https://www.tradeworkdesk.co.uk/api/google/callback</code> as an authorised redirect URI</li>
                 <li>Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields below</li>
+                <li>Save these settings, then select <strong>Connect Google</strong> below</li>
               </ol>
+              <p className="text-xs text-blue-700">
+                Service account keys are not used by this integration. You must create an OAuth client for a web application.
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <input
