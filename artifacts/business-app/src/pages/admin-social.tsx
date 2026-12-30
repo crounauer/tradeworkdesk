@@ -2761,43 +2761,53 @@ function AccountsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-end gap-2">
-        <ConnectAccountDialog
-          initialPlatform="x"
-          triggerLabel={hasAccount("x") ? "Connect another X account manually" : "Connect X Manually (OAuth1)"}
-          onCreated={() => queryClient.invalidateQueries({ queryKey: ["social-accounts"] })}
-        />
-        <Button
-          variant="default"
-          onClick={startXOAuthWithExpectedHandle}
-          disabled={startXOAuthMutation.isPending}
-        >
-          {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          {hasAccount("x") ? "Connect another X account" : "Connect X (Login)"}
-        </Button>
-        <Button
-          variant="default"
-          onClick={() => startFacebookOAuthMutation.mutate()}
-          disabled={startFacebookOAuthMutation.isPending}
-        >
-          {startFacebookOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          {hasAccount("facebook") ? "Connect another Facebook Page" : "Connect Facebook Page"}
-        </Button>
-        <Button
-          variant="default"
-          onClick={() => startInstagramOAuthMutation.mutate()}
-          disabled={startInstagramOAuthMutation.isPending}
-        >
-          {startInstagramOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          {hasAccount("instagram") ? "Connect another Instagram" : "Connect Instagram via Facebook"}
-        </Button>
-        <Button
-          variant="default"
-          onClick={() => startGoogleBusinessOAuthMutation.mutate()}
-          disabled={startGoogleBusinessOAuthMutation.isPending}
-        >
-          {startGoogleBusinessOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
-          {hasAccount("google_business") ? "Connect another Google Business" : "Log in with Google Business"}
-        </Button>
+        {!isLoading && !hasAccount("x") && (
+          <>
+            <ConnectAccountDialog
+              initialPlatform="x"
+              triggerLabel="Connect X Manually (OAuth1)"
+              onCreated={() => queryClient.invalidateQueries({ queryKey: ["social-accounts"] })}
+            />
+            <Button
+              variant="default"
+              onClick={startXOAuthWithExpectedHandle}
+              disabled={startXOAuthMutation.isPending}
+            >
+              {startXOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+              Connect X (Login)
+            </Button>
+          </>
+        )}
+        {!isLoading && !hasAccount("facebook") && (
+          <Button
+            variant="default"
+            onClick={() => startFacebookOAuthMutation.mutate()}
+            disabled={startFacebookOAuthMutation.isPending}
+          >
+            {startFacebookOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+            Connect Facebook Page
+          </Button>
+        )}
+        {!isLoading && !hasAccount("instagram") && (
+          <Button
+            variant="default"
+            onClick={() => startInstagramOAuthMutation.mutate()}
+            disabled={startInstagramOAuthMutation.isPending}
+          >
+            {startInstagramOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+            Connect Instagram via Facebook
+          </Button>
+        )}
+        {!isLoading && !hasAccount("google_business") && (
+          <Button
+            variant="default"
+            onClick={() => startGoogleBusinessOAuthMutation.mutate()}
+            disabled={startGoogleBusinessOAuthMutation.isPending}
+          >
+            {startGoogleBusinessOAuthMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ExternalLink className="w-4 h-4 mr-2" />}
+            Connect Google Business
+          </Button>
+        )}
       </div>
 
       {isLoading ? (

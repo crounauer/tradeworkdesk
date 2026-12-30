@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ imageUrl: "" }));
+const state = vi.hoisted(() => ({
+  imageUrl: "",
+  accounts: [] as Array<Record<string, string | boolean>>,
+}));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data: queryKey[0] === "social-suggestions"
@@ -9,6 +12,8 @@ vi.mock("@tanstack/react-query", () => ({
         { platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl },
         { platform: "facebook", content: "Facebook suggestion", entityType: "article" },
       ]
+      : queryKey[0] === "social-accounts"
+        ? state.accounts
       : undefined,
     isLoading: false,
     refetch: vi.fn(),
@@ -24,6 +29,7 @@ import AdminSocial from "./admin-social";
 describe("Instagram suggestions", () => {
   afterEach(() => {
     state.imageUrl = "";
+    state.accounts = [];
     vi.unstubAllGlobals();
   });
 
@@ -54,5 +60,42 @@ describe("Instagram suggestions", () => {
     expect(checkbox).toBeDefined();
     expect(checkbox).not.toContain("disabled");
     expect(html).toContain("https://images.example/photo.jpg");
+  });
+});
+
+describe("social account connections", () => {
+  afterEach(() => {
+    state.accounts = [];
+    vi.unstubAllGlobals();
+  });
+
+  it("only offers connection actions for platforms without a connected account", () => {
+    state.accounts = [
+      { id: "instagram-1", platform: "instagram", profile_name: "Business Instagram", is_active: true, auto_post: false },
+      { id: "facebook-1", platform: "facebook", profile_name: "Business Page", is_active: true, auto_post: false },
+      { id: "x-1", platform: "x", profile_name: "@business", is_active: true, auto_post: false },
+    ];
+    vi.stubGlobal("window", { location: { search: "?tab=accounts" } });
+
+    const html = renderToStaticMarkup(<AdminSocial />);
+
+    expect(html).not.toContain("Connect another");
+    expect(html).not.toContain("Connect X");
+    expect(html).not.toContain("Connect Facebook Page");
+    expect(html).not.toContain("Connect Instagram");
+    expect(html).toContain("Connect Google Business");
+  });
+
+  it("offers one connection flow per platform when no accounts are connected", () => {
+    vi.stubGlobal("window", { location: { search: "?tab=accounts" } });
+
+    const html = renderToStaticMarkup(<AdminSocial />);
+
+    expect(html).toContain("Connect X Manually (OAuth1)");
+    expect(html).toContain("Connect X (Login)");
+    expect(html).toContain("Connect Facebook Page");
+    expect(html).toContain("Connect Instagram via Facebook");
+    expect(html).toContain("Connect Google Business");
+    expect(html).not.toContain("Connect another");
   });
 });
