@@ -37,6 +37,157 @@ import { getExistingPushSubscription, subscribeToPush, unsubscribeFromPush } fro
 
 interface GcStatus { available: boolean; connected: boolean; organisation_id?: string }
 
+type GoogleCalendarStatus = {
+  enabled: boolean;
+  credentials_configured: boolean;
+  connected: boolean;
+  connected_email: string | null;
+  connected_at: string | null;
+  calendar_id: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+  event_count: number;
+};
+
+function GoogleCalendarConnectionPanel() {
+  const popup = useRef<Window | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const { data: status, isLoading, error, refetch } = useQuery<GoogleCalendarStatus>({
+    queryKey: ["/api/admin/google-calendar/status"],
+    queryFn: async () => {
+      const response = await fetch("/api/admin/google-calendar/status");
+      const body = await response.json() as GoogleCalendarStatus & { error?: string };
+      if (!response.ok) throw new Error(body.error || "Could not load Google Calendar status.");
+      return body;
+    },
+    retry: false,
+  });
+
+  const request = async (url: string, init?: RequestInit) => {
+    const response = await fetch(url, init);
+    const body = response.status === 204 ? null : await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) throw new Error(body?.error || `Request failed (${response.status}).`);
+    return body;
+  };
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== popup.current) return;
+      const data = event.data as { type?: string; code?: string; state?: string; error?: string } | null;
+      if (data?.type !== "google-calendar-oauth") return;
+      popup.current = null;
+      if (data.error || !data.code || !data.state) {
+        setMessage("Google Calendar connection was cancelled. Please try again.");
+        setBusy(false);
+        return;
+      }
+      setBusy(true);
+      void request("/api/admin/google-calendar/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: data.code, state: data.state }),
+      }).then(() => {
+        setMessage("Google Calendar connected. Existing scheduled jobs are being synchronized.");
+        void refetch();
+      }).catch((err: Error) => {
+        setMessage(err.message);
+      }).finally(() => setBusy(false));
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [refetch]);
+
+  const connect = async () => {
+    setMessage("");
+    const latest = await refetch();
+    if (!latest.data?.enabled || !latest.data?.credentials_configured) {
+      setMessage("Save the enabled setting, Client ID, and Client Secret before connecting.");
+      return;
+    }
+    const child = window.open("", "google-calendar-oauth", "width=600,height=720");
+    if (!child) {
+      setMessage("Allow pop-ups to connect Google Calendar.");
+      return;
+    }
+    popup.current = child;
+    setBusy(true);
+    try {
+      const result = await request("/api/admin/google-calendar/connect", { method: "POST" }) as { url: string; origin: string };
+      if (result.origin !== window.location.origin) throw new Error(`Open ${result.origin} to connect Google Calendar.`);
+      child.location.href = result.url;
+    } catch (err) {
+      child.close();
+      popup.current = null;
+      setBusy(false);
+      setMessage(err instanceof Error ? err.message : "Could not connect Google Calendar.");
+    }
+  };
+
+  const sync = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await request("/api/admin/google-calendar/sync", { method: "POST" }) as { synced: number };
+      setMessage(`Synchronized ${result.synced} job${result.synced === 1 ? "" : "s"}.`);
+      await refetch();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not synchronize Google Calendar.");
+      await refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect Google Calendar and remove synchronized TradeWorkDesk events?")) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await request("/api/admin/google-calendar", { method: "DELETE" });
+      setMessage("Google Calendar disconnected.");
+      await refetch();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Could not disconnect Google Calendar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border p-4 space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">
+            Google account: {isLoading ? "Checking..." : status?.connected ? "Connected" : "Not connected"}
+          </p>
+          {status?.connected_email && <p className="text-xs text-muted-foreground">{status.connected_email}</p>}
+          {status?.connected && (
+            <p className="text-xs text-muted-foreground">
+              {status.event_count} synchronized event{status.event_count === 1 ? "" : "s"}
+              {status.last_sync_at ? ` · Last sync ${new Date(status.last_sync_at).toLocaleString()}` : ""}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={busy || isLoading} onClick={() => void connect()}>
+            {status?.connected ? "Reconnect" : "Connect Google"}
+          </Button>
+          {status?.connected && (
+            <>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void sync()}>Sync now</Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void disconnect()}>Disconnect</Button>
+            </>
+          )}
+        </div>
+      </div>
+      {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load status."}</p>}
+      {status?.last_error && <p className="text-sm text-destructive">Last sync error: {status.last_error}</p>}
+      {message && <p className="text-sm">{message}</p>}
+    </div>
+  );
+}
+
 type PushPermissionState = "default" | "denied" | "granted";
 
 type PushEventMeta = {
@@ -2123,6 +2274,7 @@ export default function AdminCompanySettings() {
             <div className="flex justify-end pt-4">
               {renderSectionSaveButton("Save calendar settings")}
             </div>
+            <GoogleCalendarConnectionPanel />
           </CardContent>
         </Card>
 

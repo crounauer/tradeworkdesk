@@ -8,6 +8,7 @@ import { invalidateCalendarCache } from "./calendar";
 import { invalidateJobsCache } from "./jobs";
 import { finishOriginalJobIfNoOpenFollowUps } from "../lib/follow-up-completion";
 import { findTechnicianJobClash, sendTechnicianJobClash } from "../lib/technician-job-clashes";
+import { queueGoogleCalendarJobSync } from "../lib/google-calendar";
 
 const router: IRouter = Router();
 
@@ -419,6 +420,7 @@ router.post("/follow-ups/:id/convert-to-job", requireAuth, requireTenant, requir
 
   const { data: newJob, error: jobErr } = await supabaseAdmin.from("jobs").insert(jobInsert).select("id, job_ref, scheduled_date, scheduled_time, estimated_duration").single();
   if (jobErr) { res.status(500).json({ error: jobErr.message }); return; }
+  queueGoogleCalendarJobSync(tenantId, newJob.id);
 
   if (copyParts || copyServices || copyTimeEntries) {
     let copyStage = "starting";

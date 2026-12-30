@@ -44,6 +44,7 @@ import { buildPdfData } from "../lib/invoice-pdf-data";
 import { getPropertyTenantContacts } from "../lib/property-tenants";
 import { getFormFuelType } from "../lib/service-record-pdf-fuel";
 import { resolveJobTechnician } from "../lib/assignable-technician";
+import { queueGoogleCalendarJobSync } from "../lib/google-calendar";
 
 const router: IRouter = Router();
 const requireEditableBilling = jobBillingLock(supabaseAdmin);
@@ -1011,6 +1012,7 @@ router.post("/jobs", requireAuth, requireTenant, requireRole("admin", "office_st
   invalidateJobsCache(req.tenantId);
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, String(data.id));
 
   const createdJob = data as { id: string; job_ref?: string | null; assigned_technician_id?: string | null; priority?: string | null };
   if (createdJob.assigned_technician_id) {
@@ -1431,6 +1433,7 @@ router.post("/jobs/:id/duplicate", requireAuth, requireTenant, requireRole("admi
   invalidateJobsCache(req.tenantId);
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, newJob.id);
   res.status(201).json(newJob);
 });
 
@@ -1850,6 +1853,7 @@ router.patch("/jobs/:id", requireAuth, requireTenant, requirePlanFeature("job_ma
   invalidateJobsCache(req.tenantId);
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, params.data.id);
 
   const updatedJob = data as {
     id: string;
@@ -3863,6 +3867,7 @@ router.delete("/jobs/:id", requireAuth, requireTenant, requireRole("admin"), req
   invalidateJobsCache(req.tenantId);
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, params.data.id);
 
   // If this job was created from a follow-up, reset the follow-up back to pre-booked state.
   let linkedFollowUpQ = supabaseAdmin

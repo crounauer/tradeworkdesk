@@ -8,6 +8,7 @@ import { invalidateCalendarCache } from "./calendar";
 import { invalidateHomepageCache } from "./homepage";
 import { isAssignedToJob } from "../lib/job-assignment";
 import { invalidateJobsCache } from "./jobs";
+import { queueGoogleCalendarJobSync } from "../lib/google-calendar";
 
 const router: IRouter = Router();
 const ids = z.object({ id: z.string().uuid(), visitId: z.string().uuid().optional() });
@@ -104,6 +105,7 @@ async function saveVisit(req: AuthenticatedRequest, res: Parameters<typeof sendT
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
   invalidateJobsCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, job.id);
   res.status(visitId ? 200 : 201).json(data);
 }
 
@@ -119,6 +121,7 @@ router.delete("/jobs/:id/visits/:visitId", requireAuth, requireTenant, requireRo
   invalidateCalendarCache(req.tenantId);
   invalidateHomepageCache(req.tenantId);
   invalidateJobsCache(req.tenantId);
+  queueGoogleCalendarJobSync(req.tenantId!, job.id);
   res.status(204).end();
 });
 

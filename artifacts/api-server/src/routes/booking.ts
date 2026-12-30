@@ -30,6 +30,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { createHash } from "crypto";
 import { supabaseAdmin } from "../lib/supabase";
+import { queueGoogleCalendarJobSync } from "../lib/google-calendar";
 import { sendBookingPendingApprovalEmail, sendJobConfirmationEmail, sendEnquiryAcknowledgementEmail, type EmailCompanyDetails, type JobConfirmationDetails } from "../lib/email";
 import { COMPANY_ACCOUNT_EMAIL_ERROR, isCompanyAccountEmail } from "../lib/customer-email-policy";
 import { notifyUsersForEvent } from "../lib/push-events";
@@ -1201,6 +1202,7 @@ const convertBookingToJobHandler = (options?: { requireJobId?: boolean }) => asy
       jobRef = (job as { id?: string | null; job_ref?: string | null } | null)?.job_ref || null;
 
       if (jobId) {
+        queueGoogleCalendarJobSync(req.tenantId!, jobId);
         await db.from("bookings").update({ job_id: jobId }).eq("id", bookingId).eq("tenant_id", req.tenantId);
 
         const { data: enquiry } = await db.from("enquiries").insert({
@@ -1316,6 +1318,7 @@ const convertBookingToJobHandler = (options?: { requireJobId?: boolean }) => asy
           customer_id: customerId,
           property_id: propertyId,
         }).eq("id", jobId).eq("tenant_id", req.tenantId);
+        queueGoogleCalendarJobSync(req.tenantId!, jobId);
       } catch (linkErr) {
         console.error("[booking] confirm customer/property link failed:", linkErr);
       }

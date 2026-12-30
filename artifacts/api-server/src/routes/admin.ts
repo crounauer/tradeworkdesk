@@ -15,6 +15,7 @@ import { findTechnicianLeaveConflict, sendTechnicianLeaveConflict } from "../lib
 import { cleanupProfileReferences } from "../lib/profile-delete-cleanup";
 import { sendTestTechnicianDailySummaryEmail } from "../lib/technician-daily-summary";
 import { COMPANY_ACCOUNT_EMAIL_ERROR } from "../lib/customer-email-policy";
+import { encryptToken, isEncryptionConfigured } from "../lib/accounting/crypto";
 
 const router: IRouter = Router();
 
@@ -584,6 +585,15 @@ router.delete("/admin/lookup-options/:id", requireAuth, requireRole("admin"), as
 });
 
 const SINGLETON_ID = "default";
+const MASKED_SECRET = "********";
+
+function redactCompanySecrets(data: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!data) return data;
+  return {
+    ...data,
+    google_client_secret: data.google_client_secret ? MASKED_SECRET : null,
+  };
+}
 
 router.get("/company-settings", requireAuth, requireTenant, async (req: AuthenticatedRequest, res): Promise<void> => {
   let q = supabaseAdmin
@@ -596,7 +606,7 @@ router.get("/company-settings", requireAuth, requireTenant, async (req: Authenti
   const { data, error } = await q.maybeSingle();
   if (error) { res.status(500).json({ error: error.message }); return; }
   if (!data) { res.status(404).json({ error: "No company settings configured yet." }); return; }
-  res.json(data);
+  res.json(redactCompanySecrets(data as Record<string, unknown>));
 });
 
 router.get("/admin/company-settings", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -609,7 +619,7 @@ router.get("/admin/company-settings", requireAuth, requireTenant, requireRole("a
 
   const { data, error } = await q.maybeSingle();
   if (error) { res.status(500).json({ error: error.message }); return; }
-  res.json(data ?? {});
+  res.json(redactCompanySecrets((data ?? {}) as Record<string, unknown>) ?? {});
 });
 
 router.post("/admin/company-settings/technician-daily-summary/test", requireAuth, requireTenant, requireRole("admin"), async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -701,6 +711,21 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
   const updates: Record<string, unknown> = { singleton_id: SINGLETON_ID, tenant_id: req.tenantId };
   for (const key of allowed) {
     if (key in req.body) updates[key] = req.body[key] ?? null;
+  }
+
+  if ("google_client_secret" in updates) {
+    const secret = String(updates.google_client_secret || "").trim();
+    if (secret === MASKED_SECRET) {
+      delete updates.google_client_secret;
+    } else if (secret) {
+      if (!isEncryptionConfigured()) {
+        res.status(503).json({ error: "Server token encryption is not configured. The Google Client Secret cannot be saved." });
+        return;
+      }
+      updates.google_client_secret = encryptToken(secret);
+    } else {
+      updates.google_client_secret = null;
+    }
   }
 
   for (const urlField of ["rates_url", "trading_terms_url", "website"] as const) {
@@ -956,7 +981,7 @@ router.put("/admin/company-settings", requireAuth, requireTenant, requireRole("a
     bustInvoicingCache(req.tenantId);
   }
 
-  res.json(data);
+  res.json(redactCompanySecrets(data as Record<string, unknown>));
 });
 
 const logoUpload = multer({
