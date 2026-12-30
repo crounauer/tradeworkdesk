@@ -850,15 +850,16 @@ export default function AdminCompanySettings() {
     const p = new URLSearchParams(searchString);
     const tab = p.get("tab") ?? "profile";
     if (tab === "job-types") return "catalogue";
-    if (["plans", "addons", "billing", "invoicing", "payments"].includes(tab)) return "finance";
+    if (tab === "payments") return "integrations";
+    if (["plans", "addons", "billing", "invoicing"].includes(tab)) return "finance";
     return tab;
   });
-  const [financeTab, setFinanceTab] = useState<"plans" | "addons" | "billing" | "invoicing" | "payments">(() => {
+  const [financeTab, setFinanceTab] = useState<"plans" | "addons" | "billing" | "invoicing">(() => {
     const p = new URLSearchParams(searchString);
     const legacy = p.get("tab");
     const sub = p.get("financeTab");
-    if (sub === "plans" || sub === "addons" || sub === "billing" || sub === "invoicing" || sub === "payments") return sub;
-    if (legacy === "plans" || legacy === "addons" || legacy === "billing" || legacy === "invoicing" || legacy === "payments") return legacy;
+    if (sub === "plans" || sub === "addons" || sub === "billing" || sub === "invoicing") return sub;
+    if (legacy === "plans" || legacy === "addons" || legacy === "billing" || legacy === "invoicing") return legacy;
     return "plans";
   });
   const [bookingSettingsProfile, setBookingSettingsProfile] = useState<BookingSettingsProfile | null>(null);
@@ -892,14 +893,12 @@ export default function AdminCompanySettings() {
     const params = new URLSearchParams(searchString);
     if (params.get("gc_success") === "1") {
       toast({ title: "GoCardless connected", description: "Direct debit payment links will be created automatically on future invoices." });
-      setActiveTab("finance");
-      setFinanceTab("payments");
-      window.history.replaceState({}, "", "/admin/company-settings?tab=finance&financeTab=payments");
+      setActiveTab("integrations");
+      window.history.replaceState({}, "", "/admin/company-settings?tab=integrations");
     } else if (params.get("error") && params.get("tab") === "payments") {
       toast({ title: "Connection failed", description: params.get("error") || "Unknown error", variant: "destructive" });
-      setActiveTab("finance");
-      setFinanceTab("payments");
-      window.history.replaceState({}, "", "/admin/company-settings?tab=finance&financeTab=payments");
+      setActiveTab("integrations");
+      window.history.replaceState({}, "", "/admin/company-settings?tab=integrations");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1451,10 +1450,11 @@ export default function AdminCompanySettings() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-6">
+          <TabsList className="flex w-max min-w-full sm:grid sm:grid-cols-7">
             <TabsTrigger value="profile" className="flex-1">Profile</TabsTrigger>
             <TabsTrigger value="team" className="flex-1">Team</TabsTrigger>
             <TabsTrigger value="finance" className="flex-1">Finance</TabsTrigger>
+            <TabsTrigger value="integrations" className="flex-1">Integrations</TabsTrigger>
             <TabsTrigger value="catalogue" className="flex-1">Catalogue</TabsTrigger>
             <TabsTrigger value="directory" className="flex-1">Directory</TabsTrigger>
             <TabsTrigger value="notifications" className="flex-1">Notifications</TabsTrigger>
@@ -2112,14 +2112,13 @@ export default function AdminCompanySettings() {
           </TabsContent>
 
           <TabsContent value="finance" className="space-y-6 pt-4">
-            <Tabs value={financeTab} onValueChange={(v) => setFinanceTab(v as "plans" | "addons" | "billing" | "invoicing" | "payments")}>
+            <Tabs value={financeTab} onValueChange={(v) => setFinanceTab(v as "plans" | "addons" | "billing" | "invoicing")}>
               <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-4">
                   <TabsTrigger value="plans">Plans</TabsTrigger>
                   <TabsTrigger value="addons">Add Ons</TabsTrigger>
                   <TabsTrigger value="billing">Billing</TabsTrigger>
                   <TabsTrigger value="invoicing">Invoicing</TabsTrigger>
-                  <TabsTrigger value="payments">Payments</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -2171,9 +2170,6 @@ export default function AdminCompanySettings() {
               </TabsContent>
 
               <TabsContent value="billing" className="space-y-6 pt-4">
-                {/* Accounting Integrations */}
-                <AccountingIntegrations />
-
                 {/* Pricing & Invoicing */}
                 <Card>
                   <CardHeader>
@@ -2225,65 +2221,6 @@ export default function AdminCompanySettings() {
               </TabsContent>
 
               <TabsContent value="invoicing" className="space-y-6 pt-4">
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <CalendarSync className="w-4 h-4" />
-              Google Calendar Sync
-            </CardTitle>
-            <CardDescription>
-              Sync scheduled jobs to Google Calendar automatically. Enter your Google OAuth credentials to enable this feature.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 space-y-2">
-              <p className="font-medium">How to get your Google Calendar credentials:</p>
-              <ol className="list-decimal list-inside space-y-1 text-xs text-blue-700">
-                <li>Go to the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline font-medium">Google Cloud Console</a></li>
-                <li>Create a project (or select an existing one)</li>
-                <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>OAuth consent screen</strong> and configure the app details and audience</li>
-                <li>Add the users who need access while the app is in testing</li>
-                <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>Library</strong> and enable the <strong>Google Calendar API</strong></li>
-                <li>Open <strong>Credentials</strong> &rarr; <strong>Create Credentials</strong> &rarr; <strong>OAuth client ID</strong></li>
-                <li>Set the application type to <strong>Web application</strong></li>
-                <li>Add <code className="bg-blue-100 px-1 rounded">https://www.tradeworkdesk.co.uk/api/google/callback</code> as an authorised redirect URI</li>
-                <li>Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields below</li>
-                <li>Save these settings, then select <strong>Connect Google</strong> below</li>
-              </ol>
-              <p className="text-xs text-blue-700">
-                Service account keys are not used by this integration. You must create an OAuth client for a web application.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                id="google_calendar_enabled"
-                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                {...register("google_calendar_enabled")}
-              />
-              <Label htmlFor="google_calendar_enabled" className="cursor-pointer">
-                Enable Google Calendar sync
-              </Label>
-            </div>
-            <div className="grid grid-cols-1 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="google_client_id">Google Client ID</Label>
-                <Input id="google_client_id" placeholder="e.g. 123456789.apps.googleusercontent.com" {...register("google_client_id")} />
-                <p className="text-xs text-muted-foreground">From your Google Cloud Console OAuth 2.0 credentials.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="google_client_secret">Google Client Secret</Label>
-                <Input id="google_client_secret" type="password" placeholder="Enter client secret" {...register("google_client_secret")} />
-              </div>
-            </div>
-            <div className="flex justify-end pt-4">
-              {renderSectionSaveButton("Save calendar settings")}
-            </div>
-            <GoogleCalendarConnectionPanel />
-          </CardContent>
-        </Card>
-
         {/* Invoicing & Quotes */}
         <Card>
           <CardHeader>
@@ -2447,62 +2384,116 @@ export default function AdminCompanySettings() {
 
               </TabsContent>
 
-              <TabsContent value="payments" className="space-y-6 pt-4">
-
-        {/* Stripe */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Zap className="w-4 h-4 text-violet-600" /> Stripe
-            </CardTitle>
-            <CardDescription>
-              Industry-leading card payments. Customers pay by card via a hosted Stripe Checkout page. Configured separately.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <a href="/admin/stripe-connect">
-              <Button type="button" variant="outline" size="sm" className="flex items-center gap-1">
-                <LinkIcon className="w-3.5 h-3.5" /> Manage Stripe Connection
-              </Button>
-            </a>
-            <div className="flex items-center justify-between gap-4 p-3 bg-slate-50 rounded-lg border">
-              <div>
-                <p className="text-sm font-medium">Accept card payments on invoices</p>
-                <p className="text-xs text-muted-foreground">When off, no Stripe link is added and the Pay by Card button is hidden from customers.</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={stripeEnabled}
-                disabled={updateSettings.isPending}
-                onClick={() => handleStripeToggle(!stripeEnabled)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
-                  stripeEnabled ? "bg-violet-600" : "bg-slate-200"
-                }`}
-              >
-                <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${stripeEnabled ? "translate-x-5" : "translate-x-0"}`} />
-              </button>
-            </div>
-          </CardContent>
-        </Card>
-
-                {/* GoCardless */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Banknote className="w-4 h-4 text-teal-600" /> GoCardless
-                    </CardTitle>
-                    <CardDescription>
-                      Direct debit &amp; instant bank pay. Popular with UK tradespeople — ideal for regular customers and larger invoices.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <GoCardlessSection enabled={gcEnabled} onToggle={handleGcToggle} />
-                  </CardContent>
-                </Card>
-
-              </TabsContent>
             </Tabs>
+          </TabsContent>
+
+          <TabsContent value="integrations" className="space-y-6 pt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CalendarSync className="w-4 h-4" />
+                  Google Calendar Sync
+                </CardTitle>
+                <CardDescription>
+                  Sync scheduled jobs and additional visits to Google Calendar automatically.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 space-y-2">
+                  <p className="font-medium">How to get your Google Calendar credentials:</p>
+                  <ol className="list-decimal list-inside space-y-1 text-xs text-blue-700">
+                    <li>Go to the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="underline font-medium">Google Cloud Console</a></li>
+                    <li>Create a project (or select an existing one)</li>
+                    <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>OAuth consent screen</strong> and configure the app details and audience</li>
+                    <li>Add the users who need access while the app is in testing</li>
+                    <li>Open <strong>APIs &amp; Services</strong> &rarr; <strong>Library</strong> and enable the <strong>Google Calendar API</strong></li>
+                    <li>Open <strong>Credentials</strong> &rarr; <strong>Create Credentials</strong> &rarr; <strong>OAuth client ID</strong></li>
+                    <li>Set the application type to <strong>Web application</strong></li>
+                    <li>Add <code className="bg-blue-100 px-1 rounded">https://www.tradeworkdesk.co.uk/api/google/callback</code> as an authorised redirect URI</li>
+                    <li>Copy the <strong>Client ID</strong> and <strong>Client Secret</strong> into the fields below</li>
+                    <li>Save these settings, then select <strong>Connect Google</strong> below</li>
+                  </ol>
+                  <p className="text-xs text-blue-700">
+                    Service account keys are not used by this integration. You must create an OAuth client for a web application.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="google_calendar_enabled"
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    {...register("google_calendar_enabled")}
+                  />
+                  <Label htmlFor="google_calendar_enabled" className="cursor-pointer">
+                    Enable Google Calendar sync
+                  </Label>
+                </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="google_client_id">Google Client ID</Label>
+                    <Input id="google_client_id" placeholder="e.g. 123456789.apps.googleusercontent.com" {...register("google_client_id")} />
+                    <p className="text-xs text-muted-foreground">From your Google Cloud Console OAuth 2.0 credentials.</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="google_client_secret">Google Client Secret</Label>
+                    <Input id="google_client_secret" type="password" placeholder="Enter client secret" {...register("google_client_secret")} />
+                  </div>
+                </div>
+                <div className="flex justify-end pt-4">
+                  {renderSectionSaveButton("Save calendar settings")}
+                </div>
+                <GoogleCalendarConnectionPanel />
+              </CardContent>
+            </Card>
+            <AccountingIntegrations />
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Zap className="w-4 h-4 text-violet-600" /> Stripe
+                </CardTitle>
+                <CardDescription>
+                  Accept card payments through hosted Stripe Checkout pages.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <a href="/admin/stripe-connect">
+                  <Button type="button" variant="outline" size="sm" className="flex items-center gap-1">
+                    <LinkIcon className="w-3.5 h-3.5" /> Manage Stripe Connection
+                  </Button>
+                </a>
+                <div className="flex items-center justify-between gap-4 p-3 bg-slate-50 rounded-lg border">
+                  <div>
+                    <p className="text-sm font-medium">Accept card payments on invoices</p>
+                    <p className="text-xs text-muted-foreground">When off, Stripe payment links and the customer Pay by Card button are hidden.</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={stripeEnabled}
+                    disabled={updateSettings.isPending}
+                    onClick={() => handleStripeToggle(!stripeEnabled)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                      stripeEnabled ? "bg-violet-600" : "bg-slate-200"
+                    }`}
+                  >
+                    <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${stripeEnabled ? "translate-x-5" : "translate-x-0"}`} />
+                  </button>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Banknote className="w-4 h-4 text-teal-600" /> GoCardless
+                </CardTitle>
+                <CardDescription>
+                  Accept direct debit and instant bank payments from customers.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <GoCardlessSection enabled={gcEnabled} onToggle={handleGcToggle} />
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="catalogue" className="space-y-6 pt-4">
