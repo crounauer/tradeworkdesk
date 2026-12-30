@@ -1,4 +1,3 @@
-import "@/components/connected-desk.css"
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -430,10 +429,10 @@ export default function Billing({ view = "all" }: { view?: "all" | "plans" | "ad
   }
 
   return (
-    <div className={view==="plans"?"desk desk-setup space-y-6":"space-y-6"}>
+    <div className="w-full space-y-6">
       <div>
-        <h1 className="text-2xl font-display font-bold">{view === "addons" ? "Add Ons" : "Billing & subscription"}</h1>
-        <p className="text-muted-foreground">{view === "addons" ? "Manage add-on packages and usage credits" : "Manage your subscription and payment details"}</p>
+        <h1 className="text-xl font-semibold">{view === "addons" ? "Add Ons" : "Billing & subscription"}</h1>
+        <p className="text-sm text-muted-foreground">{view === "addons" ? "Manage add-on packages and usage credits" : "Manage your subscription and payment details"}</p>
       </div>
 
       {showPlansContent && justSucceeded && (
