@@ -3541,6 +3541,9 @@ components:
               type: ["number", "null"]
             customer_name:
               type: ["string", "null"]
+            customer_business_name:
+              type: ["string", "null"]
+              description: Set for business customers. customer_name is then the contact.
             property_address:
               type: ["string", "null"]
             technician_name:

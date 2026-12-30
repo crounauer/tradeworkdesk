@@ -113,7 +113,7 @@ interface SupabaseJobRow {
   is_active: boolean;
   created_at: string;
   updated_at: string;
-  customers?: { first_name: string; last_name: string; is_active?: boolean | null } | null;
+  customers?: { first_name: string; last_name: string; business_name?: string | null; is_active?: boolean | null } | null;
   properties?: { address_line1: string; latitude?: number | null; longitude?: number | null; postcode?: string | null } | null;
   profiles?: { full_name: string } | null;
 }
@@ -738,7 +738,7 @@ router.get("/jobs", requireAuth, requireTenant, requirePlanFeature("job_manageme
 
   let q = supabaseAdmin
     .from("jobs")
-    .select("id, job_ref, customer_id, property_id, appliance_id, assigned_technician_id, job_type, job_type_id, service_catalogue_id, visit_intent, fuel_category, status, priority, description, scheduled_date, scheduled_end_date, scheduled_time, estimated_duration, arrival_time, departure_time, customer_confirmation_status, customer_confirmed_at, customer_change_requested_at, is_active, created_at, updated_at, tenant_id, customers(first_name, last_name, is_active), properties(address_line1, address_line2, city, county, postcode, latitude, longitude), profiles(full_name)")
+    .select("id, job_ref, customer_id, property_id, appliance_id, assigned_technician_id, job_type, job_type_id, service_catalogue_id, visit_intent, fuel_category, status, priority, description, scheduled_date, scheduled_end_date, scheduled_time, estimated_duration, arrival_time, departure_time, customer_confirmation_status, customer_confirmed_at, customer_change_requested_at, is_active, created_at, updated_at, tenant_id, customers(first_name, last_name, business_name, is_active), properties(address_line1, address_line2, city, county, postcode, latitude, longitude), profiles(full_name)")
     .eq("is_active", true)
     .range(offset, offset + limit - 1);
 
@@ -812,6 +812,7 @@ router.get("/jobs", requireAuth, requireTenant, requirePlanFeature("job_manageme
   const rawMapped = withTypeNames.map((j) => ({
     ...j,
     customer_name: j.customers ? `${j.customers.first_name} ${j.customers.last_name}` : null,
+    customer_business_name: j.customers?.business_name?.trim() || null,
     customer_is_active: j.customers?.is_active ?? true,
     property_address: j.properties?.address_line1 || null,
     technician_name: j.profiles?.full_name || null,

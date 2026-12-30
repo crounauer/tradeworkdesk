@@ -632,6 +632,11 @@ export type JobListItem = JobBase & {
     property_longitude?: number | null;
     /** @nullable */
     customer_name?: string | null;
+    /**
+     * Set for business customers. customer_name is then the contact.
+     * @nullable
+     */
+    customer_business_name?: string | null;
     /** @nullable */
     property_address?: string | null;
     /** @nullable */

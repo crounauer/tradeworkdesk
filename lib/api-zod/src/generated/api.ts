@@ -151,6 +151,12 @@ export const GetDashboardResponse = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),
@@ -247,6 +253,12 @@ export const GetDashboardResponse = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),
@@ -358,6 +370,12 @@ export const GetDashboardResponse = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),
@@ -454,6 +472,12 @@ export const GetDashboardResponse = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),
@@ -947,6 +971,12 @@ export const GetPropertyResponse = zod
                 property_latitude: zod.number().nullish(),
                 property_longitude: zod.number().nullish(),
                 customer_name: zod.string().nullish(),
+                customer_business_name: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    "Set for business customers. customer_name is then the contact.",
+                  ),
                 property_address: zod.string().nullish(),
                 technician_name: zod.string().nullish(),
                 job_type_name: zod.string().nullish(),
@@ -1276,6 +1306,12 @@ export const GetApplianceResponse = zod
                 property_latitude: zod.number().nullish(),
                 property_longitude: zod.number().nullish(),
                 customer_name: zod.string().nullish(),
+                customer_business_name: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    "Set for business customers. customer_name is then the contact.",
+                  ),
                 property_address: zod.string().nullish(),
                 technician_name: zod.string().nullish(),
                 job_type_name: zod.string().nullish(),
@@ -1494,6 +1530,12 @@ export const ListJobsResponse = zod.object({
           property_latitude: zod.number().nullish(),
           property_longitude: zod.number().nullish(),
           customer_name: zod.string().nullish(),
+          customer_business_name: zod
+            .string()
+            .nullish()
+            .describe(
+              "Set for business customers. customer_name is then the contact.",
+            ),
           property_address: zod.string().nullish(),
           technician_name: zod.string().nullish(),
           job_type_name: zod.string().nullish(),
@@ -5221,6 +5263,12 @@ export const GlobalSearchResponse = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),
@@ -5367,6 +5415,12 @@ export const GetCompletedByTechnicianResponseItem = zod.object({
             property_latitude: zod.number().nullish(),
             property_longitude: zod.number().nullish(),
             customer_name: zod.string().nullish(),
+            customer_business_name: zod
+              .string()
+              .nullish()
+              .describe(
+                "Set for business customers. customer_name is then the contact.",
+              ),
             property_address: zod.string().nullish(),
             technician_name: zod.string().nullish(),
             job_type_name: zod.string().nullish(),

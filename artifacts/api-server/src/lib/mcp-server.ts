@@ -96,6 +96,7 @@ export function createMcpServer(context: McpContext): McpServer {
       instructions:
         "Look up the signed-in user's TradeWorkDesk company data. The only thing you can submit is a request for a draft invoice, " +
         "which a person must approve in TradeWorkDesk. You cannot approve requests, and nothing else can be created, changed or sent. " +
+        "When asked for an invoice for a job, use request_invoice_approval instead of writing one yourself. " +
         "Use find_customers to get a customer_id before filtering jobs or invoices by customer. " +
         UNTRUSTED_NOTICE,
     },
@@ -182,7 +183,11 @@ export function createMcpServer(context: McpContext): McpServer {
     async (input) => {
       const body = asRow(await apiGet("/jobs", input));
       return {
-        jobs: asRows(body.jobs).map((job) => pick(job, [...JOB_FIELDS, "customer_name", "property_address", "technician_name"])),
+        jobs: asRows(body.jobs).map((job) => ({
+          ...pick(job, [...JOB_FIELDS, "property_address", "technician_name"]),
+          customer_name: job.customer_business_name || job.customer_name || null,
+          ...(job.customer_business_name ? { customer_contact: job.customer_name } : {}),
+        })),
         pagination: body.pagination,
       };
     },
@@ -292,7 +297,9 @@ export function createMcpServer(context: McpContext): McpServer {
     "request_invoice_approval",
     "Request a draft invoice",
     "Prepare a draft invoice for a completed job and submit it for a person to approve in TradeWorkDesk. " +
-      "This does not create or send an invoice. Tell the user the total, any warnings, and where to review it. " +
+      "Charges come only from the time, parts and services recorded on the job. If the user mentions a charge that is not in the result, " +
+      "ask them to add it to the job in TradeWorkDesk and then request again; do not write a separate invoice. " +
+      "This does not create or send an invoice. Tell the user the lines, total, any warnings, and where to review it. " +
       "Asking again for an unchanged job returns the same request. Needs an office or finance role.",
     { job_id: id },
     async ({ job_id }) => approvalSummary(asRow(await callApi("POST", "/approval-requests/job-invoice", {}, { job_id }))),

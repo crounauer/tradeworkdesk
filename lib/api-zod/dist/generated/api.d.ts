@@ -234,6 +234,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -271,6 +272,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -292,6 +294,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -389,6 +392,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -426,6 +430,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -447,6 +452,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -575,6 +581,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -612,6 +619,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -633,6 +641,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -730,6 +739,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -767,6 +777,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -788,6 +799,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -855,6 +867,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -902,6 +915,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -960,6 +974,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -1007,6 +1022,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -1062,6 +1078,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -1109,6 +1126,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -1167,6 +1185,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -1214,6 +1233,7 @@ export declare const GetDashboardResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -2479,6 +2499,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2516,6 +2537,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -2537,6 +2559,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -2632,6 +2655,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -2727,6 +2751,7 @@ export declare const GetPropertyResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -3445,6 +3470,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -3482,6 +3508,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -3503,6 +3530,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -3551,6 +3579,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -3630,6 +3659,7 @@ export declare const GetApplianceResponse: zod.ZodIntersection<zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -3963,6 +3993,7 @@ export declare const ListJobsResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -4000,6 +4031,7 @@ export declare const ListJobsResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -4021,6 +4053,7 @@ export declare const ListJobsResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -4085,6 +4118,7 @@ export declare const ListJobsResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -4139,6 +4173,7 @@ export declare const ListJobsResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -13778,6 +13813,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -13815,6 +13851,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -13836,6 +13873,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -13941,6 +13979,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14068,6 +14107,7 @@ export declare const GlobalSearchResponse: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14335,6 +14375,7 @@ export declare const GetCompletedByTechnicianResponseItem: zod.ZodObject<{
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -14372,6 +14413,7 @@ export declare const GetCompletedByTechnicianResponseItem: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14393,6 +14435,7 @@ export declare const GetCompletedByTechnicianResponseItem: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14444,6 +14487,7 @@ export declare const GetCompletedByTechnicianResponseItem: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14495,6 +14539,7 @@ export declare const GetCompletedByTechnicianResponseItem: zod.ZodObject<{
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14597,6 +14642,7 @@ export declare const GetCompletedByTechnicianResponse: zod.ZodArray<zod.ZodObjec
         property_latitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         property_longitude: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         customer_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        customer_business_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         property_address: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         technician_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         job_type_name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -14634,6 +14680,7 @@ export declare const GetCompletedByTechnicianResponse: zod.ZodArray<zod.ZodObjec
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14655,6 +14702,7 @@ export declare const GetCompletedByTechnicianResponse: zod.ZodArray<zod.ZodObjec
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14706,6 +14754,7 @@ export declare const GetCompletedByTechnicianResponse: zod.ZodArray<zod.ZodObjec
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;
@@ -14757,6 +14806,7 @@ export declare const GetCompletedByTechnicianResponse: zod.ZodArray<zod.ZodObjec
         property_latitude?: number | null | undefined;
         property_longitude?: number | null | undefined;
         customer_name?: string | null | undefined;
+        customer_business_name?: string | null | undefined;
         property_address?: string | null | undefined;
         technician_name?: string | null | undefined;
         job_type_name?: string | null | undefined;

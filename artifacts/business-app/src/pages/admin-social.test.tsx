@@ -141,8 +141,7 @@ describe("social account connections", () => {
     expect(html).not.toContain("Connect Facebook Page");
     expect(html).not.toContain("Connect Instagram");
     expect(html).toContain("Connect Google Business");
-    expect(html).toContain("Automatic posting isn&#x27;t implemented yet.");
-    expect(html).toContain("Posts you schedule still publish at their scheduled time when Active is on.");
+    expect(html).toContain("Turn this on to automate generated suggestions for this account.");
   });
 
   it("offers one connection flow per platform when no accounts are connected", () => {

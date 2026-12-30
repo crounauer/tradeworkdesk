@@ -18,7 +18,7 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { getListApprovalRequestsQueryKey, useListApprovalRequests } from "@workspace/api-client-react";
+import { usePendingApprovals } from "@/hooks/use-pending-approvals";
 import { OfflineBanner } from "./offline-indicator";
 import { useOffline } from "@/contexts/offline-context";
 import { useOfflineReferenceDataSync } from "@/hooks/use-offline-data";
@@ -125,16 +125,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const hasJobManagement = hasFeature("job_management");
   const hasWebsiteBuilder = hasFeature("website_builder");
   const supportHref = isSuperAdmin ? "/platform/support-tickets" : "/support";
-  const approvalsParams = { status: "pending" } as const;
-  const { data: approvals } = useListApprovalRequests(approvalsParams, {
-    query: {
-      queryKey: getListApprovalRequestsQueryKey(approvalsParams),
-      enabled: !!profile && canAccessFinance && !isSuperAdmin && hasJobManagement && !isLockedOut && companySettings?.invoicing_provider !== "external",
-      staleTime: 60_000,
-      retry: false,
-    },
-  });
-  const pendingApprovals = approvals?.requests.length ?? 0;
+  const pendingApprovals = usePendingApprovals(
+    !!profile && canAccessFinance && !isSuperAdmin && hasJobManagement && !isLockedOut && companySettings?.invoicing_provider !== "external",
+  ).length;
   // ── Work: core day-to-day items ──────────────────────────────────────────
   const workNavItems = [
     ...(hasJobManagement ? [

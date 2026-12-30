@@ -23,6 +23,7 @@ import { useState, useEffect, useRef, useCallback, Suspense, lazy } from "react"
 import { createPortal } from "react-dom";
 const PropertyMapPreview = lazy(() => import("@/components/property-map-preview"));
 import { useCreateInvoice, useCreateJobInvoice, useListInvoices, type InvoiceStatus } from "@/hooks/use-invoices";
+import { usePendingApprovals } from "@/hooks/use-pending-approvals";
 import { useForm } from "react-hook-form";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -238,6 +239,7 @@ export default function JobDetail() {
     && !!billingSettings && billingSettings.invoices_enabled !== false
     && billingSettings.invoicing_provider !== "external";
   const linkedInvoiceQuery = useListInvoices({ job_id: id, type: "invoice", statuses: ["draft", "sent", "overdue", "paid"], limit: 100 }, nativeInvoicingEnabled && !!id);
+  const pendingApprovals = usePendingApprovals(nativeInvoicingEnabled);
   const createJobInvoice = useCreateJobInvoice(id);
   const [invoiceWorkflowBusy, setInvoiceWorkflowBusy] = useState(false);
   const invoiceWorkflowLock = useRef(false);
@@ -578,7 +580,11 @@ export default function JobDetail() {
   const canCreateFollowUp = !!job && isOfficeOrAdmin && (job.status === "completed" || job.status === "invoiced" || job.status === "awaiting_parts" || job.status === "requires_follow_up");
   const linkedInvoice = linkedInvoiceQuery.data?.invoices.find((doc) => doc.status === "draft")
     || linkedInvoiceQuery.data?.invoices[0];
-  const invoiceActionLabel = linkedInvoice
+  // Creating an invoice directly would make the waiting request fail, so send people to review it instead.
+  const waitingInvoice = canInvoice && !linkedInvoice
+    ? pendingApprovals.find((request) => request.preview.job_id === id)
+    : undefined;
+  const invoiceActionLabel = waitingInvoice ? "Review Invoice Request" : linkedInvoice
     ? linkedInvoice.status === "draft" ? "Update & Continue Invoice" : "View Invoice"
     : "Create Invoice";
   const handleJobInvoice = async (completeFirst = false) => {
@@ -589,6 +595,10 @@ export default function JobDetail() {
         description: !isOnline ? "Connect to the internet to create or open an invoice." : "Linked invoices could not be loaded. Please retry before creating an invoice.",
         variant: "destructive",
       });
+      return;
+    }
+    if (waitingInvoice) {
+      navigate("/approvals");
       return;
     }
     invoiceWorkflowLock.current = true;
@@ -1315,7 +1325,7 @@ export default function JobDetail() {
             <ServicesUsedSection jobId={job.id} readOnly={billingReadOnly} onChanged={() => setPricingRefresh(k => k + 1)} />
 
             {(profile?.role === "admin" || profile?.role === "office_staff") && (
-              <PricingSummarySection jobId={job.id} jobStatus={job.status} externalInvoiceId={job.external_invoice_id} externalInvoiceProvider={job.external_invoice_provider} externalInvoiceSentAt={job.external_invoice_sent_at} refreshKey={pricingRefresh} />
+              <PricingSummarySection jobId={job.id} jobStatus={job.status} externalInvoiceId={job.external_invoice_id} externalInvoiceProvider={job.external_invoice_provider} externalInvoiceSentAt={job.external_invoice_sent_at} refreshKey={pricingRefresh} waitingForApproval={!!waitingInvoice} />
             )}
 
             <PhotosSection jobId={job.id} />
@@ -2704,7 +2714,7 @@ interface AccountingIntegrationStatus {
   displayName: string;
 }
 
-function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalInvoiceProvider, externalInvoiceSentAt, refreshKey = 0 }: { jobId: string; jobStatus: string; externalInvoiceId?: string | null; externalInvoiceProvider?: string | null; externalInvoiceSentAt?: string | null; refreshKey?: number }) {
+function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalInvoiceProvider, externalInvoiceSentAt, refreshKey = 0, waitingForApproval = false }: { jobId: string; jobStatus: string; externalInvoiceId?: string | null; externalInvoiceProvider?: string | null; externalInvoiceSentAt?: string | null; refreshKey?: number; waitingForApproval?: boolean }) {
   const [summary, setSummary] = useState<InvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(jobStatus === "completed" || jobStatus === "invoiced");
@@ -3057,6 +3067,16 @@ function PricingSummarySection({ jobId, jobStatus, externalInvoiceId, externalIn
                 className="gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50"
               >
                 <ExternalLink className="w-3.5 h-3.5" /> View Invoice
+              </Button>
+            </div>
+          ) : waitingForApproval ? (
+            <div role="status" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium">An invoice for this job is waiting for your approval</p>
+                <p className="text-xs text-muted-foreground">Approve it to create the draft, or reject it to create one yourself. If you change the job first, ask for a new one.</p>
+              </div>
+              <Button size="sm" onClick={() => navigate("/approvals")} className="gap-1.5 bg-violet-600 hover:bg-violet-700 text-white">
+                <ClipboardCheck className="w-3.5 h-3.5" /> Review
               </Button>
             </div>
           ) : (

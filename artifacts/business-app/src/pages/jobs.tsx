@@ -591,7 +591,10 @@ function JobCard({
             </div>
             <h3 className="font-bold text-lg mb-1">
               {job.job_ref && <span className="text-muted-foreground font-mono text-sm mr-2">{job.job_ref}</span>}
-              {job.customer_name}
+              {job.customer_business_name || job.customer_name}
+              {job.customer_business_name && job.customer_name && (
+                <span className="ml-2 text-sm font-normal text-muted-foreground">{job.customer_name}</span>
+              )}
             </h3>
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
               <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {job.property_address}</span>
