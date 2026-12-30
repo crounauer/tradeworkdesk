@@ -22,6 +22,8 @@ import type {
   ApplianceDetail,
   ApprovalRequest,
   ApprovalRequestList,
+  ApproveAssistantConnectionBody,
+  AssistantConnectionList,
   BookingSlot,
   BreakdownReport,
   BurnerSetupRecord,
@@ -2605,6 +2607,258 @@ export const useCreateJobFromAcceptedQuote = <
   TContext
 > => {
   return useMutation(getCreateJobFromAcceptedQuoteMutationOptions(options));
+};
+
+/**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+export const getListAssistantConnectionsUrl = () => {
+  return `/api/assistant-connections`;
+};
+
+export const listAssistantConnections = async (
+  options?: RequestInit,
+): Promise<AssistantConnectionList> => {
+  return customFetch<AssistantConnectionList>(
+    getListAssistantConnectionsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAssistantConnectionsQueryKey = () => {
+  return [`/api/assistant-connections`] as const;
+};
+
+export const getListAssistantConnectionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAssistantConnections>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAssistantConnections>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAssistantConnectionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAssistantConnections>>
+  > = ({ signal }) => listAssistantConnections({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAssistantConnections>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAssistantConnectionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAssistantConnections>>
+>;
+export type ListAssistantConnectionsQueryError = ErrorType<ApiError>;
+
+/**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+
+export function useListAssistantConnections<
+  TData = Awaited<ReturnType<typeof listAssistantConnections>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAssistantConnections>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAssistantConnectionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Needed only for accounts with two-factor. Call it after the user approves and before the assistant receives the code. Assistant tokens cannot call this.
+
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export const getApproveAssistantConnectionUrl = () => {
+  return `/api/assistant-connections/approve`;
+};
+
+export const approveAssistantConnection = async (
+  approveAssistantConnectionBody: ApproveAssistantConnectionBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getApproveAssistantConnectionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(approveAssistantConnectionBody),
+  });
+};
+
+export const getApproveAssistantConnectionMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveAssistantConnection>>,
+    TError,
+    { data: BodyType<ApproveAssistantConnectionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveAssistantConnection>>,
+  TError,
+  { data: BodyType<ApproveAssistantConnectionBody> },
+  TContext
+> => {
+  const mutationKey = ["approveAssistantConnection"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveAssistantConnection>>,
+    { data: BodyType<ApproveAssistantConnectionBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return approveAssistantConnection(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveAssistantConnectionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveAssistantConnection>>
+>;
+export type ApproveAssistantConnectionMutationBody =
+  BodyType<ApproveAssistantConnectionBody>;
+export type ApproveAssistantConnectionMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export const useApproveAssistantConnection = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveAssistantConnection>>,
+    TError,
+    { data: BodyType<ApproveAssistantConnectionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof approveAssistantConnection>>,
+  TError,
+  { data: BodyType<ApproveAssistantConnectionBody> },
+  TContext
+> => {
+  return useMutation(getApproveAssistantConnectionMutationOptions(options));
+};
+
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export const getDisconnectAssistantUrl = (clientId: string) => {
+  return `/api/assistant-connections/${clientId}`;
+};
+
+export const disconnectAssistant = async (
+  clientId: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDisconnectAssistantUrl(clientId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDisconnectAssistantMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectAssistant>>,
+    TError,
+    { clientId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disconnectAssistant>>,
+  TError,
+  { clientId: string },
+  TContext
+> => {
+  const mutationKey = ["disconnectAssistant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disconnectAssistant>>,
+    { clientId: string }
+  > = (props) => {
+    const { clientId } = props ?? {};
+
+    return disconnectAssistant(clientId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisconnectAssistantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disconnectAssistant>>
+>;
+
+export type DisconnectAssistantMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export const useDisconnectAssistant = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectAssistant>>,
+    TError,
+    { clientId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disconnectAssistant>>,
+  TError,
+  { clientId: string },
+  TContext
+> => {
+  return useMutation(getDisconnectAssistantMutationOptions(options));
 };
 
 /**

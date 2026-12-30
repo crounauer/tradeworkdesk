@@ -9,6 +9,26 @@ export interface ApiError {
   error: string;
 }
 
+export interface ApproveAssistantConnectionBody {
+  /**
+   * The one-time code from the assistant's return address.
+   * @pattern ^[A-Za-z0-9_-]{16,200}$
+   */
+  code: string;
+}
+
+export interface AssistantConnection {
+  client_id: string;
+  client_name: string;
+  connected_at: string;
+  /** Assistants renew about hourly while in use. */
+  last_renewed_at: string;
+}
+
+export interface AssistantConnectionList {
+  connections: AssistantConnection[];
+}
+
 export interface RequestJobInvoiceApprovalBody {
   job_id: string;
 }

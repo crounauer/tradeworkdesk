@@ -6337,6 +6337,64 @@ export declare const CreateJobFromAcceptedQuoteBody: zod.ZodObject<{
     allow_job_clash?: boolean | undefined;
 }>;
 /**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+export declare const ListAssistantConnectionsResponse: zod.ZodObject<{
+    connections: zod.ZodArray<zod.ZodObject<{
+        client_id: zod.ZodString;
+        client_name: zod.ZodString;
+        connected_at: zod.ZodDate;
+        last_renewed_at: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        client_id: string;
+        client_name: string;
+        connected_at: Date;
+        last_renewed_at: Date;
+    }, {
+        client_id: string;
+        client_name: string;
+        connected_at: Date;
+        last_renewed_at: Date;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    connections: {
+        client_id: string;
+        client_name: string;
+        connected_at: Date;
+        last_renewed_at: Date;
+    }[];
+}, {
+    connections: {
+        client_id: string;
+        client_name: string;
+        connected_at: Date;
+        last_renewed_at: Date;
+    }[];
+}>;
+/**
+ * Needed only for accounts with two-factor. Call it after the user approves and before the assistant receives the code. Assistant tokens cannot call this.
+
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export declare const approveAssistantConnectionBodyCodeRegExp: RegExp;
+export declare const ApproveAssistantConnectionBody: zod.ZodObject<{
+    code: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    code: string;
+}, {
+    code: string;
+}>;
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export declare const DisconnectAssistantParams: zod.ZodObject<{
+    clientId: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    clientId: string;
+}, {
+    clientId: string;
+}>;
+/**
  * @summary List work waiting for approval, and recent decisions
  */
 export declare const ListApprovalRequestsQueryParams: zod.ZodObject<{

@@ -2349,6 +2349,45 @@ export const CreateJobFromAcceptedQuoteBody = zod.object({
 });
 
 /**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+export const ListAssistantConnectionsResponse = zod.object({
+  connections: zod.array(
+    zod.object({
+      client_id: zod.string(),
+      client_name: zod.string(),
+      connected_at: zod.coerce.date(),
+      last_renewed_at: zod.coerce
+        .date()
+        .describe("Assistants renew about hourly while in use."),
+    }),
+  ),
+});
+
+/**
+ * Needed only for accounts with two-factor. Call it after the user approves and before the assistant receives the code. Assistant tokens cannot call this.
+
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export const approveAssistantConnectionBodyCodeRegExp = new RegExp(
+  "^[A-Za-z0-9_-]{16,200}$",
+);
+
+export const ApproveAssistantConnectionBody = zod.object({
+  code: zod
+    .string()
+    .regex(approveAssistantConnectionBodyCodeRegExp)
+    .describe("The one-time code from the assistant's return address."),
+});
+
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export const DisconnectAssistantParams = zod.object({
+  clientId: zod.coerce.string(),
+});
+
+/**
  * @summary List work waiting for approval, and recent decisions
  */
 export const ListApprovalRequestsQueryParams = zod.object({

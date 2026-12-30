@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import express from "express";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -15,7 +15,7 @@ const tenantA = "11111111-1111-4111-8111-111111111111";
 const tenantB = "22222222-2222-4222-8222-222222222222";
 const jobId = "33333333-3333-4333-8333-333333333333";
 const customerId = "44444444-4444-4444-8444-444444444444";
-const assistant = `header.${Buffer.from(JSON.stringify({ client_id: "claude" })).toString("base64url")}.signature`;
+const assistant = "twa_claude";
 const user = (n: number, role: string, tenant_id = tenantA) => ({ id: `b0000000-0000-4000-8000-00000000000${n}`, role, tenant_id, full_name: `User ${n}` });
 const users: Record<string, ReturnType<typeof user>> = {
   office: user(1, "office_staff"), technician: user(2, "technician"), outsider: user(3, "admin", tenantB), [assistant]: user(4, "admin"),
@@ -34,6 +34,10 @@ async function start(t: TestContext) {
     job_services: [{ id: "s1", tenant_id: tenantA, job_id: jobId, service_name: "Annual service", quantity: 1, unit_price: 100 }],
     job_parts: [{ id: "p1", tenant_id: tenantA, job_id: jobId, part_name: "Filter", quantity: 2, unit_price: 10, status: "fitted" }],
     invoices: [], invoice_line_items: [], approval_requests: [], tenant_audit_log: [],
+    assistant_connections: [{
+      id: "c1", user_id: users[assistant].id, client_id: "claude", two_factor: false, access_hash: createHash("sha256").update(assistant).digest("hex"),
+      access_expires_at: "2099-01-01T00:00:00Z", revoked_at: null,
+    }],
   };
   const failures = new Set<string>();
   const originalFetch = globalThis.fetch;
@@ -49,6 +53,7 @@ async function start(t: TestContext) {
       return found ? Response.json({ id: found.id, email: "u@test.invalid" }) : Response.json({}, { status: 401 });
     }
     if (url.pathname.endsWith("/factors")) return Response.json([]);
+    if (url.pathname.startsWith("/auth/v1/admin/users/")) return Response.json({ id: url.pathname.split("/").pop(), email: "u@test.invalid" });
     if (url.pathname.endsWith("/rpc/next_invoice_number")) return Response.json("INV-0001");
 
     const table = url.pathname.split("/").pop()!;

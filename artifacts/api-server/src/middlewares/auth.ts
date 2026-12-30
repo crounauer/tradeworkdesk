@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { resetTrialUsageCredits } from "../lib/tenant-limits";
-import { isAssistantRequestAllowed, isAssistantToken } from "../lib/assistant-access";
+import { ACCESS_TOKEN_PREFIX, isAssistantRequestAllowed, isAssistantToken } from "../lib/assistant-access";
+import { findConnection, revokeConnection, type AssistantConnection } from "../lib/assistant-connections";
 
 // ---------------------------------------------------------------------------
 // PATCH: withTimeout
@@ -104,6 +105,20 @@ export interface AuthenticatedRequest extends Request {
   tenantId?: string;
   isReadOnlyMode?: boolean;
   supportTenantId?: string;
+  /** Set when an AI assistant is making the request for the user. */
+  assistantClientId?: string;
+}
+
+/** Returns null when the account no longer exists or has been banned. */
+async function loadAssistantUser(userId: string): Promise<CachedUser | null> {
+  const { data, error } = await withTimeout(supabaseAdmin.auth.admin.getUserById(userId), SUPABASE_TIMEOUT_MS, "auth.admin.getUserById");
+  if (error) {
+    if (error.status === 404) return null;
+    throw new Error(`Could not load assistant user: ${error.message}`);
+  }
+  const { user } = data;
+  if (user.banned_until && new Date(user.banned_until).getTime() > Date.now()) return null;
+  return { id: user.id, email: user.email, user_metadata: user.user_metadata };
 }
 
 export async function requireAuth(
@@ -120,14 +135,28 @@ export async function requireAuth(
 
   const token = authHeader.substring(7);
 
-  const user = await resolveTokenUser(token);
-  if (!user) {
-    res.status(401).json({ error: "Invalid or expired token" });
+  if (isAssistantToken(token) && !isAssistantRequestAllowed(req)) {
+    res.status(403).json({ error: "Assistant access is limited to the assistant endpoint" });
     return;
   }
 
-  if (isAssistantToken(token) && !isAssistantRequestAllowed(req)) {
-    res.status(403).json({ error: "Assistant access is limited to the assistant endpoint" });
+  let user: CachedUser | null;
+  let assistant: AssistantConnection | null = null;
+  if (token.startsWith(ACCESS_TOKEN_PREFIX)) {
+    try {
+      assistant = await findConnection(token);
+      user = assistant && await loadAssistantUser(assistant.user_id);
+    } catch (err) {
+      console.error("[auth]", (err as Error).message);
+      res.status(503).json({ error: "Unable to verify authentication requirements" });
+      return;
+    }
+  } else {
+    // Assistants must use our tokens. Supabase's own could be used outside this API.
+    user = isAssistantToken(token) ? null : await resolveTokenUser(token);
+  }
+  if (!user) {
+    res.status(401).json({ error: "Invalid or expired token" });
     return;
   }
 
@@ -190,8 +219,14 @@ export async function requireAuth(
   const hasVerifiedTotp = mfaEntry?.hasVerifiedTotp ?? false;
 
   if (hasVerifiedTotp) {
-    const decoded = decodeJwtPayload(token);
-    if (decoded?.aal !== "aal2") {
+    if (assistant) {
+      if (!assistant.two_factor) {
+        // Two-factor was not used to approve this connection, and that cannot change later.
+        await revokeConnection(assistant.id).catch((err: Error) => console.error("[auth]", err.message));
+        res.status(401).json({ error: "Reconnect your assistant to confirm two-factor authentication" });
+        return;
+      }
+    } else if (decodeJwtPayload(token)?.aal !== "aal2") {
       res.status(403).json({ error: "MFA verification required" });
       return;
     }
@@ -244,6 +279,7 @@ export async function requireAuth(
   }
 
   req.userId = user.id;
+  req.assistantClientId = assistant?.client_id;
   req.userRole = profile?.role || "technician";
   req.userEmail = user.email;
   req.tenantId = profile?.tenant_id || undefined;

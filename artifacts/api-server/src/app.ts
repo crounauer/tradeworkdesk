@@ -7,6 +7,7 @@ import path from "path";
 import { existsSync } from "fs";
 import router from "./routes";
 import { mcpMetadataRouter } from "./routes/mcp";
+import { assistantOAuthMetadataRouter } from "./routes/assistant-oauth";
 import { startServiceReminderScheduler } from "./lib/service-reminders";
 import { getSentry } from "./lib/sentry";
 import { withRequestContext } from "./lib/request-context";
@@ -156,7 +157,7 @@ app.get("/api/test-error", (_req: Request, res: Response, next: NextFunction) =>
   next(new Error("This is a test error for Sentry verification"));
 });
 
-app.use(mcpMetadataRouter);
+app.use(mcpMetadataRouter, assistantOAuthMetadataRouter);
 
 app.use("/api", varyByAccount);
 

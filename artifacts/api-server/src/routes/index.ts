@@ -8,6 +8,7 @@ import jobsRouter from "./jobs";
 import jobVisitsRouter from "./job-visits";
 import mcpRouter from "./mcp";
 import approvalRequestsRouter from "./approval-requests";
+import assistantOAuthRouter from "./assistant-oauth";
 import serviceRecordsRouter from "./service-records";
 import commissioningRecordsRouter from "./commissioning-records";
 import heatPumpServiceRecordsRouter from "./heat-pump-service-records";
@@ -164,6 +165,7 @@ router.use(emailCampaignsPublicRouter);
 router.use(missedCallRouter);
 router.use(missedCallPublicRouter);
 router.use(approvalRequestsRouter);
+router.use(assistantOAuthRouter);
 router.use(mcpRouter);
 if (process.env.NODE_ENV !== "production") {
   router.use(emailPreviewRouter);

@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { ApiError, Appliance, ApplianceDetail, ApprovalRequest, ApprovalRequestList, BookingSlot, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateHeatPumpCommissioningRecordBody, CreateHeatPumpServiceRecordBody, CreateInvoiceBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobFromQuoteBody, CreateJobInternalInvoiceBody, CreateJobNoteBody, CreateJobTimeEntryBody, CreateJobTypeBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, CreatedJobFromQuote, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetBookingAvailabilityParams, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, HeatPumpCommissioningRecord, HeatPumpServiceRecord, InvoiceRecord, Job, JobCompletionReport, JobDetail, JobInternalInvoiceResult, JobNote, JobTimeEntry, JobType, ListAppliancesParams, ListApprovalRequestsParams, ListCustomersParams, ListFilesParams, ListJobTypesParams, ListJobsParams, ListJobsResponse, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, RequestJobInvoiceApprovalBody, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateHeatPumpCommissioningRecordBody, UpdateHeatPumpServiceRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateJobTimeEntryBody, UpdateJobTypeBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody } from "./api.schemas";
+import type { ApiError, Appliance, ApplianceDetail, ApprovalRequest, ApprovalRequestList, ApproveAssistantConnectionBody, AssistantConnectionList, BookingSlot, BreakdownReport, BurnerSetupRecord, CombustionAnalysisRecord, CommissioningRecord, CreateApplianceBody, CreateBreakdownReportBody, CreateBurnerSetupRecordBody, CreateCombustionAnalysisRecordBody, CreateCommissioningRecordBody, CreateCustomerBody, CreateFireValveTestRecordBody, CreateHeatPumpCommissioningRecordBody, CreateHeatPumpServiceRecordBody, CreateInvoiceBody, CreateJobBody, CreateJobCompletionReportBody, CreateJobFromQuoteBody, CreateJobInternalInvoiceBody, CreateJobNoteBody, CreateJobTimeEntryBody, CreateJobTypeBody, CreateOilLineVacuumTestBody, CreateOilTankInspectionBody, CreateOilTankRiskAssessmentBody, CreatePropertyBody, CreateServiceRecordBody, CreateSignatureBody, CreatedJobFromQuote, Customer, CustomerDetail, DashboardData, FileAttachment, FileUrl, FireValveTestRecord, GetBookingAvailabilityParams, GetCompletedByTechnicianParams, GlobalSearchParams, HealthStatus, HeatPumpCommissioningRecord, HeatPumpServiceRecord, InvoiceRecord, Job, JobCompletionReport, JobDetail, JobInternalInvoiceResult, JobNote, JobTimeEntry, JobType, ListAppliancesParams, ListApprovalRequestsParams, ListCustomersParams, ListFilesParams, ListJobTypesParams, ListJobsParams, ListJobsResponse, ListPropertiesParams, OilLineVacuumTest, OilTankInspection, OilTankRiskAssessment, Profile, Property, PropertyDetail, RequestJobInvoiceApprovalBody, SearchResults, ServiceRecord, Signature, TechnicianStats, UpcomingService, UpdateApplianceBody, UpdateBreakdownReportBody, UpdateBurnerSetupRecordBody, UpdateCombustionAnalysisRecordBody, UpdateCommissioningRecordBody, UpdateCustomerBody, UpdateFireValveTestRecordBody, UpdateHeatPumpCommissioningRecordBody, UpdateHeatPumpServiceRecordBody, UpdateJobBody, UpdateJobCompletionReportBody, UpdateJobTimeEntryBody, UpdateJobTypeBody, UpdateOilLineVacuumTestBody, UpdateOilTankInspectionBody, UpdateOilTankRiskAssessmentBody, UpdateProfileBody, UpdatePropertyBody, UpdateServiceRecordBody, UploadFileBody } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -761,6 +761,84 @@ export declare const useCreateJobFromAcceptedQuote: <TError = ErrorType<ApiError
 }) => UseMutationResult<Awaited<ReturnType<typeof createJobFromAcceptedQuote>>, TError, {
     id: string;
     data: BodyType<CreateJobFromQuoteBody>;
+}, TContext>;
+/**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+export declare const getListAssistantConnectionsUrl: () => string;
+export declare const listAssistantConnections: (options?: RequestInit) => Promise<AssistantConnectionList>;
+export declare const getListAssistantConnectionsQueryKey: () => readonly ["/api/assistant-connections"];
+export declare const getListAssistantConnectionsQueryOptions: <TData = Awaited<ReturnType<typeof listAssistantConnections>>, TError = ErrorType<ApiError>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listAssistantConnections>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof listAssistantConnections>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type ListAssistantConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listAssistantConnections>>>;
+export type ListAssistantConnectionsQueryError = ErrorType<ApiError>;
+/**
+ * @summary List the AI assistants connected to the signed-in user's account
+ */
+export declare function useListAssistantConnections<TData = Awaited<ReturnType<typeof listAssistantConnections>>, TError = ErrorType<ApiError>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listAssistantConnections>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Needed only for accounts with two-factor. Call it after the user approves and before the assistant receives the code. Assistant tokens cannot call this.
+
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export declare const getApproveAssistantConnectionUrl: () => string;
+export declare const approveAssistantConnection: (approveAssistantConnectionBody: ApproveAssistantConnectionBody, options?: RequestInit) => Promise<void>;
+export declare const getApproveAssistantConnectionMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof approveAssistantConnection>>, TError, {
+        data: BodyType<ApproveAssistantConnectionBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof approveAssistantConnection>>, TError, {
+    data: BodyType<ApproveAssistantConnectionBody>;
+}, TContext>;
+export type ApproveAssistantConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof approveAssistantConnection>>>;
+export type ApproveAssistantConnectionMutationBody = BodyType<ApproveAssistantConnectionBody>;
+export type ApproveAssistantConnectionMutationError = ErrorType<ApiError>;
+/**
+ * @summary Confirm that a two-factor verified user approved an assistant's connection
+ */
+export declare const useApproveAssistantConnection: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof approveAssistantConnection>>, TError, {
+        data: BodyType<ApproveAssistantConnectionBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof approveAssistantConnection>>, TError, {
+    data: BodyType<ApproveAssistantConnectionBody>;
+}, TContext>;
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export declare const getDisconnectAssistantUrl: (clientId: string) => string;
+export declare const disconnectAssistant: (clientId: string, options?: RequestInit) => Promise<void>;
+export declare const getDisconnectAssistantMutationOptions: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof disconnectAssistant>>, TError, {
+        clientId: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof disconnectAssistant>>, TError, {
+    clientId: string;
+}, TContext>;
+export type DisconnectAssistantMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectAssistant>>>;
+export type DisconnectAssistantMutationError = ErrorType<ApiError>;
+/**
+ * @summary Disconnect an assistant from the signed-in user's account straight away
+ */
+export declare const useDisconnectAssistant: <TError = ErrorType<ApiError>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof disconnectAssistant>>, TError, {
+        clientId: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof disconnectAssistant>>, TError, {
+    clientId: string;
 }, TContext>;
 /**
  * @summary List work waiting for approval, and recent decisions

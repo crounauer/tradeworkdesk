@@ -1,0 +1,109 @@
+import { Router, type IRouter } from "express";
+import rateLimit from "express-rate-limit";
+import { ApproveAssistantConnectionBody } from "@workspace/api-zod";
+import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { tokenClaims } from "../lib/assistant-access";
+import {
+  createConnection, disconnectClient, listConnections, recordTwoFactorApproval, renewConnection,
+} from "../lib/assistant-connections";
+import { publicMcpUrl, requireMcpEnabled } from "./mcp";
+
+const REQUEST_TIMEOUT_MS = 20_000;
+const router: IRouter = Router();
+
+/** Mounted at the site root because the discovery path is fixed by RFC 8414. */
+export const assistantOAuthMetadataRouter: IRouter = Router();
+
+// Supabase signs people in and asks for approval. We issue the tokens, so an
+// assistant never holds a Supabase login that could reach the rest of the system.
+assistantOAuthMetadataRouter.get("/.well-known/oauth-authorization-server", requireMcpEnabled, (_req, res) => {
+  const { origin } = publicMcpUrl();
+  res.json({
+    issuer: origin,
+    authorization_endpoint: `${process.env.SUPABASE_URL}/auth/v1/oauth/authorize`,
+    token_endpoint: `${origin}/api/oauth/token`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    token_endpoint_auth_methods_supported: ["none"],
+    code_challenge_methods_supported: ["S256"],
+    scopes_supported: ["email"],
+  });
+});
+
+const tokenLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "temporarily_unavailable", error_description: "Too many requests. Please try again in a minute." },
+});
+
+/** Supabase checks the code, its PKCE proof, the client and the return address. */
+async function exchangeWithSupabase(fields: Record<string, string>): Promise<
+  { ok: true; userId: string; clientId: string } | { ok: false; status: number; body: Record<string, unknown> }
+> {
+  const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "authorization_code", ...fields }).toString(),
+    redirect: "error",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  const body = await response.json() as Record<string, unknown>;
+  if (!response.ok) return { ok: false, status: response.status, body };
+  // Straight from Supabase, so the claims can be trusted. The login itself is dropped here.
+  const claims = typeof body.access_token === "string" ? tokenClaims(body.access_token) : null;
+  if (typeof claims?.sub !== "string" || claims.client_id !== fields.client_id) throw new Error("unexpected token from Supabase");
+  return { ok: true, userId: claims.sub, clientId: fields.client_id };
+}
+
+router.post("/oauth/token", requireMcpEnabled, tokenLimiter, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const input = (req.body ?? {}) as Record<string, unknown>;
+  const field = (name: string) => (typeof input[name] === "string" ? input[name] as string : "");
+  const clientId = field("client_id");
+  if (!clientId) { res.status(400).json({ error: "invalid_request", error_description: "client_id is required" }); return; }
+
+  try {
+    if (field("grant_type") === "refresh_token") {
+      const tokens = await renewConnection(field("refresh_token"), clientId);
+      if (!tokens) { res.status(400).json({ error: "invalid_grant" }); return; }
+      res.json(tokens);
+      return;
+    }
+    if (field("grant_type") !== "authorization_code") { res.status(400).json({ error: "unsupported_grant_type" }); return; }
+
+    const code = field("code");
+    const verifier = field("code_verifier");
+    if (!code || !verifier) { res.status(400).json({ error: "invalid_request", error_description: "code and code_verifier are required" }); return; }
+    const optional = Object.fromEntries(["redirect_uri", "resource"].map((name) => [name, field(name)]).filter(([, value]) => value));
+    const exchanged = await exchangeWithSupabase({ code, code_verifier: verifier, client_id: clientId, ...optional });
+    if (!exchanged.ok) { res.status(exchanged.status).json(exchanged.body); return; }
+    res.json(await createConnection({ userId: exchanged.userId, clientId: exchanged.clientId, code }));
+  } catch (error) {
+    console.error("[assistant-oauth] token request failed:", (error as Error).message);
+    res.status(503).json({ error: "temporarily_unavailable" });
+  }
+});
+
+router.post("/assistant-connections/approve", requireMcpEnabled, requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const parsed = ApproveAssistantConnectionBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "A valid code is required" }); return; }
+  if (tokenClaims((req.headers.authorization || "").replace(/^Bearer /, ""))?.aal !== "aal2") {
+    res.status(403).json({ error: "Two-factor verification required" });
+    return;
+  }
+  await recordTwoFactorApproval(req.userId!, parsed.data.code);
+  res.status(204).send();
+});
+
+router.get("/assistant-connections", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  res.set("Cache-Control", "private, no-store").json({ connections: await listConnections(req.userId!) });
+});
+
+router.delete("/assistant-connections/:clientId", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  await disconnectClient(req.userId!, String(req.params.clientId));
+  res.status(204).send();
+});
+
+export default router;

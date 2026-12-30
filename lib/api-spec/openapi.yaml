@@ -815,6 +815,83 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /assistant-connections:
+    get:
+      operationId: listAssistantConnections
+      tags: [auth]
+      summary: List the AI assistants connected to the signed-in user's account
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Connected assistants, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantConnectionList"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /assistant-connections/approve:
+    post:
+      operationId: approveAssistantConnection
+      tags: [auth]
+      summary: Confirm that a two-factor verified user approved an assistant's connection
+      description: >
+        Needed only for accounts with two-factor. Call it after the user
+        approves and before the assistant receives the code. Assistant tokens
+        cannot call this.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveAssistantConnectionBody"
+      responses:
+        "204":
+          description: Recorded
+        "400":
+          description: Invalid code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The session has not been verified with two-factor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /assistant-connections/{clientId}:
+    delete:
+      operationId: disconnectAssistant
+      tags: [auth]
+      summary: Disconnect an assistant from the signed-in user's account straight away
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Disconnected
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /approval-requests:
     get:
       operationId: listApprovalRequests
@@ -2475,6 +2552,36 @@ components:
       properties:
         error:
           type: string
+
+    ApproveAssistantConnectionBody:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{16,200}$"
+          description: The one-time code from the assistant's return address.
+
+    AssistantConnection:
+      type: object
+      required: [client_id, client_name, connected_at, last_renewed_at]
+      properties:
+        client_id: { type: string }
+        client_name: { type: string }
+        connected_at: { type: string, format: date-time }
+        last_renewed_at:
+          type: string
+          format: date-time
+          description: Assistants renew about hourly while in use.
+
+    AssistantConnectionList:
+      type: object
+      required: [connections]
+      properties:
+        connections:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantConnection"
 
     RequestJobInvoiceApprovalBody:
       type: object

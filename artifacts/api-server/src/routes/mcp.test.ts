@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import express from "express";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -29,8 +30,10 @@ const users: Record<string, { id: string; role: string; tenant_id: string | null
   busy: { id: "a0000000-0000-4000-8000-000000000006", role: "admin", tenant_id: tenantA },
 };
 
-/** Supabase marks tokens issued to an assistant with a client_id claim. */
-const assistantToken = `header.${Buffer.from(JSON.stringify({ client_id: "assistant" })).toString("base64url")}.signature`;
+const assistantToken = "twa_test-assistant";
+/** Supabase marks tokens it issues to an assistant with a client_id claim. We must not accept those. */
+const supabaseAssistantToken = `header.${Buffer.from(JSON.stringify({ client_id: "assistant" })).toString("base64url")}.signature`;
+users[supabaseAssistantToken] = { id: "a0000000-0000-4000-8000-000000000008", role: "admin", tenant_id: tenantA };
 users[assistantToken] = { id: "a0000000-0000-4000-8000-000000000007", role: "office_staff", tenant_id: tenantA };
 
 const tables: Record<string, Record<string, unknown>[]> = {
@@ -68,6 +71,13 @@ async function start(t: TestContext, env: { tenants?: string; disabled?: string 
       return user
         ? Response.json({ id: user.id, email: "user@test.invalid", user_metadata: {} })
         : Response.json({ message: "invalid" }, { status: 401 });
+    }
+    if (url.pathname.endsWith("/assistant_connections")) {
+      const known = url.searchParams.get("access_hash") === `eq.${createHash("sha256").update(assistantToken).digest("hex")}`;
+      return Response.json(known ? [{ id: "connection", user_id: users[assistantToken].id, client_id: "assistant", two_factor: false }] : []);
+    }
+    if (url.pathname.startsWith("/auth/v1/admin/users/") && !url.pathname.endsWith("/factors")) {
+      return Response.json({ id: url.pathname.split("/").pop(), email: "user@test.invalid", user_metadata: {} });
     }
     if (url.pathname.endsWith("/factors")) {
       const user = Object.values(users).find((candidate) => url.pathname.includes(candidate.id));
@@ -212,7 +222,7 @@ test("MCP rejects malformed input before it reaches the database filter", async 
 });
 
 test("an assistant token works through MCP but nowhere else", async (t) => {
-  const { connect, origin, dbCalls } = await start(t);
+  const { connect, origin, dbCalls, post } = await start(t);
   const { call } = await connect(assistantToken);
   assert.equal((await call("get_job", { job_id: jobId })).isError, false);
 
@@ -226,6 +236,8 @@ test("an assistant token works through MCP but nowhere else", async (t) => {
   }
   assert.equal((await direct(`/jobs/${jobId}`, { method: "DELETE" })).status, 403);
   assert.equal(dbCalls.length, 0);
+  assert.equal((await post(supabaseAssistantToken, listTools)).status, 401, "assistants must use our tokens, not Supabase's");
+  assert.equal((await post("twa_unknown", listTools)).status, 401);
 });
 
 test("MCP tells assistants where to sign in, only while it is switched on", async (t) => {
@@ -239,7 +251,7 @@ test("MCP tells assistants where to sign in, only while it is switched on", asyn
     );
     const metadata = await (await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`)).json() as Record<string, unknown>;
     assert.equal(metadata.resource, "https://www.tradeworkdesk.co.uk/api/mcp");
-    assert.deepEqual(metadata.authorization_servers, ["https://mcp-test.invalid/auth/v1"]);
+    assert.deepEqual(metadata.authorization_servers, ["https://www.tradeworkdesk.co.uk"]);
   });
   await t.test("off", async (t) => {
     const { origin } = await start(t, { tenants: "" });

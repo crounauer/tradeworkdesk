@@ -12,22 +12,25 @@ const adapterSecret = randomBytes(32).toString("hex");
 
 export const adapterHeaders: Readonly<Record<string, string>> = { [ADAPTER_HEADER]: adapterSecret };
 
-/** Supabase puts client_id only in tokens issued to OAuth clients. Verify the token before relying on this. */
-export function assistantClientId(token: string): string | null {
+/** Reads a token without checking it. Verify the token before relying on this. */
+export function tokenClaims(token: string): Record<string, unknown> | null {
   try {
     const payload: unknown = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
-    const clientId = payload && typeof payload === "object" ? (payload as Record<string, unknown>).client_id : null;
-    return clientId ? String(clientId) : null;
+    return payload && typeof payload === "object" ? payload as Record<string, unknown> : null;
   } catch {
     return null;
   }
 }
 
+/** Marks the tokens we issue to assistants. */
+export const ACCESS_TOKEN_PREFIX = "twa_";
+
+/** True for our own tokens, and for Supabase's, which carry client_id only when issued to an OAuth client. */
 export function isAssistantToken(token: string): boolean {
-  return assistantClientId(token) !== null;
+  return token.startsWith(ACCESS_TOKEN_PREFIX) || !!tokenClaims(token)?.client_id;
 }
 
-/** Assistant tokens carry the user's full identity, so they are limited to the MCP endpoint and the calls its tools make. */
+/** Assistant tokens act as the user, so they are limited to the MCP endpoint and the calls its tools make. */
 export function isAssistantRequestAllowed(req: Request): boolean {
   const path = req.originalUrl.split("?")[0];
   if (path === MCP_PATH) return true;

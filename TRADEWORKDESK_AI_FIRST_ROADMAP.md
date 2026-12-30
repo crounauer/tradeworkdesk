@@ -96,13 +96,15 @@ Give each tool a narrow input schema, bounded results, clear side-effect descrip
 - Results contain only named fields. Notes, files, phone numbers, email addresses, and property access details are left out.
 - `MCP_TENANT_IDS` selects the pilot tenants and switches the server off when empty. `MCP_DISABLED_TOOLS` switches off single tools.
 - Assistants sign in through Supabase's OAuth server. Users approve access at `/oauth/consent` and disconnect from My Account.
-- Supabase OAuth tokens carry the user's full identity. The API therefore accepts them only at `/api/mcp`, and migration `0195` blocks them from the database and storage APIs.
-- Accounts with two-factor authentication are refused, because OAuth tokens never count as two-factor verified. Supporting them needs a separate design.
+- Supabase handles sign-in and approval, then our `/api/oauth/token` swaps the result for our own token and discards Supabase's login. Our tokens are stored as hashes (`assistant_connections`, migration `0198`), work only at `/api/mcp`, last an hour, and renew for up to 60 days between uses. Signing out of the web app does not end them; disconnecting in My Account does, straight away.
+- The API refuses tokens Supabase issues to OAuth clients. Migration `0195` still blocks them from the database and storage APIs, in case an assistant exchanges a code with Supabase directly.
+- An account with two-factor is refused unless a two-factor verified session approved that exact connection. The approval page registers the one-time code (`assistant_approvals`) before the assistant receives it. Matching on user or time instead would let someone with only the password connect alongside a genuine approval. Turning on two-factor after connecting means reconnecting.
+- Register assistants in Supabase as public clients. Client secrets are not supported.
 
 To switch it on, in this order:
 
 1. Deploy the API and frontend.
-2. Run `supabase/migrations/0195_block_oauth_client_data_access.sql` in the Supabase SQL Editor.
+2. Run migrations `0195` to `0198` in the Supabase SQL Editor, in order.
 3. In Supabase, under Authentication > OAuth Server, enable the server and set the authorization path to `/oauth/consent`. Keep dynamic client registration off.
 4. Register each approved assistant there as an OAuth client, using the callback URL that assistant provides.
 5. Set `MCP_TENANT_IDS` on Fly to the pilot tenant IDs, then connect the assistant to `https://www.tradeworkdesk.co.uk/api/mcp`.

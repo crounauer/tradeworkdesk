@@ -15,7 +15,7 @@ function envList(name: string): Set<string> {
 }
 
 /** MCP_TENANT_IDS is both the pilot allowlist and the kill switch: when empty, the endpoint does not exist. */
-function requireMcpEnabled(_req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export function requireMcpEnabled(_req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   if (envList("MCP_TENANT_IDS").size === 0) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -23,7 +23,7 @@ function requireMcpEnabled(_req: AuthenticatedRequest, res: Response, next: Next
   next();
 }
 
-function publicMcpUrl(): URL {
+export function publicMcpUrl(): URL {
   return new URL(process.env.MCP_PUBLIC_URL || "https://www.tradeworkdesk.co.uk/api/mcp");
 }
 
@@ -94,7 +94,7 @@ router.post(
 mcpMetadataRouter.get([METADATA_PATH, `${METADATA_PATH}/api/mcp`], requireMcpEnabled, (_req, res) => {
   res.json({
     resource: publicMcpUrl().href,
-    authorization_servers: [`${process.env.SUPABASE_URL}/auth/v1`],
+    authorization_servers: [publicMcpUrl().origin],
     bearer_methods_supported: ["header"],
     scopes_supported: ["email"],
     resource_name: "TradeWorkDesk",

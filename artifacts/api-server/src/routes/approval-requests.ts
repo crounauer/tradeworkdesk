@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { ListApprovalRequestsQueryParams, RequestJobInvoiceApprovalBody } from "@workspace/api-zod";
 import type { AuthenticatedRequest } from "../middlewares/auth";
-import { assistantClientId } from "../lib/assistant-access";
 import { getCustomerDisplayName } from "../lib/invoice-pdf-data";
 import { supabaseAdmin } from "../lib/supabase";
 import { loadInvoiceableJob, prepareJobInvoice, protect, saveJobInvoice, type JobInvoicePlan } from "./invoices";
@@ -242,7 +241,7 @@ router.post("/approval-requests/job-invoice", ...protect, async (req: Authentica
       preview: prepared.preview,
       fingerprint: prepared.fingerprint,
       requested_by: req.userId,
-      requested_client_id: assistantClientId((req.headers.authorization || "").replace(/^Bearer /, "")),
+      requested_client_id: req.assistantClientId ?? null,
       expires_at: new Date(Date.now() + EXPIRY_DAYS * 86_400_000).toISOString(),
     })
     .select("*")
