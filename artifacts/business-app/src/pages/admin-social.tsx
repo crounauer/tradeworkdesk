@@ -982,6 +982,11 @@ function CreatePostDialog({
                 );
               })}
             </div>
+            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+              <span className="font-medium text-foreground">Business Post:</span> a general update about your business; add a link if you like.
+              {" "}
+              <span className="font-medium text-foreground">Website Promotion:</span> promotes a selected published page and adds tracking to its link.
+            </p>
             {!canUseWebsitePromotion && websitePromotionMessage && (
               <p className="text-xs text-muted-foreground mt-2">{websitePromotionMessage}</p>
             )}
