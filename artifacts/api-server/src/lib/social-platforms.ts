@@ -894,6 +894,7 @@ async function postToGoogleBusiness(
   const postBody: Record<string, unknown> = {
     languageCode: "en-GB",
     summary: post.content,
+    topicType: "STANDARD",
   };
 
   if (post.link_url) {
