@@ -253,7 +253,14 @@ test("tenant suggestions respect privacy and auto-post approval settings", async
     if (table === "customers") {
       return Response.json([{ id: "customer-1", first_name: "Geoff", last_name: "Catto", city: "Ellon" }]);
     }
-    if (table === "file_attachments") return Response.json([]);
+    if (table === "file_attachments") {
+      assert.equal(url.searchParams.get("entity_type"), "eq.job");
+      assert.equal(url.searchParams.get("entity_id"), "in.(job-1)");
+      return Response.json([
+        { entity_id: "job-1", storage_path: "job/job-1/completed-work.jpg" },
+        { entity_id: "job-1", storage_path: "job/job-1/work-in-progress.jpg" },
+      ]);
+    }
     if (table === "ai_usage_log") return new Response(null, { status: 201 });
     assert.fail(`Unexpected API request: ${url.pathname}`);
   });
@@ -301,6 +308,9 @@ test("tenant suggestions respect privacy and auto-post approval settings", async
   assert.equal(insertedSuggestions.length, 2);
   assert.ok(insertedSuggestions.every((row) => row.status === "pending" && row.generation_credits_used === 10));
   assert.deepEqual(insertedSuggestions.map((row) => row.credits_used), [5, 5]);
+  assert.ok(insertedSuggestions.every((row) =>
+    String(row.image_url).includes("/storage/v1/object/public/service-photos/job/job-1/"),
+  ));
   assert.equal(replacedPendingSuggestions, true);
   assert.equal(handledAutoPostSuggestions, true);
   assert.deepEqual(body.autoPost, {
@@ -487,4 +497,64 @@ test("saved suggestions can be loaded after a page reload", async (t) => {
   }]);
   assert.equal(body.credits.creditsUsed, 10);
   assert.equal(body.credits.creditsRemaining, 90);
+});
+
+test("job image library paginates all tenant job photos", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const app = express();
+  app.use((req, _res, next) => {
+    Object.assign(req, { tenantId: "tenant-1", userId: "user-1", userRole: "admin" });
+    next();
+  });
+
+  const route = router.stack.find((layer) => layer.route?.path === "/admin/social/job-images")?.route;
+  assert.ok(route);
+  app.get("/admin/social/job-images", route.stack.at(-1)!.handle);
+
+  t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1") return originalFetch(input, init);
+    assert.equal(url.hostname, "social-suggestions-test.invalid");
+
+    if (url.pathname.startsWith("/storage/v1/object/sign/service-photos/")) {
+      return Response.json({ signedURL: `/signed${url.pathname}` });
+    }
+    if (url.pathname.endsWith("/rest/v1/file_attachments")) {
+      assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
+      assert.equal(url.searchParams.get("entity_type"), "eq.job");
+      assert.equal(url.searchParams.get("offset"), "0");
+      assert.equal(url.searchParams.get("limit"), "61");
+      return Response.json(Array.from({ length: 61 }, (_, index) => ({
+        id: `photo-${index}`,
+        entity_id: "job-1",
+        file_name: `photo-${index}.jpg`,
+        file_type: "image/jpeg",
+        storage_path: `job/job-1/photo-${index}.jpg`,
+        created_at: "2026-12-31T00:00:00.000Z",
+      })));
+    }
+    if (url.pathname.endsWith("/rest/v1/jobs")) {
+      assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-1");
+      return Response.json([{ id: "job-1", job_ref: "JOB-1" }]);
+    }
+    assert.fail(`Unexpected API request: ${url.pathname}`);
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/admin/social/job-images?limit=60&offset=0`);
+  assert.equal(response.status, 200, await response.clone().text());
+  const body = await response.json() as {
+    images: Array<{ jobId: string | null; jobRef: string | null }>;
+    hasMore: boolean;
+    nextOffset: number | null;
+  };
+  assert.equal(body.images.length, 60);
+  assert.equal(body.hasMore, true);
+  assert.equal(body.nextOffset, 60);
+  assert.ok(body.images.every((image) => image.jobId === "job-1" && image.jobRef === "JOB-1"));
 });

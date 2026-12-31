@@ -339,6 +339,8 @@ type SocialJobImage = {
 
 type SocialJobImagesResponse = {
   images: SocialJobImage[];
+  hasMore: boolean;
+  nextOffset: number | null;
 };
 
 function getPlatformBadge(platform: string) {
@@ -513,6 +515,8 @@ function CreatePostDialog({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [jobImagePickerOpen, setJobImagePickerOpen] = useState(false);
   const [selectedJobImageId, setSelectedJobImageId] = useState("");
+  const [jobImageOffset, setJobImageOffset] = useState(0);
+  const [socialJobImages, setSocialJobImages] = useState<SocialJobImage[]>([]);
   const [previewImageUrl, setPreviewImageUrl] = useState("");
   const [previewFallbackTried, setPreviewFallbackTried] = useState(false);
   const [previewFailed, setPreviewFailed] = useState(false);
@@ -591,13 +595,22 @@ function CreatePostDialog({
   });
 
   const { data: socialJobImagesData, isLoading: socialJobImagesLoading } = useQuery<SocialJobImagesResponse>({
-    queryKey: ["social-job-images"],
-    queryFn: () => apiFetch("/admin/social/job-images"),
+    queryKey: ["social-job-images", jobImageOffset],
+    queryFn: () => apiFetch(`/admin/social/job-images?limit=60&offset=${jobImageOffset}`),
     enabled: open && jobImagePickerOpen,
   });
 
+  useEffect(() => {
+    if (!jobImagePickerOpen || !socialJobImagesData) return;
+    setSocialJobImages((current) => {
+      const next = jobImageOffset === 0 ? [] : current;
+      const byId = new Map(next.map((image) => [image.id, image]));
+      for (const image of socialJobImagesData.images) byId.set(image.id, image);
+      return Array.from(byId.values());
+    });
+  }, [jobImageOffset, jobImagePickerOpen, socialJobImagesData]);
+
   const websitePages = websitePagesData?.pages || [];
-  const socialJobImages = socialJobImagesData?.images || [];
   const selectedPage = websitePages.find((p) => p.id === websitePageId) || null;
   const selectedJobImage = socialJobImages.find((img) => img.id === selectedJobImageId) || null;
   const effectiveLinkPreview = selectedPage?.pageUrl || "";
@@ -1146,7 +1159,18 @@ function CreatePostDialog({
               >
                 {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
               </Button>
-              <Dialog open={jobImagePickerOpen} onOpenChange={(nextOpen) => { setJobImagePickerOpen(nextOpen); if (!nextOpen) setSelectedJobImageId(""); }}>
+              <Dialog
+                open={jobImagePickerOpen}
+                onOpenChange={(nextOpen) => {
+                  setJobImagePickerOpen(nextOpen);
+                  if (nextOpen) {
+                    setJobImageOffset(0);
+                    setSocialJobImages([]);
+                  } else {
+                    setSelectedJobImageId("");
+                  }
+                }}
+              >
                 <DialogTrigger asChild>
                   <Button type="button" variant="outline" size="sm" title="Use an image uploaded to a job">
                     <ImageIcon className="w-4 h-4" />
@@ -1194,6 +1218,23 @@ function CreatePostDialog({
                           );
                         })}
                       </div>
+                      {socialJobImagesData?.hasMore && (
+                        <div className="flex justify-center pt-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={socialJobImagesLoading}
+                            onClick={() => {
+                              if (socialJobImagesData.nextOffset != null) {
+                                setJobImageOffset(socialJobImagesData.nextOffset);
+                              }
+                            }}
+                          >
+                            {socialJobImagesLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                            Load more job images
+                          </Button>
+                        </div>
+                      )}
                     </>
                   )}
 
@@ -2514,12 +2555,12 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     {suggestion.creditValueGbp != null && ` · approx. ${GBP_FORMATTER.format(suggestion.creditValueGbp)} value`}
                   </p>
                 )}
-                {suggestion.platform === "instagram" && (
-                  suggestion.imageUrl ? (
-                    <div className="mb-3">
-                      <PostImageThumbnail imageUrl={suggestion.imageUrl} />
-                    </div>
-                  ) : (
+                {suggestion.imageUrl ? (
+                  <div className="mb-3">
+                    <PostImageThumbnail imageUrl={suggestion.imageUrl} />
+                  </div>
+                ) : (
+                  suggestion.platform === "instagram" && (
                     <p className="text-sm text-muted-foreground mb-3">
                       Instagram requires a JPEG image. Use Edit &amp; Publish or Schedule to add one.
                     </p>
@@ -2535,7 +2576,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     initialSuggestionId={suggestion.id}
                     initialContent={suggestion.content}
                     initialPlatform={suggestion.platform}
-                    initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
+                    initialImageUrl={suggestion.imageUrl}
                     dialogTitle="Review and edit suggestion"
                     triggerButton={
                       <Button size="sm" variant="outline">
@@ -2553,7 +2594,7 @@ function SuggestionsTab({ aiHelper }: { aiHelper?: AiHelperCreditSummary }) {
                     initialSuggestionId={suggestion.id}
                     initialContent={suggestion.content}
                     initialPlatform={suggestion.platform}
-                    initialImageUrl={suggestion.platform === "instagram" ? suggestion.imageUrl : undefined}
+                    initialImageUrl={suggestion.imageUrl}
                     initialScheduled={true}
                     dialogTitle="Review and edit suggestion"
                     triggerButton={

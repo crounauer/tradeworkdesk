@@ -55,6 +55,7 @@ async function runDailySuggestions(): Promise<void> {
         .from("file_attachments")
         .select("storage_path")
         .eq("tenant_id", tenantId)
+        .eq("entity_type", "job")
         .like("file_type", "image/%")
         .order("created_at", { ascending: false })
         .limit(10);

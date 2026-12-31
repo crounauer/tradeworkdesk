@@ -3849,23 +3849,33 @@ router.post(
         focusPrompt,
       });
 
-      // Attach a recent gallery photo to each suggestion
-      const photoRows = isPlatformScope
+      const recentJobIds = (recentJobs ?? []).map((job) => String(job.id || "")).filter(Boolean);
+      const photoRows = isPlatformScope || recentJobIds.length === 0
         ? []
         : (await supabaseAdmin
           .from("file_attachments")
-          .select("storage_path")
+          .select("entity_id, storage_path")
           .eq("tenant_id", tenantId)
-          .like("file_type", "image/%")
+          .eq("entity_type", "job")
+          .in("entity_id", recentJobIds)
+          .ilike("file_type", "image/%")
           .order("created_at", { ascending: false })
-          .limit(10)).data;
+          .limit(100)).data;
 
-      const photoUrls = (photoRows ?? []).flatMap((p) => {
+      const photoUrlsByJobId = new Map<string, string[]>();
+      for (const photo of photoRows ?? []) {
+        const jobId = String((photo as { entity_id?: string | null }).entity_id || "").trim();
+        const storagePath = String((photo as { storage_path?: string | null }).storage_path || "").trim();
+        if (!jobId || !storagePath) continue;
         const { data } = supabaseAdmin.storage
           .from("service-photos")
-          .getPublicUrl((p as { storage_path: string }).storage_path);
-        return data.publicUrl ? [data.publicUrl] : [];
-      });
+          .getPublicUrl(storagePath);
+        if (!data.publicUrl) continue;
+        const urls = photoUrlsByJobId.get(jobId) || [];
+        urls.push(data.publicUrl);
+        photoUrlsByJobId.set(jobId, urls);
+      }
+      const allJobPhotoUrls = Array.from(photoUrlsByJobId.values()).flat();
 
       const creditsUsed = !isPlatformScope && suggestions.length > 0
         ? AI_HELPER_CONTENT_CREDIT_COST
@@ -3888,14 +3898,21 @@ router.post(
         credits.bundlePrice ?? Number.NaN,
       );
       const generationId = crypto.randomUUID();
-      const suggestionsWithAssets = suggestions.map((suggestion, index) => ({
-        ...suggestion,
-        ...(photoUrls.length > 0
-          ? { imageUrl: photoUrls[Math.floor(Math.random() * photoUrls.length)] }
-          : {}),
-        creditsUsed: creditShares[index] ?? 0,
-        ...(creditValuesGbp[index] == null ? {} : { creditValueGbp: creditValuesGbp[index] }),
-      }));
+      const suggestionsWithAssets = suggestions.map((suggestion, index) => {
+        const sourceJobId = suggestion.entityId.startsWith("job-")
+          ? suggestion.entityId.slice("job-".length)
+          : "";
+        const sourceJobPhotos = photoUrlsByJobId.get(sourceJobId) || [];
+        const availablePhotos = sourceJobPhotos.length > 0 ? sourceJobPhotos : allJobPhotoUrls;
+        return {
+          ...suggestion,
+          ...(availablePhotos.length > 0
+            ? { imageUrl: availablePhotos[index % availablePhotos.length] }
+            : {}),
+          creditsUsed: creditShares[index] ?? 0,
+          ...(creditValuesGbp[index] == null ? {} : { creditValueGbp: creditValuesGbp[index] }),
+        };
+      });
       const rowsToInsert = suggestionsWithAssets.map((suggestion, index) => ({
         tenant_id: isPlatformScope ? null : tenantId,
         is_platform_scope: isPlatformScope,
@@ -4287,7 +4304,12 @@ router.get(
       return;
     }
 
-    const limit = Math.min(120, Math.max(1, Number(req.query.limit || 60)));
+    const limit = Math.min(60, Math.max(1, Number(req.query.limit || 60)));
+    const offset = Math.max(0, Math.floor(Number(req.query.offset || 0)));
+    if (!Number.isFinite(offset)) {
+      res.status(400).json({ error: "offset must be a non-negative number" });
+      return;
+    }
 
     const { data: attachments, error } = await supabaseAdmin
       .from("file_attachments")
@@ -4296,20 +4318,21 @@ router.get(
       .eq("entity_type", "job")
       .ilike("file_type", "image/%")
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit);
 
     if (error) {
       res.status(500).json({ error: "Failed to load job images" });
       return;
     }
 
-    const rows = (attachments || []) as Array<{
+    const rows = ((attachments || []) as Array<{
       id: string;
       entity_id: string | null;
       file_name: string | null;
       storage_path: string | null;
       created_at: string | null;
-    }>;
+    }>).slice(0, limit);
+    const hasMore = (attachments || []).length > limit;
 
     const jobIds = Array.from(new Set(rows.map((row) => String(row.entity_id || "")).filter(Boolean)));
     const { data: jobs } = jobIds.length > 0
@@ -4350,7 +4373,11 @@ router.get(
         createdAt: string | null;
       } => Boolean(row));
 
-    res.json({ images });
+    res.json({
+      images,
+      hasMore,
+      nextOffset: hasMore ? offset + limit : null,
+    });
   },
 );
 

@@ -22,7 +22,7 @@ vi.mock("@tanstack/react-query", () => ({
       ? {
         suggestions: [
           { id: "suggestion-1", platform: "instagram", content: "Instagram suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5, creditValueGbp: 0.05 },
-          { id: "suggestion-2", platform: "facebook", content: "Facebook suggestion", entityType: "article", creditsUsed: 5, creditValueGbp: 0.05 },
+          { id: "suggestion-2", platform: "facebook", content: "Facebook suggestion", entityType: "article", imageUrl: state.imageUrl, creditsUsed: 5, creditValueGbp: 0.05 },
         ],
         credits: { ...state.aiHelper, creditsUsed: 10 },
       }
@@ -94,7 +94,7 @@ describe("Instagram suggestions", () => {
 
     expect(checkbox).toBeDefined();
     expect(checkbox).not.toContain("disabled");
-    expect(html).toContain("https://images.example/photo.jpg");
+    expect(html.match(/https:\/\/images\.example\/photo\.jpg/g)).toHaveLength(2);
   });
 
   it("disables generation and links to billing when the balance is below the batch cost", () => {
