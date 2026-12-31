@@ -4,6 +4,11 @@ export type GoogleBusinessLocation = {
   locationName: string;
 };
 
+type GoogleBusinessAccount = {
+  name?: string;
+  type?: string;
+};
+
 async function getGoogleJson<T>(url: URL, accessToken: string): Promise<T> {
   const response = await fetch(url, {
     headers: {
@@ -19,24 +24,59 @@ async function getGoogleJson<T>(url: URL, accessToken: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function fetchGoogleBusinessAccounts(accessToken: string): Promise<GoogleBusinessAccount[]> {
+  const accounts = new Map<string, GoogleBusinessAccount>();
+  const pendingParents: Array<string | undefined> = [undefined];
+  const visitedParents = new Set<string>();
+
+  while (pendingParents.length > 0) {
+    const parentAccount = pendingParents.shift();
+    const visitedKey = parentAccount || "-";
+    if (visitedParents.has(visitedKey)) continue;
+    visitedParents.add(visitedKey);
+
+    let accountPageToken: string | undefined;
+    do {
+      const accountsUrl = new URL("https://mybusinessaccountmanagement.googleapis.com/v1/accounts");
+      accountsUrl.searchParams.set("pageSize", "20");
+      if (parentAccount) accountsUrl.searchParams.set("parentAccount", parentAccount);
+      if (accountPageToken) accountsUrl.searchParams.set("pageToken", accountPageToken);
+
+      const accountsPage = await getGoogleJson<{
+        accounts?: GoogleBusinessAccount[];
+        nextPageToken?: string;
+      }>(accountsUrl, accessToken);
+
+      for (const account of accountsPage.accounts || []) {
+        const accountName = String(account.name || "").trim();
+        if (!/^accounts\/[^/]+$/.test(accountName)) continue;
+        accounts.set(accountName, account);
+        if (account.type === "ORGANIZATION" || account.type === "USER_GROUP") {
+          pendingParents.push(accountName);
+        }
+      }
+      accountPageToken = accountsPage.nextPageToken;
+    } while (accountPageToken);
+  }
+
+  return Array.from(accounts.values());
+}
+
+function googleLocationId(resourceName: string): string {
+  const value = resourceName.trim();
+  const currentMatch = value.match(/^locations\/([^/]+)$/);
+  if (currentMatch) return currentMatch[1];
+
+  const legacyMatch = value.match(/^accounts\/[^/]+\/locations\/([^/]+)$/);
+  if (legacyMatch) return legacyMatch[1];
+
+  throw new Error("Google Business Information API returned an unrecognized location name");
+}
+
 export async function fetchGoogleBusinessLocations(accessToken: string): Promise<GoogleBusinessLocation[]> {
-  const accounts: Array<{ name?: string }> = [];
-  let accountPageToken: string | undefined;
+  const accounts = await fetchGoogleBusinessAccounts(accessToken);
 
-  do {
-    const accountsUrl = new URL("https://mybusinessaccountmanagement.googleapis.com/v1/accounts");
-    accountsUrl.searchParams.set("pageSize", "20");
-    if (accountPageToken) accountsUrl.searchParams.set("pageToken", accountPageToken);
-
-    const accountsPage = await getGoogleJson<{
-      accounts?: Array<{ name?: string }>;
-      nextPageToken?: string;
-    }>(accountsUrl, accessToken);
-    accounts.push(...(accountsPage.accounts || []));
-    accountPageToken = accountsPage.nextPageToken;
-  } while (accountPageToken);
-
-  const locations: GoogleBusinessLocation[] = [];
+  const locations = new Map<string, GoogleBusinessLocation>();
 
   for (const account of accounts) {
     const accountName = String(account.name || "").trim();
@@ -58,20 +98,19 @@ export async function fetchGoogleBusinessLocations(accessToken: string): Promise
 
       for (const location of locationsPage.locations || []) {
         const resourceName = String(location.name || "").trim();
-        const match = resourceName.match(/^accounts\/[^/]+\/locations\/([^/]+)$/);
-        if (!match) continue;
-
-        const locationId = match[1];
-        locations.push({
-          accountName,
-          locationId,
-          locationName: String(location.title || locationId).trim() || locationId,
-        });
+        const locationId = googleLocationId(resourceName);
+        if (!locations.has(locationId)) {
+          locations.set(locationId, {
+            accountName,
+            locationId,
+            locationName: String(location.title || locationId).trim() || locationId,
+          });
+        }
       }
 
       locationPageToken = locationsPage.nextPageToken;
     } while (locationPageToken);
   }
 
-  return locations;
+  return Array.from(locations.values());
 }

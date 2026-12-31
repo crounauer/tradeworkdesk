@@ -2255,7 +2255,6 @@ router.post(
       authUrl.searchParams.set("state", state);
       authUrl.searchParams.set("access_type", "offline");
       authUrl.searchParams.set("prompt", "consent");
-      authUrl.searchParams.set("include_granted_scopes", "true");
 
       res.json({ authUrl: authUrl.toString(), callbackUrl });
     } catch (err) {
@@ -2370,12 +2369,33 @@ router.get(
         : null;
 
       const accountTable = isPlatformScope ? "platform_social_accounts" : "social_accounts";
+      let existingAccountsQuery = supabaseAdmin
+        .from(accountTable)
+        .select("id,page_id,instagram_business_id,is_active")
+        .eq("platform", "google_business");
+
+      if (!isPlatformScope) {
+        existingAccountsQuery = existingAccountsQuery.eq("tenant_id", tenantScopeTenantId);
+      }
+
+      const { data: existingRows, error: existingAccountsError } = await existingAccountsQuery;
+      if (existingAccountsError) {
+        throw new Error(existingAccountsError.message);
+      }
+
+      const existingAccounts = new Map(
+        (existingRows || []).map((account) => [
+          `${String(account.page_id || "").trim()}:${String(account.instagram_business_id || "").trim()}`,
+          account,
+        ]),
+      );
+      const encryptedCredentials = encryptCredentials({
+        refreshToken: tokenResult.refreshToken,
+      });
+      let hasActiveAccount = (existingRows || []).some((account) => account.is_active === true);
+      const isFirstConnection = (existingRows || []).length === 0;
 
       for (const location of locations) {
-        const encryptedCredentials = encryptCredentials({
-          refreshToken: tokenResult.refreshToken,
-        });
-
         const accountPayload = {
           platform: "google_business",
           encrypted_credentials: encryptedCredentials,
@@ -2384,7 +2404,6 @@ router.get(
           page_name: location.locationName,
           instagram_business_id: location.locationId,
           expires_at: expiresAt,
-          is_active: true,
           connection_method: "google_business_oauth",
           token_metadata: {
             type: "google_business_refresh_token",
@@ -2399,22 +2418,7 @@ router.get(
           ? accountPayload
           : { ...accountPayload, tenant_id: tenantScopeTenantId };
 
-        let findQuery = supabaseAdmin
-          .from(accountTable)
-          .select("id")
-          .eq("platform", "google_business")
-          .eq("page_id", location.accountName)
-          .eq("instagram_business_id", location.locationId)
-          .limit(1);
-
-        if (!isPlatformScope) {
-          findQuery = findQuery.eq("tenant_id", tenantScopeTenantId);
-        }
-
-        const { data: existingAccount, error: findError } = await findQuery.maybeSingle();
-        if (findError) {
-          throw new Error(findError.message);
-        }
+        const existingAccount = existingAccounts.get(`${location.accountName}:${location.locationId}`);
 
         if (existingAccount?.id) {
           let updateQuery = supabaseAdmin
@@ -2431,9 +2435,11 @@ router.get(
             throw new Error(updateError.message);
           }
         } else {
+          const isActive = isFirstConnection && !hasActiveAccount;
+          hasActiveAccount ||= isActive;
           const { error: insertError } = await supabaseAdmin
             .from(accountTable)
-            .insert(scopedPayload);
+            .insert({ ...scopedPayload, is_active: isActive });
           if (insertError) {
             throw new Error(insertError.message);
           }
